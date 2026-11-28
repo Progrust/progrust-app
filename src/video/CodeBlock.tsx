@@ -19,6 +19,7 @@ import {
 import { clamp01 } from "./motion";
 import {
   splitLines,
+  tokenizeC,
   tokenizeOutput,
   tokenizeRust,
   type Token,
@@ -242,9 +243,11 @@ export function CodeBlock({
   const tokens: (readonly (Token | OutputToken)[])[] =
     data.language === "rust"
       ? splitLines(tokenizeRust(rows.map((l) => l.text).join("\n")))
-      : isText
-        ? tokenizeOutput(rows.map((l) => l.text))
-        : rows.map((l) => [{ cls: null, text: l.text }]);
+      : data.language === "c"
+        ? splitLines(tokenizeC(rows.map((l) => l.text).join("\n")))
+        : isText
+          ? tokenizeOutput(rows.map((l) => l.text))
+          : rows.map((l) => [{ cls: null, text: l.text }]);
 
   return (
     <pre data-label={data.label}>

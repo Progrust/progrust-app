@@ -4,20 +4,23 @@
 import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 
-import { tokenizeRust } from "../video/highlight";
+import { tokenizeC, tokenizeRust } from "../video/highlight";
 
 // リンクは、文字だけを表示する。押すと、アプリの画面（WebView）がリンク先に移ってしまうため。
 const link: Components["a"] = ({ children }) => <>{children}</>;
 
-// `rust` のコードブロックを、字句ごとに色分けする（ADR 0188）。インラインのコードと、ほかの言語は、そのまま出す。
+// `rust`・`c` のコードブロックを、字句ごとに色分けする（ADR 0188）。インラインのコードと、ほかの言語は、そのまま出す。
 // 閉じていないコードブロックも、届いている分だけを色分けする。
 const highlightedCode: Components["code"] = ({ className, children }) => {
   const isRust =
     className !== undefined && /(^|\s)language-rust(\s|$)/.test(className);
-  if (!isRust || typeof children !== "string") {
+  const isC =
+    className !== undefined && /(^|\s)language-c(\s|$)/.test(className);
+  if ((!isRust && !isC) || typeof children !== "string") {
     return <code className={className}>{children}</code>;
   }
-  const parts: ReactNode[] = tokenizeRust(children).map((token, index) =>
+  const tokenize = isC ? tokenizeC : tokenizeRust;
+  const parts: ReactNode[] = tokenize(children).map((token, index) =>
     token.cls === null ? (
       token.text
     ) : (
