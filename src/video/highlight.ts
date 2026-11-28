@@ -235,6 +235,180 @@ export function tokenizeRust(src: string): Token[] {
   return tokens;
 }
 
+// ---- C の字句（design-system/progrust-video/README.md「コードの色」の C の表。ADR 0270） ----
+
+const C_KEYWORDS = new Set([
+  "if",
+  "else",
+  "for",
+  "while",
+  "do",
+  "switch",
+  "case",
+  "default",
+  "break",
+  "continue",
+  "return",
+  "goto",
+  "struct",
+  "union",
+  "enum",
+  "typedef",
+  "sizeof",
+  "static",
+  "const",
+  "extern",
+  "volatile",
+  "register",
+  "inline",
+  "restrict",
+]);
+
+const C_TYPES = new Set([
+  "int",
+  "char",
+  "short",
+  "long",
+  "float",
+  "double",
+  "void",
+  "signed",
+  "unsigned",
+  "_Bool",
+  "bool",
+  "size_t",
+  "FILE",
+]);
+
+// 1 つの C のソースを、字句に分ける。字句をつなげると、元の文字列になる。
+export function tokenizeC(src: string): Token[] {
+  const tokens: Token[] = [];
+  let plain = "";
+  const flush = () => {
+    if (plain !== "") {
+      tokens.push({ cls: null, text: plain });
+      plain = "";
+    }
+  };
+  const push = (cls: TokenClass, text: string) => {
+    flush();
+    tokens.push({ cls, text });
+  };
+  // 行の頭（空白だけが前にある）か。
+  const atLineStart = (i: number) => {
+    let k = i - 1;
+    while (k >= 0 && (src[k] === " " || src[k] === "\t")) k--;
+    return k < 0 || src[k] === "\n";
+  };
+  // 閉じる引用符までを読む。行をまたがない。閉じていなければ行末まで。
+  const quoted = (i: number, quote: string) => {
+    let j = i + 1;
+    while (j < src.length && src[j] !== quote && src[j] !== "\n") {
+      j += src[j] === "\\" ? 2 : 1;
+    }
+    if (src[j] === quote) j++;
+    return Math.min(j, src.length);
+  };
+
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    const next = src[i + 1];
+
+    if (c === "/" && next === "/") {
+      let j = i;
+      while (j < src.length && src[j] !== "\n") j++;
+      push("tk-c", src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (c === "/" && next === "*") {
+      const end = src.indexOf("*/", i + 2);
+      const j = end < 0 ? src.length : end + 2;
+      push("tk-c", src.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (c === '"' || c === "'") {
+      const j = quoted(i, c);
+      push("tk-s", src.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (c === "#" && atLineStart(i)) {
+      const m = /^#[ \t]*[A-Za-z_]+/.exec(src.slice(i));
+      if (m !== null) {
+        push("tk-a", m[0]);
+        i += m[0].length;
+        if (/^#[ \t]*include$/.test(m[0])) {
+          const h = /^[ \t]*(<[^>\n]*>)/.exec(src.slice(i));
+          if (h !== null) {
+            const space = h[0].length - h[1].length;
+            if (space > 0) plain += h[0].slice(0, space);
+            push("tk-s", h[1]);
+            i += h[0].length;
+          }
+        }
+        continue;
+      }
+    }
+
+    if (
+      (isDigit(c) || (c === "." && isDigit(next))) &&
+      !isIdentPart(src[i - 1])
+    ) {
+      let j = i + 1;
+      while (j < src.length) {
+        if (isIdentPart(src[j]) || src[j] === ".") {
+          j++;
+        } else if (
+          (src[j] === "+" || src[j] === "-") &&
+          (/^0[xX]/.test(src.slice(i, j))
+            ? /[pP]/.test(src[j - 1])
+            : /[eE]/.test(src[j - 1]))
+        ) {
+          j++;
+        } else {
+          break;
+        }
+      }
+      push("tk-n", src.slice(i, j));
+      i = j;
+      continue;
+    }
+
+    if (isIdentStart(c)) {
+      let j = i + 1;
+      while (isIdentPart(src[j])) j++;
+      const word = src.slice(i, j);
+      if (word === "NULL" || word === "true" || word === "false") {
+        push("tk-n", word);
+      } else if (C_KEYWORDS.has(word)) {
+        push("tk-k", word);
+      } else if (
+        C_TYPES.has(word) ||
+        word.endsWith("_t") ||
+        (/^\p{Lu}/u.test(word) && /\p{Ll}/u.test(word))
+      ) {
+        push("tk-t", word);
+      } else if (src[j] === "(") {
+        push("tk-f", word);
+      } else {
+        plain += word;
+      }
+      i = j;
+      continue;
+    }
+
+    plain += c;
+    i++;
+  }
+  flush();
+  return tokens;
+}
+
 // 字句の列を、行ごとに分ける（複数行にまたがる字句は、行ごとに切る）。
 export function splitLines(tokens: Token[]): Token[][] {
   const lines: Token[][] = [[]];

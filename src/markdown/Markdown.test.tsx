@@ -20,3 +20,21 @@ it("色分けを求めると、Rust のコードブロックだけに色のク�
   );
   expect(container.querySelectorAll(".tk-k")).toHaveLength(1);
 });
+
+it("色分けを求めると、C のコードブロックにも色のクラスを付ける", () => {
+  const { container } = render(
+    <Markdown
+      source={"```c\n#include <stdio.h>\nint main(void) { return 0; }\n```"}
+      highlight
+    />,
+  );
+  expect(container.querySelector(".tk-a")?.textContent).toBe("#include");
+  expect(container.querySelector(".tk-s")?.textContent).toBe("<stdio.h>");
+  expect(container.querySelectorAll(".tk-k")).toHaveLength(1);
+  expect(container.querySelectorAll(".tk-t")).toHaveLength(2);
+});
+
+it("色分けを求めなければ、C のコードブロックに色のクラスを付けない", () => {
+  const { container } = render(<Markdown source={"```c\nint x = 1;\n```"} />);
+  expect(container.querySelector(".tk-t")).toBeNull();
+});
