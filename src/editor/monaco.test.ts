@@ -69,6 +69,20 @@ describe("Monaco の入口", () => {
     );
   });
 
+  it("言語の定義は Rust と C だけを読み、Web Worker は Monaco のエディタ用の 1 つだけ", () => {
+    // 全言語の定義や言語機能の Worker を足すと、ビルドが大きくなり、CSP（worker-src）にも響く。
+    const definitions = [
+      ...entrySource.matchAll(/from "monaco-editor\/languages\/([^"]+)"/g),
+    ].map((match) => match[1]);
+    expect(definitions).toEqual([
+      "definitions/rust/rust",
+      "definitions/cpp/cpp",
+    ]);
+    const workers = [...entrySource.matchAll(/^import .*\?worker";$/gm)];
+    expect(workers).toHaveLength(1);
+    expect(entrySource).toContain("editor/editor.worker?worker");
+  });
+
   it("既定の入口の export は、editor.api のものだけ", () => {
     // 既定の入口が、編集機能の一覧の外で新しい物を読み込み始めたら、ここで気づく。
     const outside = [

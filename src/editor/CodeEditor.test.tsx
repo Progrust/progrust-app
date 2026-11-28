@@ -87,6 +87,11 @@ it("内容・言語・文字サイズ・読み取り専用を Monaco に渡し�
   });
 });
 
+it("言語を指定すると、その言語を Monaco に渡す", () => {
+  render(<CodeEditor language="c" value="int x;" fontSize={14} />);
+  expect(fake.state.props!.language).toBe("c");
+});
+
 it("読み取り専用を指定しなければ、編集できる", () => {
   render(<CodeEditor value="" fontSize={14} />);
   expect(fake.state.props!.options?.readOnly).toBe(false);

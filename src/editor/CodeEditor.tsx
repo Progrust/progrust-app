@@ -1,5 +1,5 @@
 // コードエディタの部品（documents/spec/screens/exercise-screen.md、ADR 0004、ADR 0111、ADR 0225）。
-// Monaco Editor で Rust のコードを表示・編集する。補完・LSP は使わない。
+// Monaco Editor で Rust か C のコードを表示・編集する。補完・LSP は使わない。
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrentTheme } from "../theme";
@@ -24,7 +24,12 @@ export type EditorCommand = {
   run: () => void;
 };
 
+// エディタの言語（Monaco の言語の id）。
+export type CodeEditorLanguage = "rust" | "c";
+
 export type CodeEditorProps = {
+  // 省略は rust。
+  language?: CodeEditorLanguage;
   value: string;
   // 学習者が内容を変えたとき。
   onChange?: (value: string) => void;
@@ -72,6 +77,7 @@ function defineThemes() {
 }
 
 export function CodeEditor({
+  language = "rust",
   value,
   onChange,
   readOnly = false,
@@ -134,7 +140,7 @@ export function CodeEditor({
 
   return (
     <Editor
-      language="rust"
+      language={language}
       value={value}
       onChange={(next) => onChange?.(next ?? "")}
       theme={editorThemeName(mode)}

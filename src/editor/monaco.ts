@@ -1,6 +1,6 @@
 // Monaco Editor の入口（documents/spec/architecture/tech-stack.md、ADR 0111、ADR 0225）。
 // CDN を読まず、アプリのビルドに同梱した monaco-editor を使う。Web Worker も同梱する。
-// 言語は Rust だけを登録し、補完・LSP は使わない（ADR 0004）。
+// 言語は Rust と C だけを登録し、補完・LSP は使わない（ADR 0004）。
 //
 // monaco-editor の既定の入口（esm/vs/editor/editor.main.js）は、全言語の定義と、
 // css・html・json・typescript の言語機能と、LSP のクライアントを読み込む。ここでは、それらを除き、
@@ -22,6 +22,11 @@ import {
   conf as rustConf,
   language as rustBaseLanguage,
 } from "monaco-editor/languages/definitions/rust/rust";
+import {
+  conf as cConf,
+  language as cBaseLanguage,
+} from "monaco-editor/languages/definitions/cpp/cpp";
+import { extendCLanguage } from "./cLanguage";
 import { extendRustLanguage } from "./rustLanguage";
 
 // ---- 編集機能（editor.main.js の一覧から、言語と LSP を除いたもの。順も同じ） ----
@@ -119,6 +124,16 @@ monaco.languages.setMonarchTokensProvider(
   "rust",
   extendRustLanguage(rustBaseLanguage),
 );
+
+// C を登録する。Monaco の C++ の定義（languages/definitions/cpp/cpp）を元にし、
+// 登録（cpp/register）は Rust と同じ理由で使わない。字句の定義は全言語のものを読み込まない。
+monaco.languages.register({
+  id: "c",
+  extensions: [".c", ".h"],
+  aliases: ["C", "c"],
+});
+monaco.languages.setLanguageConfiguration("c", cConf);
+monaco.languages.setMonarchTokensProvider("c", extendCLanguage(cBaseLanguage));
 
 // @monaco-editor/react のローダーに同梱の monaco を渡す。渡さないと CDN（jsdelivr）から読む。
 loader.config({ monaco });
