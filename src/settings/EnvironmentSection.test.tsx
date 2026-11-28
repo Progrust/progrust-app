@@ -408,10 +408,12 @@ it("clang のバージョンが無いときは、パスを表示する", async (
   };
   render(<SettingsScreen />);
   await screen.findByText("/usr/bin/clang");
-  expect(
-    screen.getByRole("heading", { name: "C コンパイラ（clang）" })
-      .parentElement,
-  ).toHaveTextContent("バージョン不明");
+  const clang = screen.getByRole("heading", {
+    name: "C コンパイラ（clang）",
+  }).parentElement;
+  expect(clang).toHaveTextContent("/usr/bin/clang");
+  expect(clang).not.toHaveTextContent("バージョン不明");
+  expect(clang).not.toHaveTextContent("・");
 });
 
 it("clang が見つからないときは、URL を開かずに xcode-select --install を示す", async () => {

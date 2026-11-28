@@ -117,7 +117,8 @@ function detectedOf(
     return {
       found: clang.status === "found",
       path: clang.path,
-      detail: clang.version ?? "バージョン不明",
+      // バージョンを取り出せなかったときは、パスだけを表示する。
+      detail: clang.version,
     };
   }
   const { claude } = status;
@@ -217,7 +218,8 @@ function ToolRow({
   } else if (info !== null && found && hasPath) {
     help = (
       <>
-        {info.detail} ・ <code>{detectedPath}</code>
+        {info.detail !== null && <>{info.detail} ・ </>}
+        <code>{detectedPath}</code>
         {specifiedUsed ? "（指定したパス）" : "（自動で検出）"}
       </>
     );
