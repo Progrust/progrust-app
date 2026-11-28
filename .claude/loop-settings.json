@@ -90,7 +90,11 @@
       "Bash(gh issue lock*)",
       "Bash(gh issue unlock*)",
       "Bash(gh issue pin*)",
-      "Bash(gh issue unpin*)"
+      "Bash(gh issue unpin*)",
+      "ScheduleWakeup",
+      "CronCreate",
+      "CronDelete",
+      "RemoteTrigger"
     ]
   }
 }

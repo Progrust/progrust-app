@@ -103,6 +103,7 @@ python3 tools/implement-loop.py
   - 保護するパス（下の「保護するパス」）のファイルを書き換えること
   - git のコミット、push、ブランチの切り替え（`switch`）、コミットを作る操作（`merge`、`rebase`、`cherry-pick`、`revert`）、参照や作業ツリーを書き換える操作（`update-ref`、`worktree`）
   - pull request を作る・変える操作、`gh api`、リポジトリ・リリース・ワークフロー・ラベル・シークレットを変える操作、ログインの操作、Issue を消すこと
+  - 時刻を決めて後から会話を動かすツール（`ScheduleWakeup`、`CronCreate`、`CronDelete`、`RemoteTrigger`）を使うこと。これらは、コマンドの文字列ではなく、ツールの名前で禁止する（[ADR 0286](../decisions/0286-deny-timer-tools-in-loop.md)）
 - 読むだけの操作（`gh pr view`、`gh run view`、`git log` など）と、ファイルを元に戻す操作（`git restore`、`git checkout -- （パス）`）は、権限の設定では禁止しない。
 - ただし、Issue と pull request は、オーナーが書いたものだけを読む。`--json` を付けない `gh issue view`、`gh issue view --comments`、`gh pr view` で本文・コメント・レビューを出す形は、権限の設定では止めないが、運用ルールで使わない（[Issue の起票](issues.md)「オーナー以外が書いたもの」）。
 - 3 つのファイルにある `allow` は、`bypassPermissions` では使われない。権限のモードを `dontAsk` に戻したときのために残す。

@@ -65,7 +65,11 @@
       "Bash(gh label clone*)",
       "Bash(gh auth*)",
       "Bash(gh issue delete*)",
-      "Bash(gh issue transfer*)"
+      "Bash(gh issue transfer*)",
+      "ScheduleWakeup",
+      "CronCreate",
+      "CronDelete",
+      "RemoteTrigger"
     ]
   }
 }
