@@ -17,10 +17,16 @@
 //! - 組み立てから判定までの手順は [`judge_submission`] にまとめ、判定だけを行うコマンドラインのプログラム
 //!   （[`super::lesson_judge`]。ADR 0208）も同じ手順・制限値で判定する。止める操作とイベントの送信は、
 //!   [`JudgeHooks`] でつなぐ。
+//! - C の演習（[`RunToolchain::Clang`]）では、組み立てから判定までを [`super::c_judge::judge_c_submission`] で行う
+//!   （spec/exercise-runner/c-submit.md）。止める操作とイベントの送信は [`CJudgeHooks`] でつなぎ、表示するビルドの
+//!   出力（検査なしのビルドと、失敗したときの検査つきのビルド）を、決まったときに `run_output`（`stderr`。ビルド時間の
+//!   制限を超えた旨は `system`）で送る。試行ログには、表示したビルドの出力をビルドの出力として渡し、`error_codes` は
+//!   空にする。試行ログへの追記、正解のときのレッスンの完了、`run_finished` を送る順序は、Rust の演習と同じにする。
+//!   メモリリークの検査のライブラリのビルドの失敗は、アプリの側の失敗（`run_finished` の `error`）になる。
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,6 +34,9 @@ use serde::Serialize;
 
 use super::RunnerDir;
 use super::build::{BuildCommand, BuildHandle, BuildOutcome, BuildSpec, BuildStatus, start_build};
+use super::c_build::{CBuildHandle, CBuildKind, CBuildOutcome};
+use super::c_judge::{CJudgeHooks, CJudgeRequest, CJudged, ShownBuild, judge_c_submission};
+use super::c_run;
 use super::judge::{
     CaseDetail, CaseLimits, CaseResult, CaseStatus, JudgeProgress, JudgeResult, JudgeStatus,
     StdoutJudgeSpec, judge_stdout,
@@ -39,8 +48,8 @@ use super::judge_test::{
 use super::process::Stopper;
 use super::project::{assemble_project, build_env, uses_allowed_crates};
 use super::run::{
-    FinishedKind, RunEvents, RunFinished, app_failure, build_output_chunks, handle_lost_crates,
-    send_output,
+    FinishedKind, RunEvents, RunFinished, RunToolchain, app_failure, build_output_chunks,
+    handle_lost_crates, send_output,
 };
 use super::runs::{ActiveRun, Runs};
 use super::workspace::WorkspaceDir;
@@ -146,13 +155,18 @@ impl SubmitJudgement {
     }
 
     /// 試行ログの `stderr` に入れる、判定で動かしたプログラムの標準エラー出力。`timeout`・`runtime_error` の
-    /// テストケースの `detail`（標準エラー出力の先頭）を、テストケースの順に、改行で区切って連結する（ADR 0221）。
+    /// テストケースの `detail`（標準エラー出力の先頭）と、C の演習の `memory_error` のテストケースの `detail` の
+    /// `report` を、テストケースの順に、改行で区切って連結する（ADR 0221、spec/exercise-runner/attempt-log.md
+    /// 「C の演習」）。
     fn program_stderr(&self) -> String {
         let mut stderr = String::new();
         for case in &self.cases {
-            if let Some(CaseDetail::Stderr(text)) = &case.detail
-                && !text.is_empty()
-            {
+            let text = match &case.detail {
+                Some(CaseDetail::Stderr(text)) => text,
+                Some(CaseDetail::Memory(error)) => &error.report,
+                _ => continue,
+            };
+            if !text.is_empty() {
                 stderr.push_str(text);
                 if !text.ends_with('\n') {
                     stderr.push('\n');
@@ -171,14 +185,11 @@ pub struct SubmitJob {
     pub session_kind: SessionKind,
     /// エディタ上の全ファイル。試行ログには、隠しテストを組み込む前のこのファイルを記録する。
     pub files: BTreeMap<String, String>,
-    /// 演習の `dependencies`。
-    pub dependencies: Vec<String>,
-    /// 演習の判定方式と、判定に使うもの。
+    /// 演習の判定方式と、判定に使うもの。C の演習では、`stdout` 方式だけを受け付ける。
     pub judge: ExerciseJudge,
-    /// `cargo` の絶対パス。
-    pub cargo: PathBuf,
     pub workspace: WorkspaceDir,
-    pub runner: RunnerDir,
+    /// ビルドに使うもの。Rust の演習か C の演習かで変わる。
+    pub toolchain: RunToolchain,
 }
 
 /// 判定結果が決まった提出。
@@ -267,13 +278,31 @@ pub fn execute(job: SubmitJob, events: Arc<dyn RunEvents>) {
     }
 }
 
-/// `project/` の組み立てから、判定の終わりまで。アプリの側の失敗は `Err` で返す。
+/// 作業領域の組み立てから、判定の終わりまで。アプリの側の失敗は `Err` で返す。
 fn submit_steps(job: &SubmitJob, events: &dyn RunEvents) -> Result<Outcome, CommandError> {
+    match &job.toolchain {
+        RunToolchain::Cargo {
+            cargo,
+            dependencies,
+            runner,
+        } => cargo_submit_steps(job, cargo, dependencies, runner, events),
+        RunToolchain::Clang { clang } => c_submit_steps(job, clang, events),
+    }
+}
+
+/// Rust の演習の、`project/` の組み立てから、判定の終わりまで。
+fn cargo_submit_steps(
+    job: &SubmitJob,
+    cargo: &Path,
+    dependencies: &[String],
+    runner: &RunnerDir,
+    events: &dyn RunEvents,
+) -> Result<Outcome, CommandError> {
     let request = JudgeRequest {
-        cargo: &job.cargo,
+        cargo,
         workspace: &job.workspace,
-        runner: &job.runner,
-        dependencies: &job.dependencies,
+        runner,
+        dependencies,
         files: &job.files,
         judge: &job.judge,
         build_time: job.runs.limits().build_time,
@@ -294,7 +323,62 @@ fn submit_steps(job: &SubmitJob, events: &dyn RunEvents) -> Result<Outcome, Comm
     })
 }
 
-/// 提出の要求（[`ActiveRun`]）とイベントの送り先を、判定の手順（[`judge_submission`]）につなぐ。
+/// C の演習の、`c-project/` の組み立てから、判定の終わりまで（spec/exercise-runner/c-submit.md）。
+fn c_submit_steps(
+    job: &SubmitJob,
+    clang: &Path,
+    events: &dyn RunEvents,
+) -> Result<Outcome, CommandError> {
+    // C の演習の判定は、テストケース（cases.json）で行う（spec/content-format/lesson-json.md「C のレッスン」）。
+    let ExerciseJudge::Stdout { cases } = &job.judge else {
+        return Err(CommandError {
+            code: ErrorCode::Internal,
+            message: "C の演習の判定方式が stdout 方式ではありません。".into(),
+            detail: Some(format!(
+                "レッスン {} の exercise.judge.mode が test",
+                job.active.lesson_id()
+            )),
+        });
+    };
+    let request = CJudgeRequest {
+        workspace: &job.workspace,
+        clang,
+        files: &job.files,
+        cases,
+        build_time: job.runs.limits().build_time,
+        limits: CaseLimits::default(),
+    };
+    let hooks = AppHooks { job, events };
+    // C の演習は、ビルドの JSON 出力が無いので、error_codes は空にする（spec/exercise-runner/attempt-log.md「C の演習」）。
+    Ok(match judge_c_submission(&request, &hooks)? {
+        CJudged::Stopped => Outcome::not_judged(SubmitResultStatus::Stopped),
+        CJudged::CompileError { shown } => Outcome {
+            judgement: SubmitJudgement::without_cases(SubmitResultStatus::CompileError),
+            error_codes: Vec::new(),
+            build: shown_build_output(&shown),
+        },
+        CJudged::Done { result, shown } => Outcome {
+            judgement: SubmitJudgement::judged(result),
+            error_codes: Vec::new(),
+            build: shown_build_output(&shown),
+        },
+    })
+}
+
+/// 試行ログに渡す、C の演習の提出のビルドの出力。表示したビルドの `clang` の出力を、表示した順に連結して、
+/// コンパイラの診断として渡す。成功した検査つきのビルドの出力は、表示しないので入れない。ANSI エスケープは、
+/// 試行ログに書くときに除く。
+fn shown_build_output(shown: &[ShownBuild]) -> BuildOutput {
+    BuildOutput {
+        compiler_messages: shown
+            .iter()
+            .map(|build| c_run::attempt_build_output(&build.outcome).compiler_messages)
+            .collect(),
+        cargo_stderr: String::new(),
+    }
+}
+
+/// 提出の要求（[`ActiveRun`]）とイベントの送り先を、判定の手順（[`judge_submission`]・[`judge_c_submission`]）につなぐ。
 struct AppHooks<'a> {
     job: &'a SubmitJob,
     events: &'a dyn RunEvents,
@@ -327,6 +411,36 @@ impl JudgeHooks for AppHooks<'_> {
 
     fn progress(&self, phase: SubmitPhase, completed: usize, total: Option<usize>) {
         send_progress(self.job, self.events, phase, completed, total);
+    }
+}
+
+impl CJudgeHooks for AppHooks<'_> {
+    fn stop_requested(&self) -> bool {
+        JudgeHooks::stop_requested(self)
+    }
+
+    fn building(&self, build: CBuildHandle) {
+        self.job.active.set_building(build);
+    }
+
+    fn built(&self, _kind: CBuildKind, built: &CBuildOutcome) {
+        send_output(
+            self.events,
+            self.job.active.request_id(),
+            c_run::build_output_chunks(built),
+        );
+    }
+
+    fn judging(&self, stopper: Stopper) {
+        JudgeHooks::judging(self, stopper);
+    }
+
+    fn judged(&self) {
+        JudgeHooks::judged(self);
+    }
+
+    fn progress(&self, phase: SubmitPhase, completed: usize, total: Option<usize>) {
+        JudgeHooks::progress(self, phase, completed, total);
     }
 }
 
@@ -698,5 +812,107 @@ mod tests {
             SubmitJudgement::without_cases(SubmitResultStatus::CompileError).program_stderr(),
             ""
         );
+    }
+
+    /// C の演習では、`memory_error` のテストケースも失敗したテストケースに入り、その `report` を、`timeout`・
+    /// `runtime_error` の `detail` と同じく、テストケースの順に連結する（attempt-log.md「C の演習」）。
+    #[test]
+    fn memory_error_cases_are_failed_and_their_reports_are_in_the_program_stderr() {
+        use super::super::sanitizer_report::{MemoryError, MemoryErrorKind};
+
+        let memory = |kind, report: &str| {
+            Some(CaseDetail::Memory(MemoryError {
+                kind,
+                location: None,
+                report: report.into(),
+            }))
+        };
+        let judgement = SubmitJudgement::judged(JudgeResult::from_cases(vec![
+            case(
+                "a",
+                CaseStatus::MemoryError,
+                memory(MemoryErrorKind::UseAfterFree, "ERROR: heap-use-after-free"),
+            ),
+            case("b", CaseStatus::Pass, None),
+            case(
+                "c",
+                CaseStatus::RuntimeError,
+                Some(CaseDetail::Stderr(
+                    "err\nシグナル SIGSEGV で終了しました（不正なメモリアクセス）".into(),
+                )),
+            ),
+            case(
+                "d",
+                CaseStatus::Fail,
+                Some(CaseDetail::Output {
+                    input: "1\n".into(),
+                    expected: "1\n".into(),
+                    actual: "2\n".into(),
+                }),
+            ),
+            case(
+                "e",
+                CaseStatus::MemoryError,
+                memory(MemoryErrorKind::Other, ""),
+            ),
+            case(
+                "f",
+                CaseStatus::MemoryError,
+                memory(
+                    MemoryErrorKind::Leak,
+                    "解放されていない領域が 1 件あります（合計 16 バイト）。",
+                ),
+            ),
+        ]));
+        assert_eq!(judgement.status, SubmitResultStatus::Wrong);
+        assert_eq!(judgement.failed_cases(), ["a", "c", "d", "e", "f"]);
+        assert_eq!(
+            judgement.program_stderr(),
+            "ERROR: heap-use-after-free\n\
+             err\nシグナル SIGSEGV で終了しました（不正なメモリアクセス）\n\
+             解放されていない領域が 1 件あります（合計 16 バイト）。\n"
+        );
+    }
+
+    /// C の演習の試行ログのビルドの出力は、表示したビルドの `clang` の出力を、表示した順に連結したもの。
+    #[test]
+    fn the_recorded_c_build_output_is_the_shown_builds_in_order() {
+        use super::super::c_build::{CBuildOutputKind, CBuildOutputPiece};
+
+        let shown = |kind, text: &str, status| ShownBuild {
+            kind,
+            outcome: CBuildOutcome {
+                status,
+                output: vec![
+                    CBuildOutputPiece {
+                        kind: CBuildOutputKind::Clang,
+                        text: text.into(),
+                    },
+                    CBuildOutputPiece {
+                        kind: CBuildOutputKind::System,
+                        text: "ビルド時間の制限を超えた".into(),
+                    },
+                ],
+            },
+        };
+        assert_eq!(
+            shown_build_output(&[
+                shown(
+                    CBuildKind::Unchecked,
+                    "main.c:3:9: warning: a\n",
+                    BuildStatus::Succeeded
+                ),
+                shown(
+                    CBuildKind::Checked,
+                    "main.c:3:9: error: b\n",
+                    BuildStatus::TimedOut
+                ),
+            ]),
+            BuildOutput {
+                compiler_messages: "main.c:3:9: warning: a\nmain.c:3:9: error: b\n".into(),
+                cargo_stderr: String::new(),
+            }
+        );
+        assert_eq!(shown_build_output(&[]), BuildOutput::default());
     }
 }

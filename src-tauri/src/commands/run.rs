@@ -6,8 +6,8 @@
 //! `cargo` と初回準備の状態、C の演習では `mode` と `clang`）と、イベントの送り先・試行ログと進捗の書き込み先を扱う。
 //!
 //! C の演習（レッスンの言語が `c`）では、`cargo` と初回準備の状態を確かめない
-//! （spec/exercise-runner/c-project-assembly.md「作業領域」）。C の演習の提出は、まだ作っていない（`submit_code` は
-//! `internal` を返す）。
+//! （spec/exercise-runner/c-project-assembly.md「作業領域」）。実行と提出で、確かめることは同じである（提出には
+//! `mode` が無い）。
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -73,8 +73,8 @@ pub async fn run_code<R: Runtime>(
     })?
 }
 
-/// 演習画面の「提出」。下書きを保存し、`cargo` と初回準備の状態を確かめ、演習の判定方式を読んでから、
-/// 別のスレッドで提出を始めて返す。ビルドの出力は `run_output`、判定の進み具合は `submit_progress`、
+/// 演習画面の「提出」。下書きを保存し、`cargo` と初回準備の状態（C の演習では `clang`）を確かめ、演習の判定方式を
+/// 読んでから、別のスレッドで提出を始めて返す。ビルドの出力は `run_output`、判定の進み具合は `submit_progress`、
 /// 判定結果は `run_finished` で送る。
 #[tauri::command(rename_all = "snake_case")]
 pub async fn submit_code<R: Runtime>(
@@ -92,22 +92,7 @@ pub async fn submit_code<R: Runtime>(
             files,
         };
         start(&app, request, |prepared| {
-            let RunToolchain::Cargo {
-                cargo,
-                dependencies,
-                runner,
-            } = prepared.toolchain
-            else {
-                // C の演習の提出（spec/exercise-runner/c-submit.md）は、まだ作っていない。
-                return Err(CommandError {
-                    code: ErrorCode::Internal,
-                    message: "C の演習の提出には、まだ対応していません。".into(),
-                    detail: Some(format!(
-                        "レッスン {} は C の演習",
-                        prepared.active.lesson_id()
-                    )),
-                });
-            };
+            // C の演習（spec/exercise-runner/c-submit.md）も、テストケースを同じく exercise_judge で読む。
             let judge = app
                 .state::<ContentDir>()
                 .exercise_judge(prepared.active.lesson_id())?;
@@ -116,11 +101,9 @@ pub async fn submit_code<R: Runtime>(
                 runs: prepared.runs,
                 session_kind: prepared.session_kind,
                 files: prepared.files,
-                dependencies,
                 judge,
-                cargo,
                 workspace: prepared.workspace,
-                runner,
+                toolchain: prepared.toolchain,
             };
             Ok(Box::new(move |events| submit::execute(job, events)))
         })

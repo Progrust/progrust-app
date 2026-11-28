@@ -107,7 +107,7 @@ fn without_program(status: RunResultStatus, build: BuildOutput) -> Outcome {
 /// 試行ログに渡すビルドの出力。`clang` の出力（標準出力と標準エラー出力を受け取った順に連結したもの）を、
 /// コンパイラの診断として渡す。ANSI エスケープは、試行ログに書くときに除く。アプリの知らせ（タイムアウトの旨）は
 /// 入れない。
-fn attempt_build_output(built: &CBuildOutcome) -> BuildOutput {
+pub(super) fn attempt_build_output(built: &CBuildOutcome) -> BuildOutput {
     BuildOutput {
         compiler_messages: built.clang_output(),
         cargo_stderr: String::new(),
@@ -116,7 +116,7 @@ fn attempt_build_output(built: &CBuildOutcome) -> BuildOutput {
 
 /// ビルドの出力を、受け取った順に `run_output` の断片にする。`clang` の出力は `stderr`、アプリの知らせ
 /// （タイムアウトの旨）は `system` にする（spec/architecture/commands/run.md「イベント」）。
-fn build_output_chunks(built: &CBuildOutcome) -> Vec<RunOutputChunk> {
+pub(super) fn build_output_chunks(built: &CBuildOutcome) -> Vec<RunOutputChunk> {
     let mut chunks: Vec<RunOutputChunk> = Vec::new();
     for piece in &built.output {
         let stream = match piece.kind {
