@@ -306,6 +306,7 @@ fn cargo_submit_steps(
         files: &job.files,
         judge: &job.judge,
         build_time: job.runs.limits().build_time,
+        case_limits: job.runs.limits().rust_case,
     };
     let hooks = AppHooks { job, events };
     Ok(match judge_submission(&request, &hooks)? {
@@ -458,6 +459,8 @@ pub struct JudgeRequest<'a> {
     pub judge: &'a ExerciseJudge,
     /// ビルド時間の制限。
     pub build_time: Duration,
+    /// `stdout` 方式の、1 テストケースの制限値。アプリは [`super::runs::RunLimits`] の値、教材チェックツールは既定値。
+    pub case_limits: CaseLimits,
 }
 
 /// 判定の手順の途中で呼ぶもの。アプリの提出は、止める操作の受け付けと、イベントの送信に使う。
@@ -595,7 +598,7 @@ pub fn judge_submission(
                 project_dir,
                 envs,
                 cases: cases.clone(),
-                limits: CaseLimits::default(),
+                limits: request.case_limits,
             };
             hooks.progress(SubmitPhase::Judge, 0, Some(cases.len()));
             judge_stdout(&spec, &stopper, on_progress)

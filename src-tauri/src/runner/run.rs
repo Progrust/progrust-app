@@ -683,6 +683,9 @@ mod tests {
         // C の演習の提出の 1 テストケースは、5 秒と 64 KB（標準出力だけ）。
         assert_eq!(limits.c_case.time, Duration::from_secs(5));
         assert_eq!(limits.c_case.stdout, 64 * 1024);
+        // Rust の演習の提出（stdout 方式）の 1 テストケースも、C と同じ 5 秒と 64 KB。
+        assert_eq!(limits.rust_case.time, Duration::from_secs(5));
+        assert_eq!(limits.rust_case.stdout, 64 * 1024);
         assert_eq!(
             timeout_message(&limits),
             "実行時間の制限（60 秒）を超えたため停止しました。"
