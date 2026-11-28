@@ -1,0 +1,25 @@
+{
+  "id": "c03-03",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "解放後の使用",
+  "summary": "free した後の領域をポインタで読み書きする誤りと、それが実行では見つかりにくいことを学ぶ",
+  "tags": [
+    "解放後の使用",
+    "use after free",
+    "heap-use-after-free",
+    "ダングリングポインタ",
+    "free",
+    "NULL"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 15,
+  "exercise": {
+    "layout": "single",
+    "judge": { "mode": "stdout", "target": "main.c" },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
