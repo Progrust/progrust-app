@@ -50,6 +50,8 @@ fn write_content(root: &Path) {
         ]),
     );
 
+    write_json(&root.join("terms.json"), terms());
+
     write_lesson(root, "ch01-01", "lesson", &["a1"], &[]);
     write_lesson(root, "ch01-review", "chapter_review", &["a1", "a2"], &[]);
     write_lesson(root, "ch02-01", "lesson", &["b1"], &["a1"]);
@@ -75,6 +77,19 @@ fn write_content(root: &Path) {
         write_exercise(root, lesson_id);
     }
 }
+
+/// 訳語の表。コード・使わない語・補足のある語と、語だけのもの。
+fn terms() -> Value {
+    json!([
+        { "term": "共有参照", "code": "&T", "avoid": ["不変参照", "イミュータブル参照"],
+          "note": "TERM_NOTE_MARKER" },
+        { "term": "借用チェッカー", "avoid": [] }
+    ])
+}
+
+/// [`terms`] を入力に入れたもの。
+const TERMS_TEXT: &str = "- 共有参照（コード: `&T`）\n  - 使わない語: 不変参照、イミュータブル参照\n  \
+                          - 補足: TERM_NOTE_MARKER\n- 借用チェッカー";
 
 fn write_json(path: &Path, value: Value) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -237,7 +252,7 @@ fn video_input_has_lesson_script_and_note() {
     assert!(input.starts_with("あなたは Rust 学習アプリ「Progrust」の質問回答係です。"));
     assert_eq!(
         section(&input, "レッスン"),
-        "タイトル: レッスンch02-04\n\n## 主要素\n\n- 要素b4: 要素b4の説明"
+        "タイトル: レッスンch02-04\n言語: Rust\n\n## 主要素\n\n- 要素b4: 要素b4の説明"
     );
     assert!(section(&input, "動画の台本").ends_with(
         "## 表紙\n\n- [t1] 所有権のムーブを学びます。\n\n## ムーブの図解\n\n\
@@ -353,7 +368,10 @@ fn first_lesson_has_no_learned_elements() {
 fn video_only_lesson_has_title_only() {
     let fixture = fixture();
     let input = video_input(&fixture, "ch02-03", "t1");
-    assert_eq!(section(&input, "レッスン"), "タイトル: レッスンch02-03");
+    assert_eq!(
+        section(&input, "レッスン"),
+        "タイトル: レッスンch02-03\n言語: Rust"
+    );
     assert_eq!(
         section(&input, "既習の要素"),
         "- 要素a1: 要素a1の説明\n- 要素a2: 要素a2の説明\n- 要素b1: 要素b1の説明"
@@ -531,7 +549,7 @@ fn explanation_input_has_problem_explanation_solution_and_learner_code() {
     );
     assert_eq!(
         section(&input, "レッスン"),
-        "タイトル: レッスンch02-04\n\n## 主要素\n\n- 要素b4: 要素b4の説明\n\n\
+        "タイトル: レッスンch02-04\n言語: Rust\n\n## 主要素\n\n- 要素b4: 要素b4の説明\n\n\
          ## 副要素\n\n- 要素b2: 要素b2の説明\n- 要素a1: 要素a1の説明"
     );
     assert_eq!(
@@ -574,7 +592,7 @@ fn explanation_input_for_chapter_review() {
     .unwrap();
     assert_eq!(
         section(&input, "レッスン"),
-        "タイトル: レッスンch02-review\n\n## 主要素\n\n- 要素b1: 要素b1の説明\n- 要素b4: 要素b4の説明\n\n\
+        "タイトル: レッスンch02-review\n言語: Rust\n\n## 主要素\n\n- 要素b1: 要素b1の説明\n- 要素b4: 要素b4の説明\n\n\
          ## 副要素\n\nなし"
     );
 }
@@ -647,4 +665,408 @@ fn missing_prompt_file_is_an_error() {
         matches!(result, Err(ChatInputError::Prompt { .. })),
         "{result:?}"
     );
+}
+
+/// `input` の見出し（`# ` で始まる行。コードブロックの中の行を除く）を、出てくる順に返す。
+fn headings(input: &str) -> Vec<String> {
+    let mut fence: Option<usize> = None;
+    let mut found = Vec::new();
+    for line in input.lines() {
+        let ticks = line.len() - line.trim_start_matches('`').len();
+        if fence.is_none() && line.starts_with("# ") {
+            found.push(line[2..].to_string());
+        }
+        match fence {
+            None if ticks >= 3 => fence = Some(ticks),
+            Some(open) if ticks >= open && line.trim_start_matches('`').is_empty() => fence = None,
+            _ => {}
+        }
+    }
+    found
+}
+
+/// C の章の入った教材。[`write_content`] の Rust の章の前に、次の C の章を置く。
+///
+/// - c01: c01-01（動画のみ）、c01-02、c01-03（準備中）、c01-review
+/// - c02: c02-01（動画と演習）、c02-02、c02-review（準備中）
+fn fixture_with_c() -> Fixture {
+    let fixture = fixture();
+    let root = fixture.content.root();
+    let mut chapters = json!([
+        { "id": "c01", "title": "C一", "description": "C一の章", "language": "c",
+          "lessons": ["c01-01", "c01-02", "c01-03", "c01-review"] },
+        { "id": "c02", "title": "C二", "description": "C二の章", "language": "c",
+          "lessons": ["c02-01", "c02-02", "c02-review"] }
+    ]);
+    let rust: Value =
+        serde_json::from_str(&fs::read_to_string(root.join("chapters.json")).unwrap()).unwrap();
+    chapters
+        .as_array_mut()
+        .unwrap()
+        .extend(rust.as_array().unwrap().iter().cloned());
+    write_json(&root.join("chapters.json"), chapters);
+
+    write_c_lesson(root, "c01-01", "video_only");
+    write_c_lesson(root, "c01-02", "lesson");
+    write_c_lesson(root, "c01-review", "chapter_review");
+    write_c_lesson(root, "c02-01", "lesson");
+    write_c_lesson(root, "c02-02", "lesson");
+    for lesson_id in ["c01-01", "c01-02", "c02-01", "c02-02"] {
+        write_json(
+            &root.join(format!("lessons/{lesson_id}/video/script.json")),
+            script(),
+        );
+    }
+    for lesson_id in ["c01-02", "c01-review", "c02-01", "c02-02"] {
+        write_c_exercise(root, lesson_id);
+    }
+    fixture
+}
+
+fn write_c_lesson(root: &Path, id: &str, kind: &str) {
+    write_json(
+        &root.join(format!("lessons/{id}/lesson.json")),
+        json!({
+            "id": id, "chapter": &id[..3], "kind": kind, "title": format!("Cレッスン{id}"),
+            "summary": format!("概要{id}"), "primary_elements": [], "secondary_elements": [],
+            "estimated_minutes": 10
+        }),
+    );
+}
+
+fn write_c_exercise(root: &Path, id: &str) {
+    let dir = root.join(format!("lessons/{id}/exercise"));
+    write_text(&dir.join("problem.md"), "# 問題\n\nC_PROBLEM_MARKER\n");
+    write_text(
+        &dir.join("explanation.md"),
+        "# 解説\n\nC_EXPLANATION_MARKER\n",
+    );
+    write_text(
+        &dir.join("solution/main.c"),
+        "int main(void) {\n    return C_SOLUTION_MARKER;\n}\n",
+    );
+    write_text(&dir.join("starter/main.c"), "int main(void) {\n}\n");
+    write_text(
+        &dir.join("cases.json"),
+        r#"[{ "name": "C_CASE_MARKER", "stdin": "", "expected_stdout": "x\n" }]"#,
+    );
+}
+
+/// C のレッスンの、`main.c` で正解した試行ログ。
+fn c_attempt_log(lesson_id: &str) -> AttemptLog {
+    serde_json::from_value(json!({
+        "schema_version": 1,
+        "session_id": format!("20261127T100000_{lesson_id}"),
+        "lesson_id": lesson_id,
+        "kind": "lesson",
+        "difficulty": null,
+        "started_at": "2026-11-27T10:00:00+09:00",
+        "passed_at": "2026-11-27T10:05:00+09:00",
+        "ended_at": null,
+        "events": [{
+            "type": "submit", "at": "2026-11-27T10:05:00+09:00",
+            "files": { "main.c": "int main(void) {\n    return C_LEARNER_MARKER;\n}\n" },
+            "result": { "status": "passed", "error_codes": [], "passed": 1, "total": 1,
+                        "failed_cases": [], "stderr": "" }
+        }],
+    }))
+    .unwrap()
+}
+
+/// Rust のレッスンの動画の再生中は、レッスン（言語を含む）、台本、再生中の文、既習の要素、C の章で学んだ内容、
+/// 訳語の表、会話履歴、質問の順に渡す。
+#[test]
+fn rust_video_input_has_sections_in_order() {
+    let fixture = fixture_with_c();
+    let input = video_input(&fixture, "ch02-04", "m1");
+    assert_eq!(
+        headings(&input),
+        [
+            "回答の方針",
+            "レッスン",
+            "動画の台本",
+            "補足（学習者には見えない）",
+            "画面に出すコード",
+            "質問を送信したときに再生中だった文",
+            "既習の要素",
+            "学習者が C の章で学んだ内容",
+            "訳語の表",
+            "これまでの会話",
+            "今回の質問",
+        ]
+    );
+    assert!(section(&input, "レッスン").starts_with("タイトル: レッスンch02-04\n言語: Rust\n"));
+    assert!(section(&input, "訳語の表").ends_with(TERMS_TEXT), "{input}");
+}
+
+/// Rust のレッスンには、C の章のレッスンを、章末復習レッスンと準備中のレッスンを除いて、すべて学習順に渡す。
+#[test]
+fn rust_lessons_get_every_c_lesson() {
+    let fixture = fixture_with_c();
+    let input = video_input(&fixture, "ch02-04", "m1");
+    assert_eq!(
+        section(&input, "学習者が C の章で学んだ内容"),
+        [
+            "- Cレッスンc01-01: 概要c01-01",
+            "- Cレッスンc01-02: 概要c01-02",
+            "- Cレッスンc02-01: 概要c02-01",
+            "- Cレッスンc02-02: 概要c02-02",
+        ]
+        .join("\n")
+    );
+    // 既習の要素は、C の章があっても変わらない。
+    assert_eq!(
+        section(&input, "既習の要素"),
+        [
+            "- 要素a1: 要素a1の説明",
+            "- 要素a2: 要素a2の説明",
+            "- 要素b1: 要素b1の説明",
+            "- 要素b2: 要素b2の説明",
+        ]
+        .join("\n")
+    );
+}
+
+/// C の章が無い教材では、C の章で学んだ内容を「なし」にする。
+#[test]
+fn rust_lessons_without_c_chapters_get_none() {
+    let fixture = fixture();
+    let input = video_input(&fixture, "ch02-04", "m1");
+    assert_eq!(section(&input, "学習者が C の章で学んだ内容"), "なし");
+}
+
+/// C の章のレッスンがすべて準備中のときも、「なし」にする。
+#[test]
+fn rust_lessons_with_only_unprepared_c_lessons_get_none() {
+    let fixture = fixture();
+    let root = fixture.content.root();
+    let rust: Value =
+        serde_json::from_str(&fs::read_to_string(root.join("chapters.json")).unwrap()).unwrap();
+    let mut chapters = json!([{ "id": "c01", "title": "C一", "description": "C一の章",
+                                "language": "c", "lessons": ["c01-01", "c01-review"] }]);
+    chapters
+        .as_array_mut()
+        .unwrap()
+        .extend(rust.as_array().unwrap().iter().cloned());
+    write_json(&root.join("chapters.json"), chapters);
+
+    let input = video_input(&fixture, "ch02-04", "m1");
+    assert_eq!(section(&input, "学習者が C の章で学んだ内容"), "なし");
+}
+
+/// C のレッスンの動画の再生中は、レッスンのタイトルと言語だけを渡し、既習の要素の代わりに、既習の C のレッスンを渡す。
+#[test]
+fn c_video_input_has_sections_in_order() {
+    let fixture = fixture_with_c();
+    let input = video_input(&fixture, "c02-01", "m1");
+    assert_eq!(
+        headings(&input),
+        [
+            "回答の方針",
+            "レッスン",
+            "動画の台本",
+            "補足（学習者には見えない）",
+            "画面に出すコード",
+            "質問を送信したときに再生中だった文",
+            "既習の C のレッスン",
+            "訳語の表",
+            "これまでの会話",
+            "今回の質問",
+        ]
+    );
+    assert_eq!(
+        section(&input, "レッスン"),
+        "タイトル: Cレッスンc02-01\n言語: C"
+    );
+    assert!(section(&input, "訳語の表").ends_with(TERMS_TEXT), "{input}");
+    assert!(!input.contains("要素a1"), "{input}");
+    // 演習の内容は渡さない。
+    for marker in ["C_PROBLEM_MARKER", "C_SOLUTION_MARKER", "C_CASE_MARKER"] {
+        assert!(!input.contains(marker), "{marker} が入っている:\n{input}");
+    }
+}
+
+/// 既習の C のレッスンは、学習順でそのレッスンより前の C のレッスンで、準備中のレッスン（c01-03）、
+/// 章末復習レッスン（c01-review）、そのレッスン自身、後のレッスンを含まない。動画のみのレッスンは含む。
+#[test]
+fn c_lessons_get_earlier_c_lessons_only() {
+    let fixture = fixture_with_c();
+    let input = video_input(&fixture, "c02-01", "m1");
+    assert_eq!(
+        section(&input, "既習の C のレッスン"),
+        "- Cレッスンc01-01: 概要c01-01\n- Cレッスンc01-02: 概要c01-02"
+    );
+}
+
+/// 最初の C のレッスン（動画のみのレッスン c01-01）は、既習の C のレッスンが「なし」になる。
+#[test]
+fn first_c_lesson_has_no_earlier_c_lessons() {
+    let fixture = fixture_with_c();
+    let input = video_input(&fixture, "c01-01", "t1");
+    assert_eq!(
+        section(&input, "レッスン"),
+        "タイトル: Cレッスンc01-01\n言語: C"
+    );
+    assert_eq!(section(&input, "既習の C のレッスン"), "なし");
+    assert_eq!(
+        headings(&input),
+        [
+            "回答の方針",
+            "レッスン",
+            "動画の台本",
+            "補足（学習者には見えない）",
+            "画面に出すコード",
+            "質問を送信したときに再生中だった文",
+            "既習の C のレッスン",
+            "訳語の表",
+            "これまでの会話",
+            "今回の質問",
+        ]
+    );
+    assert!(section(&input, "訳語の表").ends_with(TERMS_TEXT), "{input}");
+}
+
+/// C のレッスンの解説表示中は、タイトルと言語だけを渡し（主要素・副要素の見出しを出さない）、`main.c` を C の
+/// コードとして渡し、訳語の表を、学習者のコードと会話履歴の間に渡す。C のレッスンの一覧は渡さない。
+#[test]
+fn c_explanation_input_has_title_language_code_and_terms() {
+    let fixture = fixture_with_c();
+    let input = build_explanation_input(
+        &fixture.content,
+        &fixture.prompts,
+        "c02-01",
+        &c_attempt_log("c02-01"),
+        &turns(1),
+        "メモリの扱いは？",
+    )
+    .unwrap();
+    assert_eq!(
+        headings(&input),
+        [
+            "回答の方針",
+            "レッスン",
+            "問題文",
+            "解説",
+            "模範解答",
+            "学習者が正解したときのコード",
+            "訳語の表",
+            "これまでの会話",
+            "今回の質問",
+        ]
+    );
+    assert_eq!(
+        section(&input, "レッスン"),
+        "タイトル: Cレッスンc02-01\n言語: C"
+    );
+    assert_eq!(
+        section(&input, "模範解答"),
+        "## main.c\n\n```c\nint main(void) {\n    return C_SOLUTION_MARKER;\n}\n```"
+    );
+    assert_eq!(
+        section(&input, "学習者が正解したときのコード"),
+        "## main.c\n\n```c\nint main(void) {\n    return C_LEARNER_MARKER;\n}\n```"
+    );
+    assert!(section(&input, "訳語の表").ends_with(TERMS_TEXT), "{input}");
+    assert!(!input.contains("概要c01-01"), "{input}");
+}
+
+/// Rust のレッスンの解説表示中も、訳語の表を、学習者のコードと会話履歴の間に渡す。
+#[test]
+fn rust_explanation_input_has_terms_before_history() {
+    let fixture = fixture_with_c();
+    let input = build_explanation_input(
+        &fixture.content,
+        &fixture.prompts,
+        "ch02-04",
+        &attempt_log("ch02-04", true),
+        &[],
+        "質問",
+    )
+    .unwrap();
+    let found = headings(&input);
+    let position = |heading: &str| found.iter().position(|h| h == heading).unwrap();
+    assert_eq!(
+        position("訳語の表"),
+        position("学習者が正解したときのコード") + 1
+    );
+    assert_eq!(position("これまでの会話"), position("訳語の表") + 1);
+    assert!(section(&input, "訳語の表").ends_with(TERMS_TEXT), "{input}");
+    assert!(!input.contains("概要c01-01"), "{input}");
+}
+
+/// 指示文に、レッスンの言語ごとの回答の方針と、訳語の表の語を使う方針がある（spec/qa-chat/answer-policy.md）。
+#[test]
+fn prompts_have_policies_for_each_language_and_terms() {
+    let fixture = fixture_with_c();
+    let video = video_input(&fixture, "c02-01", "m1");
+    let explanation = build_explanation_input(
+        &fixture.content,
+        &fixture.prompts,
+        "c02-01",
+        &c_attempt_log("c02-01"),
+        &[],
+        "質問",
+    )
+    .unwrap();
+    for input in [&video, &explanation] {
+        let policy = section(input, "回答の方針");
+        for phrase in [
+            "## Rust のレッスン（「言語」が Rust）",
+            "edition 2024",
+            "## C のレッスン（「言語」が C）",
+            "C17",
+            "Apple clang",
+            "未定義動作であることを明示する",
+            "「Rust ではどうなるか」を聞かれた場合は、短く答え、Rust の章で学ぶことを伝えて、深入りしない",
+            "「訳語の表」の語を使い、「使わない語」に挙げた語を使わない",
+            "同じものを指すことを一度だけ添える",
+        ] {
+            assert!(policy.contains(phrase), "{phrase} が無い:\n{policy}");
+        }
+    }
+    let video_policy = section(&video, "回答の方針");
+    assert!(video_policy.contains("「学習者が C の章で学んだ内容」と対比して説明してよい"));
+    assert!(video_policy.contains("「既習の C のレッスン」"));
+    let explanation_policy = section(&explanation, "回答の方針");
+    assert!(explanation_policy.contains("C で学んだ内容と対比して説明してよい"));
+    assert!(explanation_policy.contains("メモリの誤り"));
+    assert!(explanation_policy.contains("より Rust らしい書き方について自由に答えてよい"));
+}
+
+/// リポジトリの訳語の表（`content/terms.json`）を読める。
+#[test]
+fn bundled_terms_table_is_readable() {
+    let content = ContentDir::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../content"));
+    let terms = content.terms().unwrap();
+    let shared = terms.iter().find(|term| term.term == "共有参照").unwrap();
+    assert_eq!(shared.code.as_deref(), Some("&T"));
+    assert!(shared.avoid.contains(&"不変参照".to_string()));
+}
+
+/// 訳語の表が無いときは、入力を作れない。
+#[test]
+fn missing_terms_table_is_an_error() {
+    let fixture = fixture();
+    fs::remove_file(fixture.content.root().join("terms.json")).unwrap();
+    let result = build_video_input(
+        &fixture.content,
+        &fixture.prompts,
+        "ch02-04",
+        "m1",
+        &[],
+        "質問",
+    );
+    assert!(
+        matches!(
+            result,
+            Err(ChatInputError::Content(ContentError::Io { .. }))
+        ),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn inline_code_is_longer_than_backticks_in_code() {
+    assert_eq!(inline_code("&T"), "`&T`");
+    assert_eq!(inline_code("a`b"), "`` a`b ``");
 }

@@ -18,7 +18,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::attempts::AttemptLog;
-use crate::content::{ContentDir, ContentError, Element};
+use crate::content::{ContentDir, ContentError, Element, Language, LessonSummary, Term};
 use template::TemplateError;
 
 /// 動画の再生中の指示文のファイル名（spec/claude-integration/prompts.md）。
@@ -175,9 +175,10 @@ pub fn build_video_input(
             lesson_id: lesson_id.to_string(),
             sentence_id: sentence_id.to_string(),
         })?;
+    let language = content.lesson_language(lesson_id)?;
     let elements = content.elements()?;
 
-    let lesson_text = render_lesson(&lesson, &elements, false);
+    let lesson_text = render_lesson(&lesson, language, &elements, false);
     let script_text = render_script(&script);
     let ai_note = script
         .ai_note
@@ -186,8 +187,18 @@ pub fn build_video_input(
         .unwrap_or("なし");
     let code_blocks = render_code_blocks(&script.code_blocks);
     let current_sentence = format!("[{}] {}", sentence.id, sentence.text);
-    let learned = learned_elements(content, lesson_id, &lesson, &elements)?;
-    let learned_text = render_element_list(&learned);
+    let c_lessons = render_lesson_list(&c_lessons(content, lesson_id, language)?);
+    let learned_text = match language {
+        Language::Rust => {
+            let learned = learned_elements(content, lesson_id, &lesson, &elements)?;
+            format!(
+                "# 既習の要素\n\n{}\n\n# 学習者が C の章で学んだ内容\n\n{c_lessons}",
+                render_element_list(&learned)
+            )
+        }
+        Language::C => format!("# 既習の C のレッスン\n\n{c_lessons}"),
+    };
+    let terms_text = render_terms(&content.terms()?);
     let history_text = render_history(history);
 
     fill_prompt(
@@ -199,7 +210,8 @@ pub fn build_video_input(
             ("ai_note", ai_note),
             ("code_blocks", &code_blocks),
             ("current_sentence", &current_sentence),
-            ("learned_elements", &learned_text),
+            ("learned", &learned_text),
+            ("terms", &terms_text),
             ("history", &history_text),
             ("question", question),
         ],
@@ -235,14 +247,16 @@ pub fn build_explanation_input(
         .ok_or_else(|| ChatInputError::NotPassed {
             session_id: attempt_log.session_id.clone(),
         })?;
+    let language = content.lesson_language(lesson_id)?;
     let elements = content.elements()?;
     let answer = content.exercise_answer(lesson_id)?;
 
-    let lesson_text = render_lesson(&lesson, &elements, true);
+    let lesson_text = render_lesson(&lesson, language, &elements, true);
     let problem = fenced("markdown", &answer.problem_md);
     let explanation = fenced("markdown", &answer.explanation_md);
     let solution = render_files(&answer.solution_files);
     let learner_code = render_files(&passed.files);
+    let terms_text = render_terms(&content.terms()?);
     let history_text = render_history(history);
 
     fill_prompt(
@@ -254,6 +268,7 @@ pub fn build_explanation_input(
             ("explanation", &explanation),
             ("solution", &solution),
             ("learner_code", &learner_code),
+            ("terms", &terms_text),
             ("history", &history_text),
             ("question", question),
         ],
@@ -398,11 +413,104 @@ fn learned_elements<'a>(
         .collect())
 }
 
-/// レッスンのタイトルと、主要素（`with_secondary` なら副要素も）の名前と説明。主要素の無いレッスン
-/// （動画のみのレッスン）で副要素を入れないときは、タイトルだけにする。
-fn render_lesson(lesson: &Lesson, elements: &[Element], with_secondary: bool) -> String {
-    let mut text = format!("タイトル: {}", lesson.title);
-    if lesson.primary_elements.is_empty() && !with_secondary {
+/// AI に渡す C のレッスンの一覧（spec/qa-chat/ai-input.md「動画の再生中」）。C の章の、準備中でなく、章末復習
+/// レッスンでないレッスンを、学習順に返す。`language` が C のときは、学習順で `lesson_id` より前にあるものだけを返し、
+/// Rust のときは、すべてを返す。
+///
+/// C の章が無いときと、当てはまるレッスンが無いときは、空を返す。
+fn c_lessons(
+    content: &ContentDir,
+    lesson_id: &str,
+    language: Language,
+) -> Result<Vec<LessonSummary>, ChatInputError> {
+    let mut lessons = Vec::new();
+    let c_chapters = content
+        .list_chapters()?
+        .chapters
+        .into_iter()
+        .filter(|chapter| chapter.language == Language::C);
+    for chapter in c_chapters {
+        for lesson in chapter.lessons {
+            if language == Language::C && lesson.id == lesson_id {
+                return Ok(lessons);
+            }
+            if lesson.in_preparation || lesson.kind.as_deref() == Some("chapter_review") {
+                continue;
+            }
+            lessons.push(lesson);
+        }
+    }
+    Ok(lessons)
+}
+
+/// レッスンの `title` と `summary` の一覧。無いときは「なし」にする。
+fn render_lesson_list(lessons: &[LessonSummary]) -> String {
+    if lessons.is_empty() {
+        return "なし".to_string();
+    }
+    lessons
+        .iter()
+        .map(|lesson| {
+            let title = lesson.title.as_deref().unwrap_or(&lesson.id);
+            match lesson
+                .summary
+                .as_deref()
+                .filter(|summary| !summary.is_empty())
+            {
+                Some(summary) => format!("- {title}: {summary}"),
+                None => format!("- {title}"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// 訳語の表（spec/content-format/terms-json.md）。語ごとに、コードの書き方、使わない語、補足を添える。
+fn render_terms(terms: &[Term]) -> String {
+    if terms.is_empty() {
+        return "なし".to_string();
+    }
+    terms
+        .iter()
+        .map(|term| {
+            let mut text = match term.code.as_deref().filter(|code| !code.is_empty()) {
+                Some(code) => format!("- {}（コード: {}）", term.term, inline_code(code)),
+                None => format!("- {}", term.term),
+            };
+            if !term.avoid.is_empty() {
+                text.push_str(&format!("\n  - 使わない語: {}", term.avoid.join("、")));
+            }
+            if let Some(note) = term.note.as_deref().filter(|note| !note.is_empty()) {
+                text.push_str(&format!("\n  - 補足: {note}"));
+            }
+            text
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// レッスンの言語の名前。
+fn language_name(language: Language) -> &'static str {
+    match language {
+        Language::C => "C",
+        Language::Rust => "Rust",
+    }
+}
+
+/// レッスンのタイトルと言語と、主要素（`with_secondary` なら副要素も）の名前と説明。C のレッスン（要素を
+/// 持たない）と、主要素の無いレッスン（動画のみのレッスン）で副要素を入れないときは、タイトルと言語だけにする。
+fn render_lesson(
+    lesson: &Lesson,
+    language: Language,
+    elements: &[Element],
+    with_secondary: bool,
+) -> String {
+    let mut text = format!(
+        "タイトル: {}\n言語: {}",
+        lesson.title,
+        language_name(language)
+    );
+    if language == Language::C || (lesson.primary_elements.is_empty() && !with_secondary) {
         return text;
     }
     text.push_str("\n\n## 主要素\n\n");
@@ -558,6 +666,7 @@ fn render_files(files: &BTreeMap<String, String>) -> String {
         .map(|(path, text)| {
             let language = match Path::new(path).extension().and_then(|ext| ext.to_str()) {
                 Some("rs") => "rust",
+                Some("c" | "h") => "c",
                 Some("toml") => "toml",
                 Some("md") => "markdown",
                 _ => "",
@@ -567,6 +676,17 @@ fn render_files(files: &BTreeMap<String, String>) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+/// `code` を行内のコードにする。囲みの ` は、`code` の中の最も長い ` の並びより長くする。
+fn inline_code(code: &str) -> String {
+    let longest = code.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat(longest + 1);
+    if longest == 0 {
+        format!("{fence}{code}{fence}")
+    } else {
+        format!("{fence} {code} {fence}")
+    }
 }
 
 /// `text` をコードブロックで囲む。囲みの ``` は、`text` の中の最も長い ` の並びより長くする。

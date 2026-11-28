@@ -142,6 +142,22 @@ pub struct Element {
     pub deprecated: bool,
 }
 
+/// 訳語の表（`terms.json`）の 1 件（spec/content-format/terms-json.md）。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Term {
+    /// 教材で使う語。
+    pub term: String,
+    /// その語が指すコードの書き方。
+    #[serde(default)]
+    pub code: Option<String>,
+    /// 使わない語。
+    #[serde(default)]
+    pub avoid: Vec<String>,
+    /// 使い方の補足。
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
 /// `lesson.json` の `exercise` のうち、判定に使うもの。
 #[derive(Deserialize)]
 struct RawExerciseJudge {
@@ -326,6 +342,16 @@ impl ContentDir {
     /// 要素マスタ（`elements.json`）を読む。
     pub fn elements(&self) -> Result<Vec<Element>, ContentError> {
         let path = self.root.join("elements.json");
+        let value = read_json(&path)?;
+        serde_json::from_value(value).map_err(|error| ContentError::Invalid {
+            path,
+            reason: error.to_string(),
+        })
+    }
+
+    /// 訳語の表（`terms.json`）を読む。
+    pub fn terms(&self) -> Result<Vec<Term>, ContentError> {
+        let path = self.root.join("terms.json");
         let value = read_json(&path)?;
         serde_json::from_value(value).map_err(|error| ContentError::Invalid {
             path,
