@@ -3,7 +3,7 @@ Rust のコードブロック（共通部品 `CodeBlock`。出力は `pre > code
 ## 書き方
 
 - 画面に出すコードは、台本（`script.json`）の `code_blocks` に書き、共通部品 `CodeBlock` で表示する。同じコードを TSX に書き写さない。`code_blocks` の書き方と `CodeBlock` の指定のしかたは、仕様の `content-format/video/script-json.md`・`content-format/video/code-display.md` を唯一の定義とする。
-- 行数と 1 行の字数は README「1 画面に載せる量」「行番号」による。幅いっぱいのときは、寄せの倍率に応じて 9〜12 行（callout か本文を添えるなら 5〜8 行）。図と左右に並べるときは、幅 480（1 行 32 字）で 8 行まで。
+- 行数と 1 行の字数は README「1 画面に載せる量」「行番号」による。幅いっぱいのときは、寄せの倍率に応じて 9〜12 行（callout か本文を添えるなら 5〜8 行）。ラベル（`label`）があるときは、コードの行を 1 行減らす。図と左右に並べるときは、幅 480（1 行 32 字）で 8 行まで。
 - 左に行番号が出る（共通部品が番号を渡し、CSS が描く）。番号の数え方は仕様の `content-format/video/code-display.md`「行番号と Diff」、文での行の指し方は仕様の `content-guidelines/video.md`「コード」 に従う。
 - インデントは空白 4 つ。`code` の最後に改行を入れない（空行が表示される）。
 - 注目させたい字句はマーカーで強調する（`marks`。CodeMark）。1 つのコードブロックで、同時に 1〜3 か所。行全体に色を付けて強調しないこと、読み上げている行に目を向けさせるときにほかの行を淡くしてよいことは仕様の `content-guidelines/video.md`「コード」 に従う（淡くする見た目は CodeMotion）。
