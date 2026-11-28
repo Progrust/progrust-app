@@ -73,7 +73,7 @@ export function toHexColor(value: string): string | null {
   return null;
 }
 
-// 字句の区分と、色の CSS 変数。字句の名前は src/editor/rustLanguage.ts と Monaco の Rust の定義のもの。
+// 字句の区分と、色の CSS 変数。字句の名前は src/editor/rustLanguage.ts・src/editor/cLanguage.ts と、Monaco の定義のもの。
 // 区分の無い字句（数値、演算子、名前など）は、文字の色（--ink）。
 const TOKEN_RULES: readonly (readonly [string, ThemeVariable])[] = [
   ["keyword", "--code-keyword"],

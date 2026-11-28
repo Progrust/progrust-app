@@ -3,6 +3,7 @@ import { monaco } from "./monaco";
 
 export {
   CodeEditor,
+  type CodeEditorLanguage,
   type CodeEditorProps,
   type EditorCommand,
 } from "./CodeEditor";
