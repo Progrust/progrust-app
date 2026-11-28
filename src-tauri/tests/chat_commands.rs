@@ -46,6 +46,11 @@ const VIDEO_ONLY: &str = "ch01-02";
 /// 動画の無い章末復習レッスン。
 const REVIEW: &str = "ch01-review";
 
+/// C の章の動画のみのレッスン（教材の c01-01 と同じ ID）。
+const C_VIDEO_ONLY: &str = "c01-01";
+/// C の章の、動画と演習のあるレッスン。
+const C_LESSON: &str = "c01-02";
+
 /// 学習者が正解したときのコードに入れる目印。
 const LEARNER_CODE: &str = "fn main() {\n    println!(\"LEARNER_CODE_MARKER\");\n}\n";
 
@@ -104,8 +109,50 @@ fn make_content() -> TempDir {
     write_json(
         root,
         "chapters.json",
-        json!([{ "id": "ch01", "title": "第1章", "description": "",
-                 "lessons": [LESSON, VIDEO_ONLY, REVIEW] }]),
+        json!([
+            { "id": "c01", "title": "C の基本", "description": "", "language": "c",
+              "lessons": [C_VIDEO_ONLY, C_LESSON] },
+            { "id": "ch01", "title": "第1章", "description": "",
+              "lessons": [LESSON, VIDEO_ONLY, REVIEW] }
+        ]),
+    );
+    write_json(
+        root,
+        "terms.json",
+        json!([{ "term": "共有参照", "code": "&T", "avoid": ["不変参照"],
+                 "note": "TERM_NOTE_MARKER" }]),
+    );
+    for (id, kind) in [(C_VIDEO_ONLY, "video_only"), (C_LESSON, "lesson")] {
+        write_json(
+            root,
+            &format!("lessons/{id}/lesson.json"),
+            json!({
+                "id": id, "chapter": "c01", "kind": kind, "title": format!("Cレッスン{id}"),
+                "summary": format!("概要{id}"), "primary_elements": [], "secondary_elements": [],
+                "estimated_minutes": 10
+            }),
+        );
+        write_json(
+            root,
+            &format!("lessons/{id}/video/script.json"),
+            script_json(),
+        );
+    }
+    let c_exercise = format!("lessons/{C_LESSON}/exercise");
+    write(
+        root,
+        &format!("{c_exercise}/problem.md"),
+        "# 問題\n\nC_PROBLEM_MARKER\n",
+    );
+    write(
+        root,
+        &format!("{c_exercise}/explanation.md"),
+        "# 解説\n\nC_EXPLANATION_MARKER\n",
+    );
+    write(
+        root,
+        &format!("{c_exercise}/solution/main.c"),
+        "int main(void) {\n    return C_SOLUTION_MARKER;\n}\n",
     );
     write_json(
         root,
@@ -249,6 +296,11 @@ impl Fixture {
 
     /// 試行セッションを始め、正解した提出を記録する。
     fn open_passed_session(&self, lesson_id: &str) -> AttemptLog {
+        self.open_passed_session_with(lesson_id, "src/main.rs", LEARNER_CODE)
+    }
+
+    /// 試行セッションを始め、ファイル `path` が `code` の、正解した提出を記録する。
+    fn open_passed_session_with(&self, lesson_id: &str, path: &str, code: &str) -> AttemptLog {
         self.open_session(lesson_id);
         self.data_dir()
             .append_submit(
@@ -256,7 +308,7 @@ impl Fixture {
                 SessionKind::Lesson,
                 SubmitRecord {
                     at: "2026-10-31T13:20:00+09:00".into(),
-                    files: BTreeMap::from([("src/main.rs".to_string(), LEARNER_CODE.to_string())]),
+                    files: BTreeMap::from([(path.to_string(), code.to_string())]),
                     status: SubmitStatus::Passed,
                     error_codes: Vec::new(),
                     passed: 1,
@@ -873,4 +925,119 @@ fn malformed_arguments_are_invalid_argument() {
     let error = fixture.send(bad_context).unwrap_err();
     assert_eq!(error["code"], json!("invalid_argument"));
     assert!(fixture.fake.calls().is_empty());
+}
+
+/// 動画の再生中と解説表示中の入力に、訳語の表が入る。
+#[test]
+fn the_prompt_has_the_terms_table() {
+    let fixture = Fixture::new();
+    fixture.open_passed_session(LESSON);
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    fixture
+        .send(video_args("q1", LESSON, "m1", "質問"))
+        .unwrap();
+    assert_eq!(fixture.answer().finished["status"], "completed");
+    fixture
+        .send(explanation_args("q2", LESSON, "質問"))
+        .unwrap();
+    assert_eq!(fixture.answer().finished["status"], "completed");
+
+    for number in [1, 2] {
+        let stdin = fixture.stdin(number);
+        assert!(stdin.contains("- 共有参照（コード: `&T`）"), "{stdin}");
+        assert!(stdin.contains("使わない語: 不変参照"), "{stdin}");
+        assert!(stdin.contains("TERM_NOTE_MARKER"), "{stdin}");
+    }
+}
+
+/// C のレッスンの動画画面でも質問でき、Rust のレッスンと同じく `video:{文の ID}` で記録される。
+/// 入力には、レッスンの言語と訳語の表が入る。
+#[test]
+fn a_video_question_in_a_c_lesson_is_recorded() {
+    let fixture = Fixture::new();
+    fixture.open_session(C_LESSON);
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    assert_eq!(
+        fixture.send(video_args("q1", C_LESSON, "m2", "ポインタとは？")),
+        Ok(Value::Null)
+    );
+    assert_eq!(fixture.answer().finished["status"], "completed");
+
+    let events = fixture.chat_events(C_LESSON);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].context, "video:m2");
+    assert_eq!(events[0].question, "ポインタとは？");
+    let stdin = fixture.stdin(1);
+    assert!(stdin.contains("言語: C"), "{stdin}");
+    assert!(stdin.contains("# 既習の C のレッスン"), "{stdin}");
+    assert!(stdin.contains("- Cレッスンc01-01: 概要c01-01"), "{stdin}");
+    assert!(stdin.contains("TERM_NOTE_MARKER"), "{stdin}");
+    assert!(!stdin.contains("C_SOLUTION_MARKER"), "{stdin}");
+}
+
+/// C の演習の解説表示中にも質問でき、`explanation` で記録される。`main.c` の正解したコードが入力に入る。
+#[test]
+fn an_explanation_question_in_a_c_lesson_is_recorded() {
+    let fixture = Fixture::new();
+    fixture.open_passed_session_with(
+        C_LESSON,
+        "main.c",
+        "int main(void) {\n    return C_LEARNER_MARKER;\n}\n",
+    );
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    assert_eq!(
+        fixture.send(explanation_args("q1", C_LESSON, "free を忘れると？")),
+        Ok(Value::Null)
+    );
+    assert_eq!(fixture.answer().finished["status"], "completed");
+
+    let events = fixture.chat_events(C_LESSON);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].context, "explanation");
+    assert_eq!(events[0].question, "free を忘れると？");
+    let stdin = fixture.stdin(1);
+    assert!(
+        stdin.contains("```c\nint main(void) {\n    return C_LEARNER_MARKER;"),
+        "{stdin}"
+    );
+    assert!(stdin.contains("C_SOLUTION_MARKER"), "{stdin}");
+    assert!(stdin.contains("言語: C"), "{stdin}");
+}
+
+/// C の章の動画のみのレッスン（c01-01）の動画画面でも質問できるが、試行セッションが無いので記録しない。
+#[test]
+fn a_question_in_a_c_video_only_lesson_is_answered_but_not_recorded() {
+    let fixture = Fixture::new();
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    assert_eq!(
+        fixture.send(video_args("q1", C_VIDEO_ONLY, "t1", "質問")),
+        Ok(Value::Null)
+    );
+    assert_eq!(fixture.answer().finished["status"], "completed");
+    assert!(!fixture.data.path().join("attempts").exists());
+    let stdin = fixture.stdin(1);
+    assert!(
+        stdin.contains("タイトル: Cレッスンc01-01\n言語: C"),
+        "{stdin}"
+    );
+    assert!(stdin.contains("# 既習の C のレッスン\n\nなし"), "{stdin}");
+}
+
+/// Rust のレッスンの動画の再生中には、C の章で学んだ内容として、C のレッスンの一覧が渡る。
+#[test]
+fn a_rust_video_question_has_the_c_lessons() {
+    let fixture = Fixture::new();
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    fixture
+        .send(video_args("q1", LESSON, "m1", "C との違いは？"))
+        .unwrap();
+    assert_eq!(fixture.answer().finished["status"], "completed");
+    let stdin = fixture.stdin(1);
+    assert!(stdin.contains("言語: Rust"), "{stdin}");
+    assert!(
+        stdin.contains(
+            "# 学習者が C の章で学んだ内容\n\n- Cレッスンc01-01: 概要c01-01\n- Cレッスンc01-02: 概要c01-02"
+        ),
+        "{stdin}"
+    );
 }
