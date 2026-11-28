@@ -6,6 +6,7 @@
 //!   止める操作は [`ProcessHandle`] で行い、終わり方は [`RunningProcess::wait`] で受け取る。
 //! - 判定のように、標準入力に決まった文字列を書いて閉じ、出力を集めるだけのときは [`collect_output`] を使う。
 //!   判定の途中で止める（提出を止める）ときは、[`Stopper`] で起動し、[`Stopper::stop`] でまとめて止める。
+//!   起動したプロセスのプロセス ID が要るときと、標準出力を集めずに捨てるときは、[`Stopper::collect`] を使う。
 //! - 止めるときは、プロセスグループ全体に SIGKILL を送る。自分で別のプロセスグループやセッションに移った子は止めない。
 //!   止める操作と制限時間で止めたときは、まだ渡していない出力を捨てる。ビルドでは、制限時間で止めたときも、
 //!   受け取った出力を渡す（[`TimeoutOutput`]）。
@@ -162,6 +163,12 @@ impl RunningProcess {
     /// 標準入力を書く・閉じる、止める操作。ほかのスレッドに渡せる。
     pub fn handle(&self) -> ProcessHandle {
         self.handle.clone()
+    }
+
+    /// 起動したプロセスのプロセス ID（新しいプロセスグループの ID と同じ）。
+    pub fn pid(&self) -> u32 {
+        // 起動したときに、プロセス ID から作った値なので、負にならない。
+        u32::try_from(self.handle.group.pgid).unwrap_or_default()
     }
 
     /// 終わるまで待ち、終わり方を返す。返る前に、渡す出力はすべて渡し終えている。
@@ -351,13 +358,21 @@ impl Stopper {
 
     /// [`collect_output`] と同じ。止めた後は起動せずに、出力が空の [`Termination::Stopped`] を返す。
     pub fn collect_output(&self, spec: ProcessSpec) -> io::Result<CollectedOutput> {
-        let stopped = || CollectedOutput {
-            termination: Termination::Stopped,
-            stdout: String::new(),
-            stderr: String::new(),
-        };
+        Ok(self.collect(spec, CollectStdout::Keep)?.output)
+    }
+
+    /// [`Stopper::collect_output`] と同じで、起動したプロセスのプロセス ID も返す。[`CollectStdout::Discard`] のときは、
+    /// 標準出力を読んで捨て、集めない（判定に使わない起動で、出力量の上限を当てないとき、標準出力をためない）。
+    pub fn collect(&self, spec: ProcessSpec, stdout: CollectStdout) -> io::Result<Collected> {
         if self.is_stopped() {
-            return Ok(stopped());
+            return Ok(Collected {
+                output: CollectedOutput {
+                    termination: Termination::Stopped,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                },
+                pid: None,
+            });
         }
         let collected = Arc::new(Mutex::new((String::new(), String::new())));
         let process = {
@@ -366,12 +381,14 @@ impl Stopper {
                 let mut collected = lock(&collected);
                 for chunk in chunks {
                     match chunk.stream {
+                        OutputStream::Stdout if stdout == CollectStdout::Discard => {}
                         OutputStream::Stdout => collected.0.push_str(&chunk.text),
                         OutputStream::Stderr => collected.1.push_str(&chunk.text),
                     }
                 }
             })?
         };
+        let pid = process.pid();
         let handle = process.handle();
         {
             let mut state = lock(&self.state);
@@ -387,12 +404,32 @@ impl Stopper {
             .retain(|running| !Arc::ptr_eq(&running.group, &handle.group));
         let termination = termination?;
         let (stdout, stderr) = std::mem::take(&mut *lock(&collected));
-        Ok(CollectedOutput {
-            termination,
-            stdout,
-            stderr,
+        Ok(Collected {
+            output: CollectedOutput {
+                termination,
+                stdout,
+                stderr,
+            },
+            pid: Some(pid),
         })
     }
+}
+
+/// [`Stopper::collect`] で、標準出力を集めるか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectStdout {
+    /// 集める。
+    Keep,
+    /// 読んで捨てる。[`CollectedOutput::stdout`] は空になる。
+    Discard,
+}
+
+/// [`Stopper::collect`] の結果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Collected {
+    pub output: CollectedOutput,
+    /// 起動したプロセスのプロセス ID。止めた後で起動しなかったときは `None`。
+    pub pid: Option<u32>,
 }
 
 // ---- 止める ----

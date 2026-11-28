@@ -392,6 +392,7 @@ fn kinds_serialize_to_the_spec_values() {
         MemoryErrorKind::InvalidAccess,
         MemoryErrorKind::UndefinedBehavior,
         MemoryErrorKind::StackOverflow,
+        MemoryErrorKind::Leak,
         MemoryErrorKind::Other,
     ] {
         assert_eq!(

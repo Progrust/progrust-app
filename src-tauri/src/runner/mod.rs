@@ -13,7 +13,8 @@
 //!   [`c_run`]。
 //! - C の演習の提出で、メモリの検査の報告のファイルから、誤りがあるかどうかと `kind`・`location`・`report` を
 //!   取り出す部品は [`sanitizer_report`]。メモリリークの検査のライブラリ（埋め込んだ C のソース）のビルドと、
-//!   その結果のファイルの読み取りは [`leak_check`]。
+//!   その結果のファイルの読み取りは [`leak_check`]。C の演習の提出の判定の手順（3 つのビルド、検査つきの実行、
+//!   `memory_error`、メモリリークの検査、テストケースの結果）は [`c_judge`]。
 //! - ビルドの失敗が、初回準備のやり直しが要る失敗に当たるかの判定は [`lost_crates`]。
 //! - ビルド済みの実行ファイルを `stdout` 方式で判定する部品は [`judge`]、`test` 方式の隠しテストを組み込んで
 //!   判定し、`min_learner_tests` のある演習では学習者が書いたテストも判定する部品は [`judge_test`]。
@@ -28,6 +29,7 @@
 
 pub mod build;
 pub mod c_build;
+pub mod c_judge;
 pub mod c_project;
 pub mod c_run;
 pub mod file_path;

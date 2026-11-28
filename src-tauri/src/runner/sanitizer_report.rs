@@ -10,7 +10,8 @@
 //!   誤りの行が無いので、誤りにならない。
 //! - [`parse_report`] で、1 つの報告から `kind`・`location`・`report` を決める。UndefinedBehaviorSanitizer の
 //!   `runtime error:` の行を先に見て、無ければ AddressSanitizer の `SUMMARY:` の行の種類で決める。
-//! - `kind` の `leak`（メモリリーク）は、メモリリークの検査の結果で決まるもので、この部品は返さない。
+//! - `kind` の `leak`（メモリリーク）は、メモリリークの検査の結果で決まるもので、この部品は返さない。判定結果の
+//!   `detail` の型をそろえるために、[`MemoryErrorKind::Leak`] だけを置く（C の判定の部品 [`super::c_judge`] が使う）。
 //! - 報告の書式は、技術検証（documents/verification/issue-293-parse-sanitizer-reports.md）で確かめた Apple clang の
 //!   ものに合わせている。
 //!
@@ -26,7 +27,7 @@ use serde::Serialize;
 /// メモリの検査の報告を置くディレクトリ（`c-project/` からの相対パス）。
 pub const REPORTS_DIR: &str = "reports";
 
-/// 誤りの種類（c-submit.md「判定結果」の「誤りの種類」のうち、検査の報告から決まるもの）。
+/// 誤りの種類（c-submit.md「判定結果」の「誤りの種類」）。`leak` のほかは、検査の報告から決まる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryErrorKind {
@@ -46,6 +47,8 @@ pub enum MemoryErrorKind {
     UndefinedBehavior,
     /// スタックのあふれ。
     StackOverflow,
+    /// メモリリーク。メモリリークの検査の結果で決まるもので、検査の報告からは決めない（この部品は返さない）。
+    Leak,
     /// そのほかのメモリの誤り。
     Other,
 }
@@ -62,6 +65,7 @@ impl MemoryErrorKind {
             Self::InvalidAccess => "invalid_access",
             Self::UndefinedBehavior => "undefined_behavior",
             Self::StackOverflow => "stack_overflow",
+            Self::Leak => "leak",
             Self::Other => "other",
         }
     }
