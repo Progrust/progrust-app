@@ -176,6 +176,8 @@ type Options = {
   readonlyFiles?: string[];
   // get_environment_status の claude の状態。無いときは見つかっている。
   claude?: "found" | "not_found";
+  // get_environment_status の clang の状態。無いときは見つかっている。
+  clang?: "found" | "not_found";
   // 開いたときに完了済みか。
   completed?: boolean;
   // get_passed_code の戻り値。無いときは not_found で拒否する。
@@ -281,6 +283,10 @@ function mockCommands(calls: Calls, options: Options = {}) {
             options.claude === "not_found"
               ? { status: "not_found", path: null, version: null }
               : { status: "found", path: "/c/claude", version: "2.0.0" },
+          clang:
+            options.clang === "not_found"
+              ? { status: "not_found", path: null, version: null }
+              : { status: "found", path: "/usr/bin/clang", version: "21.0.0" },
           crates: {
             status: "ready",
             prepared_at: "2026-11-24T19:02:00+09:00",

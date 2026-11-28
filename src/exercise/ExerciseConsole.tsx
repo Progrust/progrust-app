@@ -41,8 +41,10 @@ import {
 } from "./exerciseState";
 import {
   CargoBanner,
+  ClangBanner,
   CratesBanner,
   cargoUsable,
+  clangUsable,
   cratesReadyFor,
   useEnvironmentStatus,
 } from "../environment";
@@ -110,8 +112,9 @@ export function ExerciseConsole({
   const environment = useEnvironmentStatus();
   const controls = exerciseControls(
     state,
-    cargoUsable(environment),
-    cratesReadyFor(environment, dependencies),
+    // C の演習は clang だけに左右される。cargo と許可クレートの準備には左右されない。
+    language === "c" ? clangUsable(environment) : cargoUsable(environment),
+    language === "c" || cratesReadyFor(environment, dependencies),
   );
   const requestId = activeRequestId(state);
 
@@ -304,11 +307,18 @@ export function ExerciseConsole({
       log={log}
       banner={
         <>
-          <CargoBanner
-            cargo={environment?.cargo ?? null}
-            className="exercise-banner"
-          />
-          {dependencies.length > 0 && (
+          {language === "c" ? (
+            <ClangBanner
+              clang={environment?.clang ?? null}
+              className="exercise-banner"
+            />
+          ) : (
+            <CargoBanner
+              cargo={environment?.cargo ?? null}
+              className="exercise-banner"
+            />
+          )}
+          {language !== "c" && dependencies.length > 0 && (
             <CratesBanner
               crates={environment?.crates ?? null}
               where="exercise"

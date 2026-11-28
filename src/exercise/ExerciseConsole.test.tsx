@@ -31,6 +31,11 @@ type Options = {
   dependencies?: string[];
   // get_environment_status が返す、外部クレートの準備の状態。
   crates?: "not_started" | "preparing" | "ready" | "failed";
+  // 演習の言語。省略すると rust。
+  language?: "rust" | "c";
+  // get_environment_status が返す、cargo・clang の検出結果。
+  cargo?: "found" | "not_found";
+  clang?: "found" | "not_found";
 };
 
 const FILES = { "src/main.rs": "fn main() {}\n" };
@@ -41,18 +46,29 @@ function setup(options: Options = {}) {
     async (command, args) => {
       const payload = (args ?? {}) as Record<string, unknown>;
       calls.push({ command, args: payload });
-      if (command === "get_environment_status" && options.crates) {
+      if (
+        command === "get_environment_status" &&
+        (options.crates || options.cargo || options.clang)
+      ) {
         return {
           cargo: {
-            status: "found",
+            status: options.cargo ?? "found",
             cargo_path: "/c/cargo",
             rustc_path: "/c/rustc",
             rustc_version: "1.100.0",
             required_rustc_version: "1.100.0",
           },
           claude: { status: "found", path: "/c/claude", version: "1.0.0" },
-          clang: { status: "found", path: "/usr/bin/clang", version: "21.0.0" },
-          crates: { status: options.crates, prepared_at: null, error: null },
+          clang: {
+            status: options.clang ?? "found",
+            path: "/usr/bin/clang",
+            version: "21.0.0",
+          },
+          crates: {
+            status: options.crates ?? "ready",
+            prepared_at: null,
+            error: null,
+          },
         };
       }
       if (command === "run_code" || command === "submit_code") {
@@ -75,7 +91,7 @@ function setup(options: Options = {}) {
   const view = render(
     <ExerciseConsole
       lessonId="ch04-04"
-      language="rust"
+      language={options.language ?? "rust"}
       dependencies={options.dependencies ?? []}
       getFiles={() => FILES}
       enqueue={(task) => task()}
@@ -540,5 +556,58 @@ describe("外部クレートの準備", () => {
     for (const button of buttons()) {
       expect(button).toBeEnabled();
     }
+  });
+});
+
+describe("clang が見つからないとき", () => {
+  const environment = (clang: "found" | "not_found") => ({
+    cargo: {
+      status: "found",
+      cargo_path: "/c/cargo",
+      rustc_path: "/c/rustc",
+      rustc_version: "1.100.0",
+      required_rustc_version: "1.100.0",
+    },
+    claude: { status: "found", path: "/c/claude", version: "1.0.0" },
+    clang: { status: clang, path: null, version: null },
+    crates: { status: "ready", prepared_at: null, error: null },
+  });
+
+  it("C の演習は、xcode-select --install を案内し、実行・提出を無効にする。URL は開かない", async () => {
+    const { calls } = setup({ language: "c", clang: "not_found" });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("xcode-select --install");
+    expect(alert).toHaveTextContent("「再検出」");
+    expect(button("実行")).toBeDisabled();
+    expect(button("提出")).toBeDisabled();
+    expect(calls.filter((c) => c.command === "plugin:opener|open_url")).toEqual(
+      [],
+    );
+  });
+
+  it("Rust の演習は、案内を出さず、実行・テスト・提出できる", async () => {
+    setup({ language: "rust", clang: "not_found" });
+    await act(async () => {});
+    expect(screen.queryByRole("alert")).toBeNull();
+    for (const name of ["実行", "テスト", "提出"]) {
+      expect(button(name)).toBeEnabled();
+    }
+  });
+
+  it("C の演習は、cargo が見つからなくても、clang があれば実行・提出できる", async () => {
+    setup({ language: "c", cargo: "not_found" });
+    await act(async () => {});
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(button("実行")).toBeEnabled();
+    expect(button("提出")).toBeEnabled();
+  });
+
+  it("environment_updated で見つかると、案内が消えてすぐ有効に戻る", async () => {
+    setup({ language: "c", clang: "not_found" });
+    await screen.findByRole("alert");
+    await send("environment_updated", environment("found"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(button("実行")).toBeEnabled();
+    expect(button("提出")).toBeEnabled();
   });
 });

@@ -53,6 +53,11 @@ export function cargoUsable(status: EnvironmentStatus | null): boolean {
   return status === null || status.cargo.status !== "not_found";
 }
 
+// clang が見つかっているか（C の演習の実行・提出を始められるか）。読み込むまでは、見つかっているものとする。
+export function clangUsable(status: EnvironmentStatus | null): boolean {
+  return status === null || status.clang.status !== "not_found";
+}
+
 // 許可クレートを使う演習（dependencies が空でない）を、外部クレートの準備の状態から始められるか。
 // 許可クレートを使わない演習と、読み込むまでは、いつでも始められる。
 export function cratesReadyFor(
