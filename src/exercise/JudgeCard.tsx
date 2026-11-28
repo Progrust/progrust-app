@@ -7,7 +7,9 @@ import { useId, useState } from "react";
 import type { CaseResult } from "../commands/run";
 import {
   firstFailedCase,
+  isMemoryErrorDetail,
   isStdoutFailDetail,
+  memoryErrorHeading,
   visibleWhitespace,
   wrongSubText,
 } from "./judgeResult";
@@ -95,6 +97,7 @@ const CASE_STATUS_LABEL: Record<CaseResult["status"], string> = {
   fail: "失敗",
   timeout: "時間切れ",
   runtime_error: "実行時エラー",
+  memory_error: "メモリの誤り",
 };
 
 // テストの一覧の 1 行。色だけで区別しないよう、通ったものに check、時間切れに clock、ほかの失敗に x を付ける
@@ -116,6 +119,8 @@ function CaseItem({ item }: { item: CaseResult }) {
         <X {...iconProps} />
       )}
       {item.name}
+      {isMemoryErrorDetail(item.detail) &&
+        ` — ${memoryErrorHeading(item.detail)}`}
     </li>
   );
 }
@@ -123,6 +128,17 @@ function CaseItem({ item }: { item: CaseResult }) {
 // 最初に失敗したテストケースの detail。stdout 方式の fail は入力・期待する出力・実際の出力、ほかは文字列。
 function FailedCase({ item }: { item: CaseResult }) {
   const { detail } = item;
+  if (isMemoryErrorDetail(detail)) {
+    return (
+      <div className="pg-case">
+        <p className="pg-case-title">{memoryErrorHeading(detail)}</p>
+        <dl>
+          <dt>検査の報告</dt>
+          <dd>{detail.report}</dd>
+        </dl>
+      </div>
+    );
+  }
   if (isStdoutFailDetail(detail)) {
     return (
       <>

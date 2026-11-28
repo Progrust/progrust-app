@@ -3,6 +3,8 @@ import type { RunFinished, SubmitResult } from "../commands/run";
 import {
   clockText,
   firstFailedCase,
+  memoryErrorHeading,
+  memoryErrorKindName,
   nextJudgeCard,
   passedAtText,
   visibleWhitespace,
@@ -130,5 +132,39 @@ describe("前回の正解コードの日時", () => {
     const at = new Date(2026, 9, 28, 14, 32);
     expect(passedAtText(at.toISOString())).toBe("10 月 28 日 14:32 に正解");
     expect(passedAtText("壊れた日時")).toBe("正解");
+  });
+});
+
+describe("メモリの誤りの見出し", () => {
+  it("kind のそれぞれに日本語の名前がある", () => {
+    const expected: Record<string, string> = {
+      use_after_free: "解放後の使用",
+      double_free: "二重解放",
+      out_of_bounds: "範囲外アクセス",
+      use_after_return: "戻った関数のローカル変数の使用",
+      invalid_free: "確保していない領域の解放",
+      invalid_access: "NULL や無効なアドレスへのアクセス",
+      undefined_behavior: "未定義動作",
+      stack_overflow: "スタックのあふれ",
+      leak: "メモリリーク",
+      other: "そのほかのメモリの誤り",
+    };
+    for (const [kind, name] of Object.entries(expected)) {
+      expect(memoryErrorKindName(kind)).toBe(name);
+    }
+    expect(memoryErrorKindName("toString")).toBe("そのほかのメモリの誤り");
+  });
+
+  it("名前と行を並べ、location が null のときは名前だけにする", () => {
+    expect(
+      memoryErrorHeading({
+        kind: "use_after_free",
+        location: "main.c:10",
+        report: "",
+      }),
+    ).toBe("解放後の使用（main.c:10）");
+    expect(
+      memoryErrorHeading({ kind: "leak", location: null, report: "" }),
+    ).toBe("メモリリーク");
   });
 });

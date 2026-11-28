@@ -3,6 +3,7 @@
 // 画面の組み立てから分けて、自動テストで確かめられるようにする。
 import type {
   CaseResult,
+  MemoryErrorDetail,
   RunFinished,
   StdoutFailDetail,
   SubmitResult,
@@ -85,7 +86,40 @@ export function firstFailedCase(result: SubmitResult): CaseResult | null {
 export function isStdoutFailDetail(
   detail: CaseResult["detail"],
 ): detail is StdoutFailDetail {
-  return typeof detail === "object" && detail !== null;
+  return typeof detail === "object" && detail !== null && "input" in detail;
+}
+
+export function isMemoryErrorDetail(
+  detail: CaseResult["detail"],
+): detail is MemoryErrorDetail {
+  return typeof detail === "object" && detail !== null && "kind" in detail;
+}
+
+// 誤りの種類の日本語の名前（documents/spec/exercise-runner/c-submit.md「誤りの種類」）。
+const MEMORY_ERROR_KIND_NAME: Record<string, string> = {
+  use_after_free: "解放後の使用",
+  double_free: "二重解放",
+  out_of_bounds: "範囲外アクセス",
+  use_after_return: "戻った関数のローカル変数の使用",
+  invalid_free: "確保していない領域の解放",
+  invalid_access: "NULL や無効なアドレスへのアクセス",
+  undefined_behavior: "未定義動作",
+  stack_overflow: "スタックのあふれ",
+  leak: "メモリリーク",
+  other: "そのほかのメモリの誤り",
+};
+
+// kind の日本語の名前。知らない kind は「そのほかのメモリの誤り」にする。
+export function memoryErrorKindName(kind: string): string {
+  return Object.hasOwn(MEMORY_ERROR_KIND_NAME, kind)
+    ? MEMORY_ERROR_KIND_NAME[kind]
+    : MEMORY_ERROR_KIND_NAME.other;
+}
+
+// 誤りの種類の名前と行の文。例: 「解放後の使用（main.c:10）」。location が null のときは名前だけ。
+export function memoryErrorHeading(detail: MemoryErrorDetail): string {
+  const name = memoryErrorKindName(detail.kind);
+  return detail.location === null ? name : `${name}（${detail.location}）`;
 }
 
 // 空白を見えるようにした文字列の断片。ws が true の断片は、␣ に置き換えた空白。

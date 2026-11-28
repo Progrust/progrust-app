@@ -78,7 +78,9 @@ export type SubmitStatus =
   "passed" | "wrong" | "compile_error" | "crates_unavailable" | "stopped";
 
 // テストケースの結果の状態。
-export type CaseStatus = "pass" | "fail" | "timeout" | "runtime_error";
+// memory_error は C の演習だけで使う（documents/spec/exercise-runner/c-submit.md「判定結果」）。
+export type CaseStatus =
+  "pass" | "fail" | "timeout" | "runtime_error" | "memory_error";
 
 // stdout 方式の fail の detail。どれも正規化する前のもの。
 export type StdoutFailDetail = {
@@ -90,14 +92,23 @@ export type StdoutFailDetail = {
   actual: string;
 };
 
+// memory_error の detail（C の演習）。kind は誤りの種類（c-submit.md「誤りの種類」）。
+export type MemoryErrorDetail = {
+  kind: string;
+  // 誤りが起きた main.c の行（例: 「main.c:10」）。取り出せないとき、leak では null。
+  location: string | null;
+  // 検査の報告の先頭。leak では、解放されなかった領域の件数と合計のバイト数を伝える文。
+  report: string;
+};
+
 // テストケース 1 件の結果。
 export type CaseResult = {
   // 表示名。
   name: string;
   status: CaseStatus;
-  // pass では null。stdout 方式の fail ではオブジェクト。ほか（test 方式の fail の panic メッセージ、
+  // pass では null。stdout 方式の fail と memory_error ではオブジェクト。ほか（test 方式の fail の panic メッセージ、
   // 学習者のテストの fail の説明、timeout・runtime_error の標準エラー出力の先頭）は文字列。
-  detail: StdoutFailDetail | string | null;
+  detail: StdoutFailDetail | MemoryErrorDetail | string | null;
 };
 
 // run_finished の submit（提出の判定結果）。
