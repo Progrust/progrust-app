@@ -850,6 +850,7 @@ describe("C の演習", () => {
   it("Cmd+Shift+T を押しても run_code を呼ばず、Cmd+Enter では mode: main で呼ぶ", async () => {
     const { calls } = cSetup();
     await cEditor();
+    await flush();
     await act(async () => {
       fireEvent.keyDown(document.body, {
         key: "T",
@@ -910,6 +911,7 @@ describe("C の演習", () => {
     await editor();
     expect(screen.getByRole("button", { name: "テスト" })).toBeInTheDocument();
     expect(editorProps.current?.language).toBe("rust");
+    await flush();
     await act(async () => {
       fireEvent.keyDown(document.body, {
         key: "T",
