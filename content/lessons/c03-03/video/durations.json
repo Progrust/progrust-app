@@ -1,0 +1,322 @@
+{
+  "t1": {
+    "seconds": 3.113792,
+    "say": "このレッスンでは、解放後の使用を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 7.656167,
+    "say": "フリーした領域を、ポインタを通して読み書きする誤りです。何が起きるのかを、コードと図で確かめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 7.572854,
+    "say": "左のコードは、メイン関数のなかみです。整数をひとつ入れる領域を、二回確保して使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 10.953,
+    "say": "五行目で、マロックで、ヒープに領域を確保し、そのアドレスを、スタックにあるスコアに入れます。六行目で、その領域に、八十を書き込みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 7.705271,
+    "say": "七行目でフリーすると、領域は解放されます。けれども、スコアのなかのアドレスは、そのまま残ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3b": {
+    "seconds": 4.972667,
+    "say": "解放された領域を、指したままのポインタを、ダングリングポインタと呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 10.13875,
+    "say": "八行目のマロックは、解放されたばかりの、同じ領域を、カウントのために返すことがあります。九行目で、そこに、ななを書き込みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 9.319542,
+    "say": "十行目の、アスタリスクスコアは、スコアが指す先を読みます。解放したあとの領域を読むので、これが、解放後の使用です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r1": {
+    "seconds": 8.508583,
+    "say": "前のコードを、メモリの検査なしで実行した結果を、コードの下に出しました。エラーは出ずに、ふつうに終わっています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r2": {
+    "seconds": 10.3145,
+    "say": "けれども、表示されたスコアは、八十ではなく、カウントに入れた、ななです。解放した領域が、次の確保で、使い回されたためです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r3": {
+    "seconds": 11.580167,
+    "say": "ただし、この結果は、ある環境で、一回実行したときのものです。解放後の使用は、未定義動作なので、環境や実行のたびに、結果が変わりえます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 8.886938,
+    "say": "同じコードを、メモリの検査をつけて実行すると、コードの下の報告が出ます。演習の提出でも、同じ検査をします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 9.58725,
+    "say": "一行目の、ヒープユーズアフターフリーは、解放したあとの、ヒープの領域を使ったことを、二行目のリードは、それが読み取りだったことを示します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 11.939917,
+    "say": "三行目は、読み取りが、メインドットシーの十行目で起きたことを示します。続く行は、その領域を、七行目で解放し、五行目で確保したことを示します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z1": {
+    "seconds": 3.203458,
+    "say": "最後に、このレッスンで分かったことをまとめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z2": {
+    "seconds": 3.456771,
+    "say": "フリーしたあとも、ポインタには、アドレスが残ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z3": {
+    "seconds": 4.489333,
+    "say": "解放した領域は、次の確保で、使い回されることがあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z4": {
+    "seconds": 7.620188,
+    "say": "解放後の使用は、エラーなしで、誤ったあたいを出すことがあります。メモリの検査で、見つけられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z5": {
+    "seconds": 11.320021,
+    "say": "フリーのあとに、ヌルを入れておくと、誤って使ったときに異常終了するので、気づけます。ただし、同じ領域を指す、ほかのポインタには、ヌルが入りません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "z6": {
+    "seconds": 4.63125,
+    "say": "この誤りを、ラストがどう防ぐかは、所有権の章で学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
