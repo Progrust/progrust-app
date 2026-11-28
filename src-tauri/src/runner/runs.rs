@@ -37,6 +37,8 @@ pub struct RunLimits {
     pub output: usize,
     /// C の演習の提出の、1 テストケースの制限値。
     pub c_case: CaseLimits,
+    /// Rust の演習の `stdout` 方式の提出の、1 テストケースの制限値。
+    pub rust_case: CaseLimits,
 }
 
 impl Default for RunLimits {
@@ -46,6 +48,7 @@ impl Default for RunLimits {
             run_time: RUN_TIME_LIMIT,
             output: RUN_OUTPUT_LIMIT,
             c_case: CaseLimits::default(),
+            rust_case: CaseLimits::default(),
         }
     }
 }

@@ -30,6 +30,7 @@ use progrust_lib::content::ContentDir;
 use progrust_lib::environment::{DetectedTools, Environment, RustTools};
 use progrust_lib::progress::LessonStatus;
 use progrust_lib::runner::RunnerDir;
+use progrust_lib::runner::judge::CaseLimits;
 use progrust_lib::runner::run::{RUN_FINISHED, RUN_OUTPUT, RUN_STARTED};
 use progrust_lib::runner::runs::{RunLimits, Runs};
 use progrust_lib::runner::submit::SUBMIT_PROGRESS;
@@ -41,6 +42,8 @@ use tempfile::TempDir;
 
 /// 状態が変わるのを待つ最長の時間。
 const WAIT: Duration = Duration::from_secs(60);
+/// テストでの、1 テストケースの実行時間の制限。
+const CASE_TIME: Duration = Duration::from_secs(30);
 
 /// `stdout` 方式の演習。2 つの数の和を出力する。
 const STDOUT_LESSON: &str = "ch01-01";
@@ -267,7 +270,16 @@ impl Fixture {
             // （spec/architecture/c-toolchain.md「見つからない場合」）ので、どのテストもそのまま通る。
             clang: None,
         }));
-        app.manage(Runs::new(RunLimits::default()));
+        // 新しくビルドした実行ファイルの最初の起動を OS が待たせることがあるので、1 テストケースの制限時間を
+        // 長くする（仕様の 5 秒は、アプリの既定値で変えない）。
+        let defaults = RunLimits::default();
+        app.manage(Runs::new(RunLimits {
+            rust_case: CaseLimits {
+                time: CASE_TIME,
+                ..defaults.rust_case
+            },
+            ..defaults
+        }));
 
         let (sender, received) = mpsc::channel();
         {

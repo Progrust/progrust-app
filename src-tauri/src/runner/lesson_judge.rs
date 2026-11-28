@@ -282,6 +282,7 @@ fn judge_rust_lesson(options: &LessonJudgeOptions) -> Result<LessonJudgement, Le
         files: &files,
         judge: &judge,
         build_time: BUILD_TIME_LIMIT,
+        case_limits: CaseLimits::default(),
     };
     if !dependencies.is_empty() {
         prepare_crates(options)?;
