@@ -436,16 +436,98 @@ export type OutputClass =
 
 export type OutputToken = { cls: OutputClass; text: string };
 
+// clang の診断の見出し（`main.c:12:25: error: …`）。rustc の見出しとは、行頭が位置であることで区別する。
+const CLANG_HEADING =
+  /^(\s*)((?:[A-Za-z]:)?[^\s:]+:\d+(?::\d+)?:)(\s+)(fatal error|error|warning|note|remark)(:)(.*)$/;
+
+const nonEmpty = (tokens: OutputToken[]): OutputToken[] =>
+  tokens.filter((t) => t.text !== "");
+
+// メモリの検査（AddressSanitizer・UndefinedBehaviorSanitizer）の報告の行。当てはまらなければ null。
+function tokenizeSanitizerLine(line: string): OutputToken[] | null {
+  const asan = /^(.*?)(ERROR: AddressSanitizer: \S+)(.*)$/.exec(line);
+  if (asan !== null) {
+    return nonEmpty([
+      { cls: null, text: asan[1] },
+      { cls: "out-error", text: asan[2] },
+      { cls: null, text: asan[3] },
+    ]);
+  }
+  if (/^SUMMARY: (?:AddressSanitizer|UndefinedBehaviorSanitizer):/.test(line)) {
+    return [{ cls: "out-error", text: line }];
+  }
+  const ub = /^(\s*)(\S+:\d+:\d+:)(\s+)(runtime error:)(.*)$/.exec(line);
+  if (ub !== null) {
+    return nonEmpty([
+      { cls: null, text: ub[1] },
+      { cls: "out-loc", text: ub[2] },
+      { cls: null, text: ub[3] },
+      { cls: "out-error", text: ub[4] },
+      { cls: null, text: ub[5] },
+    ]);
+  }
+  if (
+    /^\s*(?:freed|previously allocated) by thread T\d+ here:\s*$/.test(line)
+  ) {
+    return [{ cls: "out-note", text: line }];
+  }
+  const frame = /^(\s*#\d+\s.*?)(main\.c:\d+(?::\d+)?)(\S*\s*)$/.exec(line);
+  if (frame !== null) {
+    return nonEmpty([
+      { cls: null, text: frame[1] },
+      { cls: "out-loc", text: frame[2] },
+      { cls: null, text: frame[3] },
+    ]);
+  }
+  return null;
+}
+
 // 出力を行ごとに解析して、行ごとの字句にする。
 export function tokenizeOutput(lines: readonly string[]): OutputToken[][] {
   // 直前の見出しが warning か（`^^^` の色を決める）。
   let inWarning = false;
+  // 直前の見出しが clang の診断か（`^`・`~` の行と、修正の案の行の扱いを決める）。
+  let inClang = false;
+  // 直前の行が clang の `^` の行か（次の行が修正の案か）。
+  let afterCaret = false;
   return lines.map((line): OutputToken[] => {
+    const wasAfterCaret = afterCaret;
+    afterCaret = false;
+
+    const sanitizer = tokenizeSanitizerLine(line);
+    if (sanitizer !== null) {
+      inClang = false;
+      return sanitizer;
+    }
+
+    const clang = CLANG_HEADING.exec(line);
+    if (clang !== null) {
+      const [, indent, loc, gap, kind, colon, rest] = clang;
+      inClang = true;
+      inWarning = kind === "warning";
+      return nonEmpty([
+        { cls: null, text: indent },
+        { cls: "out-loc", text: loc },
+        { cls: null, text: gap },
+        {
+          cls:
+            kind === "warning"
+              ? "out-warning"
+              : kind === "note" || kind === "remark"
+                ? "out-note"
+                : "out-error",
+          text: kind + colon,
+        },
+        { cls: "out-note", text: rest },
+      ]);
+    }
+
     const heading = /^(\s*)(error|warning)(\[[A-Za-z0-9]+\])?(:)(.*)$/.exec(
       line,
     );
     if (heading !== null) {
       const [, indent, kind, code = "", colon, rest] = heading;
+      inClang = false;
       inWarning = kind === "warning";
       return [
         { cls: null, text: indent },
@@ -472,6 +554,26 @@ export function tokenizeOutput(lines: readonly string[]): OutputToken[][] {
         { cls: null, text: indent },
         { cls: "out-loc", text: num + bar },
       ];
+      if (inClang && num === "") {
+        // clang の `^`・`~` の行と、続く修正の案の行。
+        const mark = /^(\s*)([~^][~^ ]*)$/.exec(rest);
+        if (mark !== null) {
+          afterCaret = true;
+          head.push(
+            { cls: null, text: mark[1] },
+            { cls: inWarning ? "out-warning" : "out-caret", text: mark[2] },
+          );
+          return head.filter((t) => t.text !== "");
+        }
+        const fix = /^(\s*)(\S.*)$/.exec(rest);
+        if (wasAfterCaret && fix !== null) {
+          head.push(
+            { cls: null, text: fix[1] },
+            { cls: "out-help", text: fix[2] },
+          );
+          return head.filter((t) => t.text !== "");
+        }
+      }
       const marker = /^(\s*)(\^+|-+)(.*)$/.exec(rest);
       if (num === "" && marker !== null) {
         const cls: OutputClass =

@@ -163,3 +163,91 @@ it("rustc の出力を、種類ごとに色付けする", () => {
   expect(tokens[5].some((t) => t.cls === "out-help")).toBe(true);
   expect(tokens[6][0].cls).toBe("out-warning");
 });
+
+const cat = (line: ReturnType<typeof tokenizeOutput>[number]) =>
+  line.map((t) => `${t.cls ?? "-"}:${t.text}`);
+
+it("clang の診断（error・warning・note と ^ の行、修正の案）を色付けする", () => {
+  const t = tokenizeOutput([
+    "main.c:12:25: error: expected ';' after expression",
+    '   12 |     printf("%d\\n", f(1))',
+    "      |                         ^",
+    "      |                         ;",
+    "main.c:5:7: warning: unused variable 'x' [-Wunused-variable]",
+    "    5 |     int x = 1;",
+    "      |         ^",
+    "main.c:3:5: note: declared here",
+    "    3 |     int y;",
+    "      |     ~~~~^",
+  ]);
+  expect(t[0]).toEqual([
+    { cls: "out-loc", text: "main.c:12:25:" },
+    { cls: null, text: " " },
+    { cls: "out-error", text: "error:" },
+    { cls: "out-note", text: " expected ';' after expression" },
+  ]);
+  expect(t[1][0]).toEqual({ cls: null, text: "   " });
+  expect(t[1][1]).toEqual({ cls: "out-loc", text: "12 |" });
+  expect(t[1].slice(2).every((x) => x.cls === null)).toBe(true);
+  expect(t[2].find((x) => x.text === "^")?.cls).toBe("out-caret");
+  expect(t[3].find((x) => x.text === ";")?.cls).toBe("out-help");
+  expect(t[4][2]).toEqual({ cls: "out-warning", text: "warning:" });
+  expect(t[5].slice(2).every((x) => x.cls === null)).toBe(true);
+  expect(t[6].find((x) => x.text === "^")?.cls).toBe("out-warning");
+  expect(t[7][2]).toEqual({ cls: "out-note", text: "note:" });
+  expect(t[9].find((x) => x.text === "~~~~^")?.cls).toBe("out-caret");
+});
+
+it("AddressSanitizer・UndefinedBehaviorSanitizer の報告を色付けする", () => {
+  const t = tokenizeOutput([
+    "==123==ERROR: AddressSanitizer: heap-use-after-free on address 0x1",
+    "READ of size 4 at 0x1 thread T0",
+    "    #0 0x000100d94980 in main main.c:8",
+    "    #1 0x000199 in start+0x1 (dyld:arm64e+0x1)",
+    "freed by thread T0 here:",
+    "    #1 0x000100d948f8 in main main.c:7",
+    "previously allocated by thread T0 here:",
+    "SUMMARY: AddressSanitizer: heap-use-after-free main.c:8 in main",
+    "main.c:6:11: runtime error: signed integer overflow: 1 + 1",
+    "SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior main.c:6:11",
+  ]);
+  expect(cat(t[0]).slice(0, 2)).toEqual([
+    "-:==123==",
+    "out-error:ERROR: AddressSanitizer: heap-use-after-free",
+  ]);
+  expect(t[1]).toEqual([
+    { cls: null, text: "READ of size 4 at 0x1 thread T0" },
+  ]);
+  expect(cat(t[2])).toEqual([
+    "-:    #0 0x000100d94980 in main ",
+    "out-loc:main.c:8",
+  ]);
+  expect(t[3].every((x) => x.cls === null)).toBe(true);
+  expect(t[4]).toEqual([{ cls: "out-note", text: "freed by thread T0 here:" }]);
+  expect(t[5][1]).toEqual({ cls: "out-loc", text: "main.c:7" });
+  expect(t[6][0].cls).toBe("out-note");
+  expect(t[7]).toEqual([{ cls: "out-error", text: t[7][0].text }]);
+  expect(cat(t[8]).slice(0, 4)).toEqual([
+    "out-loc:main.c:6:11:",
+    "-: ",
+    "out-error:runtime error:",
+    "-: signed integer overflow: 1 + 1",
+  ]);
+  expect(t[9][0].cls).toBe("out-error");
+});
+
+it("clang の診断の後でも、rustc の出力の色付けは変わらない", () => {
+  const t = tokenizeOutput([
+    "main.c:1:1: warning: x",
+    "error[E0382]: moved",
+    "  |",
+    "4 |     let a = s;",
+    "  |             ^ here",
+    "  |             - note",
+  ]);
+  expect(t[1][0]).toEqual({ cls: "out-error", text: "error[E0382]" });
+  expect(t[4].some((x) => x.cls === "out-caret")).toBe(true);
+  expect(t[5].some((x) => x.cls === "out-loc" && x.text.startsWith("-"))).toBe(
+    true,
+  );
+});
