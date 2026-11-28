@@ -7,7 +7,8 @@
 //!   1 件失敗しても、残りをすべて実行する。
 //! - 出力の比較の前に、標準出力と期待値の両方を [`normalize`] で正規化する。
 //! - 判定結果（[`JudgeResult`]）は、spec/exercise-runner/submit.md「判定結果」の形（`detail` は ADR 0216）で JSON にできる。
-//!   `test` 方式の判定（[`super::judge_test`]）も、同じ判定結果と進み具合を使う。
+//!   `test` 方式の判定（[`super::judge_test`]）と C の演習の判定（[`super::c_judge`]）も、同じ判定結果と進み具合を
+//!   使う。C の演習の `memory_error`（[`CaseStatus::MemoryError`]）も、`pass` でないので、1 件でもあれば `wrong` になる。
 //!
 //! Tauri の実行時に頼らない（判定だけを行うコマンドラインのプログラムからも使う。ADR 0208）。
 
@@ -19,6 +20,7 @@ use super::process::{
     CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode, Stopper, Termination,
     TimeoutOutput,
 };
+use super::sanitizer_report::MemoryError;
 
 /// 1 テストケースの実行時間の制限（spec/exercise-runner/limits.md）。
 pub const CASE_TIME_LIMIT: Duration = Duration::from_secs(5);
@@ -94,6 +96,8 @@ pub enum CaseStatus {
     Fail,
     Timeout,
     RuntimeError,
+    /// メモリの検査が誤りを報告した（C の演習だけ。spec/exercise-runner/c-submit.md「判定結果」）。
+    MemoryError,
 }
 
 /// テストケースの結果の `detail`（spec/exercise-runner/submit.md「判定結果」、ADR 0216）。
@@ -118,6 +122,9 @@ pub enum CaseDetail {
     /// `test` 方式の、標準出力の量が上限を超えて止めた `fail`（出力過多）の知らせ。文字列にする
     /// （[`super::judge_test`]、ADR 0223）。
     OutputLimit(String),
+    /// C の演習の `memory_error` の誤りの種類・行・報告の先頭。オブジェクト `{ kind, location, report }` にする
+    /// （spec/exercise-runner/c-submit.md「判定結果」、[`super::c_judge`]）。
+    Memory(MemoryError),
 }
 
 /// テストケース 1 件の結果。

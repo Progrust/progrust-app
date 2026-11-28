@@ -520,6 +520,51 @@ fn the_given_input_is_written_to_stdin_and_closed() {
     );
 }
 
+#[test]
+fn collect_returns_the_pid_of_the_started_process() {
+    let dir = tempfile::tempdir().unwrap();
+    // `sh -c` の `$$` は、起動したプロセス（シェル）のプロセス ID である。
+    let spec = sh("echo $$", dir.path());
+    let collected = Stopper::new().collect(spec, CollectStdout::Keep).unwrap();
+    assert_eq!(collected.output.termination, Termination::Exited(0));
+    let pid = collected.pid.expect("起動したのでプロセス ID がある");
+    assert_eq!(collected.output.stdout, format!("{pid}\n"));
+}
+
+#[test]
+fn collect_can_discard_stdout_and_keep_the_stderr_head() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut spec = sh(
+        "head -c 200000 /dev/zero | tr '\\0' a; echo err >&2; exit 3",
+        dir.path(),
+    );
+    spec.limits.output = OutputLimit::Stdout(usize::MAX);
+    let collected = Stopper::new()
+        .collect(spec, CollectStdout::Discard)
+        .unwrap();
+    assert_eq!(
+        collected.output,
+        CollectedOutput {
+            termination: Termination::Exited(3),
+            stdout: String::new(),
+            stderr: "err\n".into(),
+        }
+    );
+}
+
+#[test]
+fn collect_after_stop_starts_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("started");
+    let stopper = Stopper::new();
+    stopper.stop();
+    let spec = sh(&format!("touch '{}'", marker.display()), dir.path());
+    let collected = stopper.collect(spec, CollectStdout::Keep).unwrap();
+    assert_eq!(collected.output.termination, Termination::Stopped);
+    assert_eq!(collected.pid, None);
+    assert!(!marker.exists());
+}
+
 // ---- 出力の送り方 ----
 
 #[test]
