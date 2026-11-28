@@ -367,8 +367,8 @@ fn c_submit_steps(
 
 /// 試行ログに渡す、C の演習の提出のビルドの出力。表示したビルドの `clang` の出力を、表示した順に連結して、
 /// コンパイラの診断として渡す。成功した検査つきのビルドの出力は、表示しないので入れない。ANSI エスケープは、
-/// 試行ログに書くときに除く。
-fn shown_build_output(shown: &[ShownBuild]) -> BuildOutput {
+/// 試行ログに書くときに除く。教材チェックツールの判定結果の `build_output`（[`super::lesson_judge`]）にも使う。
+pub(crate) fn shown_build_output(shown: &[ShownBuild]) -> BuildOutput {
     BuildOutput {
         compiler_messages: shown
             .iter()

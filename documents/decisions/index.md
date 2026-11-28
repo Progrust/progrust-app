@@ -114,6 +114,7 @@
 * [ADR 0281](0281-teach-real-world-usage-in-rust-lessons.md) - Rust のレッスンと生成問題で、実務での使われ方と近年のコミュニティの考えを、根拠にする資料を決めて伝え、Rust の演習を実務で出会う題材にし、C の章には当てはめない
 * [ADR 0282](0282-narration-understandable-by-audio-alone.md) - 動画を、音声だけで話の筋が分かり、画面の要素にはすべてナレーションで触れて話す順に出し、画面の文を読み上げるだけにせず、コードは何のコードかから話し、画面の上のものを指示語だけで指さないように作る
 * [ADR 0283](0283-share-readings-and-terms-tables-across-lessons.md) - コードの読み方と教材の訳語を全レッスン共通の表でそろえ、決まった語の読みを読みの対応表（readings.json）に、組み合わせの読み方を仕様に、訳語を同梱する訳語の表（terms.json）に持つ
+* [ADR 0285](0285-content-check-finds-clang-without-app-settings.md) - progrust-judge は、レッスンの言語を教材のディレクトリの chapters.json の章の language から決め、C のレッスンを判定するときだけ、アプリの検出から設定で指定したパスを除いた順（PATH → /usr/bin）で clang を探し、アプリの設定は読まない
 
 # コード実行・判定
 

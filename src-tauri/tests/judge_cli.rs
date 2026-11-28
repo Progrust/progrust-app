@@ -57,12 +57,48 @@ fn write(path: &Path, content: &str) {
     fs::write(path, content).unwrap();
 }
 
-/// `files` を、レッスンのディレクトリからの相対パスと内容の組で書く。
+/// `files` を、レッスンのディレクトリからの相対パスと内容の組で書く。レッスンは、教材のディレクトリ（レッスンの
+/// ディレクトリの 2 つ上）の `chapters.json` の、`lesson.json` の `chapter` の章に足す。章 ID が `c` と数字の章は
+/// C の章にする。
 fn lesson(dir: &Path, lesson_json: &str, files: &[(&str, &str)]) {
     write(&dir.join("lesson.json"), lesson_json);
     for (path, content) in files {
         write(&dir.join(path), content);
     }
+    let chapter_id = serde_json::from_str::<Value>(lesson_json).unwrap()["chapter"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let chapters_json = dir
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("chapters.json");
+    let mut chapters: Vec<Value> = fs::read(&chapters_json)
+        .map(|bytes| serde_json::from_slice(&bytes).unwrap())
+        .unwrap_or_default();
+    let lesson_id = dir.file_name().unwrap().to_str().unwrap();
+    match chapters
+        .iter_mut()
+        .find(|chapter| chapter["id"] == chapter_id)
+    {
+        Some(chapter) => chapter["lessons"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!(lesson_id)),
+        None => {
+            let is_c = chapter_id.starts_with('c') && chapter_id[1..].parse::<u32>().is_ok();
+            chapters.push(json!({
+                "id": chapter_id,
+                "language": if is_c { "c" } else { "rust" },
+                "title": "章",
+                "description": "説明",
+                "lessons": [lesson_id],
+            }));
+        }
+    }
+    write(&chapters_json, &serde_json::to_string(&chapters).unwrap());
 }
 
 fn judge(lesson_dir: &Path, files: &str, workspace: &Path) -> Output {
@@ -433,4 +469,174 @@ fn wrong_arguments_exit_with_usage() {
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("使い方"));
+}
+
+// ---- C のレッスン（実物の clang を使うので、macOS のときだけ実行する。spec/non-functional/testing.md「CI」） ----
+
+#[cfg(target_os = "macos")]
+mod c_lessons {
+    use super::*;
+
+    const C_LESSON: &str = r#"{
+      "id": "c01-01",
+      "chapter": "c01",
+      "kind": "lesson",
+      "title": "t",
+      "exercise": {
+        "layout": "single",
+        "judge": { "mode": "stdout", "target": "main.c" },
+        "dependencies": [],
+        "readonly_files": [],
+        "case_labels": {}
+      }
+    }"#;
+
+    const C_CASES: &str = r#"[
+      { "name": "基本", "stdin": "3\n", "expected_stdout": "3\n" },
+      { "name": "負の数", "stdin": "-1\n", "expected_stdout": "-1\n" }
+    ]"#;
+
+    /// 標準入力の整数を、確保した領域に入れてから出力する。`body` は、確保した領域 `p` に `n` を入れた後の行
+    /// （8 行目から）。
+    fn c_program(body: &str) -> String {
+        format!(
+            "#include <stdio.h>\n\
+             #include <stdlib.h>\n\
+             int main(void) {{\n\
+             \x20   int n;\n\
+             \x20   if (scanf(\"%d\", &n) != 1) return 1;\n\
+             \x20   int *p = malloc(sizeof(int));\n\
+             \x20   *p = n;\n\
+             {body}\
+             \x20   return 0;\n\
+             }}\n"
+        )
+    }
+
+    /// 正しいコード。
+    fn echo() -> String {
+        c_program("    printf(\"%d\\n\", *p);\n    free(p);\n")
+    }
+
+    /// `files` を書いた C のレッスン `c01-01` を、`temp` の下の教材のディレクトリに作る。
+    fn c_lesson(temp: &Path, files: &[(&str, &str)]) -> std::path::PathBuf {
+        let dir = temp.join("content/lessons/c01-01");
+        let mut all = vec![("exercise/cases.json", C_CASES)];
+        all.extend_from_slice(files);
+        lesson(&dir, C_LESSON, &all);
+        dir
+    }
+
+    /// 模範解答がメモリの検査でも誤りが無く、すべてのテストケースに通ると `passed`、初期コードが正解にならないと
+    /// `wrong` を返す。作業領域は、Rust の判定の `project/` とは別の `c-project/` にする。
+    #[test]
+    fn returns_the_c_judgement_of_the_solution_and_the_starter_as_json() {
+        let temp = tempfile::tempdir().unwrap();
+        let starter = c_program("    printf(\"%d\\n\", *p + 1);\n    free(p);\n");
+        let dir = c_lesson(
+            temp.path(),
+            &[
+                ("exercise/solution/main.c", &echo()),
+                ("exercise/starter/main.c", &starter),
+            ],
+        );
+        let workspace = temp.path().join("workspace");
+
+        assert_eq!(
+            judgement(&judge(&dir, "solution", &workspace)),
+            json!({
+                "status": "passed",
+                "passed": 2,
+                "total": 2,
+                "cases": [
+                    { "name": "基本", "status": "pass", "detail": null },
+                    { "name": "負の数", "status": "pass", "detail": null },
+                ],
+                "build_output": "",
+            })
+        );
+        let wrong = judgement(&judge(&dir, "starter", &workspace));
+        assert_eq!(wrong["status"], "wrong", "{wrong}");
+        assert_eq!(
+            wrong["cases"][0],
+            json!({
+                "name": "基本",
+                "status": "fail",
+                "detail": { "input": "3\n", "expected": "3\n", "actual": "4\n" },
+            })
+        );
+        assert!(workspace.join("c-project/main.c").is_file());
+        assert!(workspace.join("c-project/main-checked").is_file());
+        assert!(!workspace.join("project").exists());
+    }
+
+    /// メモリの検査が誤りを報告したテストケースは `memory_error` で、`detail` に `kind`・`location`・`report` が入る。
+    #[test]
+    fn memory_errors_come_with_kind_location_and_report() {
+        let temp = tempfile::tempdir().unwrap();
+        // 9 行目で、解放した領域を読む。
+        let use_after_free = c_program("    free(p);\n    printf(\"%d\\n\", *p);\n");
+        let dir = c_lesson(
+            temp.path(),
+            &[("exercise/solution/main.c", &use_after_free)],
+        );
+        let result = judgement(&judge(&dir, "solution", &temp.path().join("workspace")));
+        assert_eq!(result["status"], "wrong", "{result}");
+        assert_eq!(result["passed"], 0);
+        let case = &result["cases"][0];
+        assert_eq!(case["status"], "memory_error", "{case}");
+        assert_eq!(case["detail"]["kind"], "use_after_free", "{case}");
+        assert_eq!(case["detail"]["location"], "main.c:9", "{case}");
+        let report = case["detail"]["report"].as_str().unwrap();
+        assert!(report.contains("heap-use-after-free"), "{report}");
+    }
+
+    /// 解放し忘れは、メモリリークの検査で `memory_error`（`kind` は `leak`、`location` は `null`）になる。
+    #[test]
+    fn leaks_are_memory_errors_without_a_location() {
+        let temp = tempfile::tempdir().unwrap();
+        let leak = c_program("    printf(\"%d\\n\", *p);\n");
+        let dir = c_lesson(temp.path(), &[("exercise/solution/main.c", &leak)]);
+        let result = judgement(&judge(&dir, "solution", &temp.path().join("workspace")));
+        assert_eq!(result["status"], "wrong", "{result}");
+        assert_eq!(
+            result["cases"][0]["detail"],
+            json!({
+                "kind": "leak",
+                "location": null,
+                "report": "解放されていない領域が 1 件あります（合計 4 バイト）。",
+            })
+        );
+    }
+
+    /// コンパイルできないときは `compile_error` で、`build_output` に `clang` の出力（ANSI エスケープを除く）が入る。
+    #[test]
+    fn c_compile_errors_come_with_the_build_output() {
+        let temp = tempfile::tempdir().unwrap();
+        let broken = c_program("    printf(\"%d\\n\", undefined_value);\n    free(p);\n");
+        let dir = c_lesson(temp.path(), &[("exercise/solution/main.c", &broken)]);
+        let result = judgement(&judge(&dir, "solution", &temp.path().join("workspace")));
+        assert_eq!(result["status"], "compile_error", "{result}");
+        assert_eq!(result["cases"], json!([]));
+        let build_output = result["build_output"].as_str().unwrap();
+        assert!(build_output.contains("undefined_value"), "{build_output}");
+        assert!(build_output.contains("error:"), "{build_output}");
+        assert!(!build_output.contains('\u{1b}'), "{build_output:?}");
+    }
+
+    /// C のレッスンの判定は、`cargo` を使わない（偽の `cargo` を渡しても、呼ばれない）。
+    #[test]
+    fn c_lessons_are_judged_without_cargo() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = c_lesson(temp.path(), &[("exercise/solution/main.c", &echo())]);
+        let fake = FakeRust::new("1.100.0");
+        let result = judgement(&judge_with(
+            &dir,
+            "solution",
+            &temp.path().join("workspace"),
+            fake.cargo(),
+        ));
+        assert_eq!(result["status"], "passed", "{result}");
+        assert!(!fake.cargo().with_file_name("cargo-calls").exists());
+    }
 }
