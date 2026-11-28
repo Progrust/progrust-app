@@ -390,3 +390,68 @@ it("外部クレートの準備が failed のときは、エラーの内容と�
     expect(calls).toEqual(["retry_crate_preparation"]);
   });
 });
+
+it("clang の検出したパスとバージョンと、自動で検出したことを表示する", async () => {
+  render(<SettingsScreen />);
+  await screen.findByText("/usr/bin/clang");
+  const clang = screen.getByRole("heading", {
+    name: "C コンパイラ（clang）",
+  }).parentElement;
+  expect(clang).toHaveTextContent("21.0.0");
+  expect(clang).toHaveTextContent("（自動で検出）");
+});
+
+it("clang のバージョンが無いときは、パスを表示する", async () => {
+  environment = {
+    ...FOUND,
+    clang: { status: "found", path: "/usr/bin/clang", version: null },
+  };
+  render(<SettingsScreen />);
+  await screen.findByText("/usr/bin/clang");
+  expect(
+    screen.getByRole("heading", { name: "C コンパイラ（clang）" })
+      .parentElement,
+  ).toHaveTextContent("バージョン不明");
+});
+
+it("clang が見つからないときは、URL を開かずに xcode-select --install を示す", async () => {
+  environment = {
+    ...FOUND,
+    clang: { status: "not_found", path: null, version: null },
+  };
+  render(<SettingsScreen />);
+  await waitFor(() => {
+    expect(screen.getByText("xcode-select --install")).toBeInTheDocument();
+  });
+  const clang = row("C コンパイラ（clang）");
+  expect(clang.queryByRole("button", { name: "導入手順を見る" })).toBeNull();
+  expect(opened).toEqual([]);
+});
+
+it("clang のパスを保存すると、tool_paths.clang を保存してから redetect_tools を呼ぶ", async () => {
+  render(<SettingsScreen />);
+  await screen.findByText("/usr/bin/clang");
+  fireEvent.click(
+    screen.getByRole("button", { name: "C コンパイラ（clang）のパスを指定" }),
+  );
+  fireEvent.change(
+    screen.getByRole("textbox", { name: "C コンパイラ（clang）のパス" }),
+    { target: { value: "/opt/llvm/bin/clang" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => {
+    expect(calls).toEqual([
+      'update_settings:{"cargo":null,"claude":null,"clang":"/opt/llvm/bin/clang"}',
+      "redetect_tools",
+    ]);
+  });
+});
+
+it("指定した clang のパスが使えなかったときは、使えなかったことを表示する", async () => {
+  stored.tool_paths.clang = "/nowhere/clang";
+  render(<SettingsScreen />);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("/nowhere/clang");
+  expect(alert).toHaveTextContent("使えませんでした");
+  expect(screen.getByText("/usr/bin/clang")).toBeInTheDocument();
+});
