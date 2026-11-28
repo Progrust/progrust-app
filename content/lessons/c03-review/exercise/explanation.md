@@ -21,15 +21,14 @@ typedef struct {
     int points;
 } Profile;
 
-/* name を複製して Profile を作る。複製した name は Profile が持ち、destroy_profile で解放する。 */
+/* name を複製して Profile を作る。複製した name は Profile が持ち、destroy_profile で解放する。確保に失敗したら、name が NULL の Profile を返す。 */
 Profile make_profile(const char *name, int points) {
     Profile p;
     p.name = malloc(strlen(name) + 1);
-    if (p.name == NULL) {
-        exit(1);
-    }
-    strcpy(p.name, name);
     p.points = points;
+    if (p.name != NULL) {
+        strcpy(p.name, name);
+    }
     return p;
 }
 
@@ -39,15 +38,14 @@ void destroy_profile(Profile *p) {
     p->name = NULL;
 }
 
-/* src と同じ内容の、別の Profile を返す。 */
+/* src と同じ内容の、別の Profile を返す。確保に失敗したら、name が NULL の Profile を返す。 */
 Profile copy_profile(const Profile *src) {
     Profile copy;
     copy.name = malloc(strlen(src->name) + 1);
-    if (copy.name == NULL) {
-        exit(1);
-    }
-    strcpy(copy.name, src->name);
     copy.points = src->points;
+    if (copy.name != NULL) {
+        strcpy(copy.name, src->name);
+    }
     return copy;
 }
 
@@ -71,6 +69,9 @@ int main(void) {
         }
         originals[i] = make_profile(name, points);
         backups[i] = copy_profile(&originals[i]);
+        if (originals[i].name == NULL || backups[i].name == NULL) {
+            return 1;
+        }
     }
 
     /* 元の Profile は、バックアップを作ったら不要になる。 */
