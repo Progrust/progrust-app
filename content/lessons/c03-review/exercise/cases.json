@@ -1,0 +1,22 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "3\nalice 10\nbob 20\ncarol 30\n",
+    "expected_stdout": "alice: 10\nbob: 20\ncarol: 30\ntotal: 60\n"
+  },
+  {
+    "name": "1 人だけ",
+    "stdin": "1\nzed 0\n",
+    "expected_stdout": "zed: 0\ntotal: 0\n"
+  },
+  {
+    "name": "最も長い名前と負の値",
+    "stdin": "2\nabcdefghijklmno -5\nx 12\n",
+    "expected_stdout": "abcdefghijklmno: -5\nx: 12\ntotal: 7\n"
+  },
+  {
+    "name": "5 人",
+    "stdin": "5\na 1\nbb 2\nccc 3\ndddd 4\neeeee 5\n",
+    "expected_stdout": "a: 1\nbb: 2\nccc: 3\ndddd: 4\neeeee: 5\ntotal: 15\n"
+  }
+]

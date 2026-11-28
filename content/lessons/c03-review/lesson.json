@@ -1,0 +1,17 @@
+{
+  "id": "c03-review",
+  "chapter": "c03",
+  "kind": "chapter_review",
+  "title": "章末復習",
+  "summary": "名前を持つ構造体の配列をバックアップするプログラムで、確保する大きさの誤りと解放漏れを直す",
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 25,
+  "exercise": {
+    "layout": "single",
+    "judge": { "mode": "stdout", "target": "main.c" },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
