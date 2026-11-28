@@ -346,7 +346,7 @@ fn c_submit_steps(
         files: &job.files,
         cases,
         build_time: job.runs.limits().build_time,
-        limits: CaseLimits::default(),
+        limits: job.runs.limits().c_case,
     };
     let hooks = AppHooks { job, events };
     // C の演習は、ビルドの JSON 出力が無いので、error_codes は空にする（spec/exercise-runner/attempt-log.md「C の演習」）。

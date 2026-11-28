@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use super::build::{BUILD_TIME_LIMIT, BuildHandle};
 use super::c_build::CBuildHandle;
+use super::judge::CaseLimits;
 use super::process::{ProcessHandle, Stopper};
 use crate::commands::error::{CommandError, ErrorCode};
 
@@ -24,16 +25,18 @@ pub const RUN_TIME_LIMIT: Duration = Duration::from_secs(60);
 /// 出力量の上限（run。テスト実行を含む。標準出力と標準エラー出力の合計。spec/exercise-runner/limits.md）。
 pub const RUN_OUTPUT_LIMIT: usize = 1024 * 1024;
 
-/// 実行・テスト実行の制限値。アプリでは [`RunLimits::default`]（spec/exercise-runner/limits.md の値）を使い、
-/// テストでは短くする。
+/// 実行・テスト実行・提出の制限値。アプリでは [`RunLimits::default`]（spec/exercise-runner/limits.md の値）を使い、
+/// テストでは変える。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunLimits {
-    /// ビルド時間の制限。
+    /// ビルド時間の制限（実行・テスト実行・提出）。
     pub build_time: Duration,
     /// 実行時間の制限。
     pub run_time: Duration,
     /// 出力量の上限（バイト）。
     pub output: usize,
+    /// C の演習の提出の、1 テストケースの制限値。
+    pub c_case: CaseLimits,
 }
 
 impl Default for RunLimits {
@@ -42,6 +45,7 @@ impl Default for RunLimits {
             build_time: BUILD_TIME_LIMIT,
             run_time: RUN_TIME_LIMIT,
             output: RUN_OUTPUT_LIMIT,
+            c_case: CaseLimits::default(),
         }
     }
 }

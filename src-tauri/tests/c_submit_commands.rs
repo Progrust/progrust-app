@@ -34,6 +34,7 @@ use progrust_lib::environment::preparation::{
 use progrust_lib::environment::{ClangTool, CratesState, DetectedTools, Environment, RustTools};
 use progrust_lib::progress::LessonStatus;
 use progrust_lib::runner::RunnerDir;
+use progrust_lib::runner::judge::CaseLimits;
 use progrust_lib::runner::run::{RUN_FINISHED, RUN_OUTPUT, RUN_STARTED};
 use progrust_lib::runner::runs::{RunLimits, Runs};
 use progrust_lib::runner::submit::SUBMIT_PROGRESS;
@@ -43,8 +44,16 @@ use tauri::test::MockRuntime;
 use tauri::{App, Listener, Manager, WebviewWindow};
 use tempfile::TempDir;
 
-/// 状態が変わるのを待つ最長の時間。
-const WAIT: Duration = Duration::from_secs(60);
+/// 状態が変わるのを待つ最長の時間。1 テストケースの 2 つの起動（検査つきの実行ファイルと、メモリリークの検査）が
+/// どちらも [`CASE_TIME`] まで掛かっても、次のイベントが届くまで待つ。
+const WAIT: Duration = Duration::from_secs(90);
+
+/// 提出の 1 テストケースの実行時間の制限。どのテストも時間切れを確かめないので、仕様の値（5 秒）より長くする。
+/// macOS では、ビルドしたばかりの実行ファイルを最初に起動するとき、OS が実行を始めさせるまで待たせることがあり、
+/// 新しい実行ファイルをいくつも同時に起動するなどして負荷が高いと、その待ちが 5 秒を超える（プログラムは最初の
+/// 命令の手前で止まったままになる）。仕様の値のままでは、最初のテストケースがまれに `timeout` になる。長くしても、
+/// 負荷がもっと高いと、待ちがこの値も超えることはある（失敗を減らすためのもので、無くすものではない）。
+const CASE_TIME: Duration = Duration::from_secs(30);
 
 /// C の演習。標準入力の整数を、確保した領域に入れてから出力する。
 const C_LESSON: &str = "c02-01";
@@ -133,7 +142,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `cargo` が見つからず、`clang` が `clang` の状態。
+    /// `cargo` が見つからず、`clang` が `clang` の状態。1 テストケースの実行時間の制限は [`CASE_TIME`]。
     fn new(clang: Option<ClangTool>) -> Self {
         let content = make_content();
         let data = tempfile::tempdir().unwrap();
@@ -149,7 +158,14 @@ impl Fixture {
             claude: None,
             clang,
         }));
-        app.manage(Runs::new(RunLimits::default()));
+        let defaults = RunLimits::default();
+        app.manage(Runs::new(RunLimits {
+            c_case: CaseLimits {
+                time: CASE_TIME,
+                ..defaults.c_case
+            },
+            ..defaults
+        }));
 
         let (sender, received) = mpsc::channel();
         {
@@ -543,7 +559,29 @@ impl Drop for StopPreparationOnDrop<'_> {
 mod macos {
     use super::*;
 
+    use std::ops::Deref;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
     use progrust_lib::environment::ClangSearch;
+
+    /// 実物の `clang` で提出するテストを、1 つずつ動かすためのロック。ビルドしたばかりの実行ファイルを同時に
+    /// いくつも起動すると、OS が起動を待たせる時間が延びる（[`CASE_TIME`]）ので、このテストの中では重ねない。
+    static REAL_CLANG: Mutex<()> = Mutex::new(());
+
+    /// 実物の `clang` で提出する [`Fixture`]。持っている間、ほかの実物の `clang` のテストを待たせる。
+    struct RealClangFixture {
+        // 宣言した順に drop するので、Fixture を片づけてから、ロックを外す。
+        fixture: Fixture,
+        _serial: MutexGuard<'static, ()>,
+    }
+
+    impl Deref for RealClangFixture {
+        type Target = Fixture;
+
+        fn deref(&self) -> &Fixture {
+            &self.fixture
+        }
+    }
 
     /// 色の指定（`ESC [ … m`）を除く。
     fn strip_colors(text: &str) -> String {
@@ -563,11 +601,16 @@ mod macos {
         stripped
     }
 
-    fn fixture() -> Fixture {
+    fn fixture() -> RealClangFixture {
+        // ほかのテストが途中で失敗しても、続けて動かす。
+        let serial = REAL_CLANG.lock().unwrap_or_else(PoisonError::into_inner);
         let clang = ClangSearch::from_process(None)
             .detect()
             .expect("clang が見つからない（Command Line Tools を入れる）");
-        Fixture::new(Some(clang))
+        RealClangFixture {
+            fixture: Fixture::new(Some(clang)),
+            _serial: serial,
+        }
     }
 
     /// 正しいコード。使っていない変数の警告が 1 つ出る（4 行目）。
@@ -690,7 +733,13 @@ mod macos {
         let finished = fx.wait_finished("s1");
 
         assert_eq!(finished.payload["error"], Value::Null);
-        assert_eq!(finished.submit()["status"], "passed");
+        // 失敗したときに、どのテストケースがどうなったかを残す。
+        assert_eq!(
+            finished.submit()["status"],
+            "passed",
+            "{}",
+            finished.payload
+        );
         assert_eq!(
             (&finished.submit()["passed"], &finished.submit()["total"]),
             (&json!(3), &json!(3))
@@ -741,10 +790,12 @@ mod macos {
         assert_eq!(finished.payload["error"], Value::Null);
         assert_eq!(finished.payload["progress"], Value::Null);
         let submit = finished.submit();
-        assert_eq!(submit["status"], "wrong");
+        // 失敗したときに、どのテストケースがどうなったかを残す。
+        assert_eq!(submit["status"], "wrong", "{submit}");
         assert_eq!(
             (&submit["passed"], &submit["total"]),
-            (&json!(1), &json!(3))
+            (&json!(1), &json!(3)),
+            "{submit}"
         );
         let cases = submit["cases"].as_array().unwrap();
         assert_eq!(
