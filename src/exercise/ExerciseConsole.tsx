@@ -16,6 +16,7 @@ import {
   submitCode,
 } from "../commands/run";
 import type { RunEventHandlers, SubmitProgress } from "../commands/run";
+import type { Language } from "../commands/content";
 import type { DraftFiles } from "../commands/progress";
 import {
   Console,
@@ -53,6 +54,8 @@ import { useStopOnLeave } from "./useStopOnLeave";
 
 export type ExerciseConsoleProps = {
   lessonId: string;
+  // 演習の言語。C の演習では「テスト」ボタンを出さず、テスト実行のショートカットは何もしない。
+  language: Language;
   // 演習が使う許可クレート。空でないときだけ、外部クレートの準備の状態で、実行・テスト・提出を無効にする。
   dependencies: readonly string[];
   // エディタ上の全ファイル。コマンドを送る直前に読む。
@@ -80,6 +83,7 @@ function appendLines(log: ConsoleLog, lines: ConsoleLine[]): ConsoleLog {
 
 export function ExerciseConsole({
   lessonId,
+  language,
   dependencies,
   getFiles,
   enqueue,
@@ -243,6 +247,9 @@ export function ExerciseConsole({
 
   // ショートカットは、ボタンと同じく、有効なときだけ動かす（無効なときは何もしない）。
   const shortcut = (action: ShortcutAction) => {
+    if (action === "test" && language === "c") {
+      return;
+    }
     if (!shortcutEnabled(action, controls)) {
       return;
     }
@@ -342,14 +349,16 @@ export function ExerciseConsole({
             </svg>
             実行
           </button>
-          <button
-            type="button"
-            className="pg-btn pg-btn--outline"
-            disabled={!controls.testEnabled}
-            onClick={() => void start({ kind: "run", mode: "test" })}
-          >
-            テスト
-          </button>
+          {language !== "c" && (
+            <button
+              type="button"
+              className="pg-btn pg-btn--outline"
+              disabled={!controls.testEnabled}
+              onClick={() => void start({ kind: "run", mode: "test" })}
+            >
+              テスト
+            </button>
+          )}
           <button
             type="button"
             className="pg-btn pg-btn--ink"

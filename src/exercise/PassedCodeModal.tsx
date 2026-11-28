@@ -6,11 +6,12 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
+import type { Language } from "../commands/content";
 import { getPassedCode } from "../commands/progress";
 import type { PassedCode } from "../commands/progress";
 import { CodeEditor } from "../editor";
 import { passedAtText } from "./judgeResult";
-import { MAIN_FILE, tabOrder } from "./fileOps";
+import { mainFileFor, tabOrder } from "./fileOps";
 
 type State =
   | { state: "loading" }
@@ -19,15 +20,17 @@ type State =
 
 export function PassedCodeModal({
   lessonId,
+  language,
   fontSize,
   onClose,
 }: {
   lessonId: string;
+  language: Language;
   fontSize: number;
   onClose: () => void;
 }) {
   const [state, setState] = useState<State>({ state: "loading" });
-  const [selected, setSelected] = useState(MAIN_FILE);
+  const [selected, setSelected] = useState(mainFileFor(language));
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -129,6 +132,7 @@ export function PassedCodeModal({
               </div>
               <div className="exercise-editor">
                 <CodeEditor
+                  language={language}
                   value={code.files[active] ?? ""}
                   readOnly
                   fontSize={fontSize}

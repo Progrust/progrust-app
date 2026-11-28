@@ -2,10 +2,18 @@
 // （documents/spec/lesson-flow/drafts.md「multi レイアウトのファイル操作」、
 // documents/spec/exercise-runner/project-assembly.md「受け付けるファイルパス」）。
 // 画面の組み立てから分けて、自動テストで確かめられるようにする。
+import type { Language } from "../commands/content";
 import type { DraftFiles } from "../commands/progress";
 
 // 削除・名前変更できない、必須のファイル。
 export const MAIN_FILE = "src/main.rs";
+// C の演習の、ただ 1 つのファイル（documents/spec/lesson-flow/drafts.md「C の演習の下書き」）。
+export const C_MAIN_FILE = "main.c";
+
+// 演習の言語ごとの、必須のファイル。
+export function mainFileFor(language: Language): string {
+  return language === "c" ? C_MAIN_FILE : MAIN_FILE;
+}
 
 // 名前が受け付けられないときの理由。受け付けられるときは null。
 export function validatePath(path: string, files: DraftFiles): string | null {

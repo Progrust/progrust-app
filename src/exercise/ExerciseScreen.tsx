@@ -58,6 +58,7 @@ import {
   canRename,
   deleteFile,
   isReadonly,
+  mainFileFor,
   renameFile,
   tabOrder,
   validatePath,
@@ -349,11 +350,15 @@ function ExerciseWorkspace({
     });
   });
 
-  const isMulti = loaded.detail.lesson.exercise?.layout === "multi";
+  // C の演習は、main.c だけの single レイアウトで、ファイルの操作はできない（documents/spec/screens/exercise-screen.md「C の演習」）。
+  const language = loaded.detail.language;
+  const mainFile = mainFileFor(language);
+  const isMulti =
+    language !== "c" && loaded.detail.lesson.exercise?.layout === "multi";
   const readonlyFiles = loaded.detail.lesson.exercise?.readonly_files ?? [];
   // 開いているファイル。消えたファイル（初期コードに戻したときなど）を指していたら、src/main.rs に戻す。
-  const [selected, setSelected] = useState(MAIN_FILE);
-  const activeFile = selected in files ? selected : MAIN_FILE;
+  const [selected, setSelected] = useState(mainFile);
+  const activeFile = selected in files ? selected : mainFile;
   // 解説表示（正解の後）か。エディタを読み取り専用にし、ファイルの操作と「初期コードに戻す」を出さない・押せなくする
   // （documents/spec/lesson-flow/flow.md）。
   const [explaining, setExplaining] = useState(false);
@@ -454,7 +459,7 @@ function ExerciseWorkspace({
   };
   const removeActive = () => {
     changeFiles(deleteFile(filesRef.current, activeFile));
-    setSelected(MAIN_FILE);
+    setSelected(mainFile);
     setNameEdit(null);
   };
 
@@ -613,7 +618,7 @@ function ExerciseWorkspace({
                 aria-label="ファイル"
                 className="exercise-tabs"
               >
-                {(isMulti ? tabOrder(files) : [MAIN_FILE]).map((path) => (
+                {(isMulti ? tabOrder(files) : [mainFile]).map((path) => (
                   <button
                     key={path}
                     type="button"
@@ -771,6 +776,7 @@ function ExerciseWorkspace({
             )}
             <div className="exercise-editor" ref={editorAreaRef}>
               <CodeEditor
+                language={language}
                 value={files[activeFile] ?? ""}
                 onChange={handleChange}
                 readOnly={activeReadonly}
@@ -798,6 +804,7 @@ function ExerciseWorkspace({
           <div className="exercise-bottom">
             <ExerciseConsole
               lessonId={lessonId}
+              language={language}
               dependencies={loaded.detail.lesson.exercise?.dependencies ?? []}
               getFiles={() => filesRef.current}
               enqueue={enqueue}
@@ -835,6 +842,8 @@ function ExerciseWorkspace({
           explanationMd={loaded.exercise.explanation_md}
           problemMd={loaded.exercise.problem_md}
           files={passed.files}
+          language={language}
+          fontSize={loaded.fontSize}
           nextLabel={next?.label ?? null}
           chat={chat}
           claude={claude}
@@ -847,6 +856,7 @@ function ExerciseWorkspace({
       {prevCodeOpen && (
         <PassedCodeModal
           lessonId={lessonId}
+          language={language}
           fontSize={loaded.fontSize}
           onClose={() => setPrevCodeOpen(false)}
         />
