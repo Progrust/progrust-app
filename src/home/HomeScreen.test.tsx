@@ -1,5 +1,7 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -310,6 +312,7 @@ function mockEnvironment(
   cargo: CargoState,
   claude: ClaudeState = "found",
   crates: CratesState = "ready",
+  clang: "found" | "not_found" = "found",
 ) {
   const opened: unknown[] = [];
   const calls: string[] = [];
@@ -330,9 +333,9 @@ function mockEnvironment(
             },
             claude: { status: claude, path: null, version: null },
             clang: {
-              status: "found",
-              path: "/usr/bin/clang",
-              version: "21.0.0",
+              status: clang,
+              path: null,
+              version: null,
             },
             crates: { status: crates, prepared_at: null, error: null },
           }
@@ -357,6 +360,38 @@ it("cargo が見つからないときは、rustup の導入手順を案内する
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.queryByText(/Claude Code/)).toBeNull();
   expect(screen.queryByText(/外部クレート/)).toBeNull();
+});
+
+it("clang が見つからないときは、xcode-select --install を案内する（URL は開かない）", async () => {
+  const { opened } = mockEnvironment("found", "found", "ready", "not_found");
+  renderHome(dashboard);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("clang");
+  expect(alert).toHaveTextContent("xcode-select --install");
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(opened).toEqual([]);
+});
+
+it("environment_updated で clang が見つかると、案内が消える", async () => {
+  mockEnvironment("found", "found", "ready", "not_found");
+  renderHome(dashboard);
+  await screen.findByRole("alert");
+  await act(async () => {
+    await emit("environment_updated", {
+      cargo: {
+        status: "found",
+        cargo_path: null,
+        rustc_path: null,
+        rustc_version: null,
+        required_rustc_version: "1.100.0",
+      },
+      claude: { status: "found", path: null, version: null },
+      clang: { status: "found", path: "/usr/bin/clang", version: "21.0.0" },
+      crates: { status: "ready", prepared_at: null, error: null },
+    });
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("rustc が古いときは、今のバージョンと必要なバージョンと更新の手順を案内する", async () => {

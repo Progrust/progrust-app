@@ -15,6 +15,7 @@ import { getDashboard } from "../commands/learningRecord";
 import type { Dashboard } from "../commands/learningRecord";
 import {
   CargoBanner,
+  ClangBanner,
   ClaudeBanner,
   CratesBanner,
   useEnvironmentStatus,
@@ -163,6 +164,7 @@ export function Home({
       {environment !== null && (
         <div className="pgx-banners">
           <CargoBanner cargo={environment.cargo} />
+          <ClangBanner clang={environment.clang} />
           <CratesBanner crates={environment.crates} where="home" />
           <ClaudeBanner claude={environment.claude} />
         </div>
