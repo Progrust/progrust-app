@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChapterChip } from "../ChapterChip";
 import type { ChipChapter } from "../ChapterChip";
+import type { Language } from "../commands/content";
 import type { DraftFiles } from "../commands/progress";
+import { CodeEditor } from "../editor";
 import { ChatPanel } from "../chat/ChatPanel";
 import type { UseChat } from "../chat/useChat";
 import type { ClaudeStatus } from "../commands/environment";
@@ -34,6 +36,10 @@ export type PassModalProps = {
   problemMd: string;
   // 提出したコード。
   files: DraftFiles;
+  // 演習の言語。C のときは、提出したコードを C の色分けで見せる。
+  language: Language;
+  // エディタの文字サイズ（C の色分けのエディタに使う）。
+  fontSize: number;
   // 「次のレッスンへ」に添える、次のレッスンの番号と名前。次のレッスンが無いときは null で、ボタンを出さない。
   nextLabel: string | null;
   // 解説についての質疑応答の会話。モーダルを閉じても残すため、演習画面が持つ。
@@ -54,6 +60,8 @@ export function PassModal({
   explanationMd,
   problemMd,
   files,
+  language,
+  fontSize,
   nextLabel,
   chat,
   claude,
@@ -148,7 +156,11 @@ export function PassModal({
               ) : tab === "problem" ? (
                 <Markdown source={problemMd} onBg />
               ) : (
-                <SubmittedCode files={files} />
+                <SubmittedCode
+                  files={files}
+                  language={language}
+                  fontSize={fontSize}
+                />
               )}
             </div>
           </div>
@@ -203,15 +215,44 @@ export function PassModal({
 }
 
 // 提出したコード。ファイルごとに、パスとコードを並べる。
-function SubmittedCode({ files }: { files: DraftFiles }) {
+function SubmittedCode({
+  files,
+  language,
+  fontSize,
+}: {
+  files: DraftFiles;
+  language: Language;
+  fontSize: number;
+}) {
   return (
     <div className="pg-prose pg-prose--on-bg">
       {tabOrder(files).map((path) => (
         <section key={path} aria-label={path}>
           <h2>{path}</h2>
-          <pre className="pg-code pg-code--on-bg">{files[path]}</pre>
+          {language === "c" ? (
+            <div
+              className="pass-code-editor"
+              style={{ height: codeEditorHeight(files[path] ?? "", fontSize) }}
+            >
+              <CodeEditor
+                language="c"
+                value={files[path] ?? ""}
+                readOnly
+                fontSize={fontSize}
+                ariaLabel={`提出したコード ${path}`}
+              />
+            </div>
+          ) : (
+            <pre className="pg-code pg-code--on-bg">{files[path]}</pre>
+          )}
         </section>
       ))}
     </div>
   );
+}
+
+// C の色分けのエディタの高さ（px）。行の高さは文字サイズの 1.7 倍、上下の余白は 12px ずつ（CodeEditor）。
+function codeEditorHeight(code: string, fontSize: number): number {
+  const lines = code.split("\n").length;
+  return Math.ceil(lines * fontSize * 1.7) + 24;
 }

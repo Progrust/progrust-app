@@ -223,6 +223,8 @@ function mockCommands(calls: Calls, options: Options = {}) {
                   },
                 }),
           },
+          language: owner?.language ?? "rust",
+          chapter_number: owner?.number ?? null,
           script: null,
           voice_dir: null,
           exercise: {
@@ -347,8 +349,8 @@ function commands(calls: Calls, name: string) {
   return calls.filter((c) => c.command === name).map((c) => c.args);
 }
 
-async function editor() {
-  return screen.findByRole("textbox", { name: "エディタ src/main.rs" });
+async function editor(file = "src/main.rs") {
+  return screen.findByRole("textbox", { name: `エディタ ${file}` });
 }
 
 // 保存の命令は、コマンドを 1 つずつ送る列に入るので、Promise を進めてから数える。
@@ -401,8 +403,11 @@ describe("開いたとき", () => {
   });
 
   it("C の章のレッスンでは、左上に「C 第1章」を出し、Rust の第1章と同じ章カラーを付ける", async () => {
-    const { container } = setup("c01-02", { chapters: withC });
-    await editor();
+    const { container } = setup("c01-02", {
+      chapters: withC,
+      starter: { "main.c": "int main(void) {}\n" },
+    });
+    await editor("main.c");
     const chip = container.querySelector(".pg-chip");
     expect(chip).toHaveTextContent("C 第1章 C の基本");
     expect(chip?.querySelector(".pg-chip-num")).toBeNull();
@@ -808,6 +813,110 @@ describe("実行・提出", () => {
   });
 });
 
+describe("C の演習", () => {
+  const C_STARTER = "int main(void) {\n  return 0;\n}\n";
+  const cEditor = () =>
+    screen.findByRole("textbox", { name: "エディタ main.c" });
+  const cSetup = (extra: Options = {}) =>
+    setup("c01-02", {
+      chapters: withC,
+      starter: { "main.c": C_STARTER },
+      ...extra,
+    });
+
+  it("タブは main.c だけで、+・ファイルの操作・「テスト」ボタンを出さず、エディタに c を渡す", async () => {
+    // layout が multi でも、C の演習ではファイルの操作を出さない。
+    cSetup({ layout: "multi" });
+    await cEditor();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["main.c"]);
+    expect(screen.queryByRole("button", { name: "ファイルを追加" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "ファイルの名前を変える" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "ファイルを削除" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "テスト" })).toBeNull();
+    expect(screen.getByRole("button", { name: "実行" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "提出" })).toBeInTheDocument();
+    expect(editorProps.current?.language).toBe("c");
+  });
+
+  it("Cmd+Shift+T を押しても run_code を呼ばず、Cmd+Enter では mode: main で呼ぶ", async () => {
+    const { calls } = cSetup();
+    await cEditor();
+    await act(async () => {
+      fireEvent.keyDown(document.body, {
+        key: "T",
+        metaKey: true,
+        shiftKey: true,
+      });
+    });
+    expect(commands(calls, "run_code")).toEqual([]);
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "Enter", metaKey: true });
+    });
+    expect(commands(calls, "run_code")).toEqual([
+      {
+        request_id: expect.any(String),
+        lesson_id: "c01-02",
+        mode: "main",
+        files: { "main.c": C_STARTER },
+      },
+    ]);
+  });
+
+  it("「提出」で submit_code を呼ぶ", async () => {
+    const { calls } = cSetup();
+    await cEditor();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "提出" }));
+    });
+    expect(commands(calls, "submit_code")).toEqual([
+      {
+        request_id: expect.any(String),
+        lesson_id: "c01-02",
+        files: { "main.c": C_STARTER },
+      },
+    ]);
+  });
+
+  it("「前回の正解コードを見る」のエディタにも c を渡す", async () => {
+    cSetup({
+      completed: true,
+      passedCode: {
+        session_id: "s0",
+        submitted_at: "2026-10-28T14:32:00+09:00",
+        files: { "main.c": "int x;\n" },
+      },
+    });
+    await cEditor();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "前回の正解コードを見る" }),
+      );
+    });
+    await screen.findByRole("textbox", { name: "前回の正解コード main.c" });
+    expect(editorProps.current?.language).toBe("c");
+  });
+
+  it("Rust の演習では、「テスト」ボタンと rust のエディタを出し、Cmd+Shift+T でテスト実行する", async () => {
+    const { calls } = setup("ch04-02");
+    await editor();
+    expect(screen.getByRole("button", { name: "テスト" })).toBeInTheDocument();
+    expect(editorProps.current?.language).toBe("rust");
+    await act(async () => {
+      fireEvent.keyDown(document.body, {
+        key: "T",
+        metaKey: true,
+        shiftKey: true,
+      });
+    });
+    expect(commands(calls, "run_code")).toEqual([
+      expect.objectContaining({ mode: "test" }),
+    ]);
+  });
+});
+
 describe("環境の案内", () => {
   const buttons = ["実行", "テスト", "提出"];
 
@@ -1156,8 +1265,9 @@ describe("判定結果と正解", () => {
     const { calls, navigate } = setup("c03-review", {
       chapters: withC,
       kind: "chapter_review",
+      starter: { "main.c": "int main(void) {}\n" },
     });
-    await editor();
+    await editor("main.c");
     await submit(calls, PASSED);
     const dialog = passDialog();
     expect(dialog).toHaveTextContent("C3-2 C 第3章の復習 を完了しました");

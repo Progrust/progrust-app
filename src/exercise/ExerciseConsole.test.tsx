@@ -75,6 +75,7 @@ function setup(options: Options = {}) {
   const view = render(
     <ExerciseConsole
       lessonId="ch04-04"
+      language="rust"
       dependencies={options.dependencies ?? []}
       getFiles={() => FILES}
       enqueue={(task) => task()}
