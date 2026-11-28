@@ -178,7 +178,7 @@ function FlowStep({
 // 検出し直す。表示は environment_updated で更新される。失敗したときは、記録だけする。
 function redetect() {
   redetectTools().catch((error: unknown) => {
-    console.error("cargo・claude を検出し直せなかった", error);
+    console.error("cargo・claude・clang を検出し直せなかった", error);
   });
 }
 
@@ -248,6 +248,7 @@ function EnvList({ status }: { status: EnvironmentStatus | null }) {
     <ul className="pg-env">
       <CargoRow status={status} />
       <ClaudeRow status={status} />
+      <ClangRow status={status} />
       <CratesRow status={status} />
     </ul>
   );
@@ -326,6 +327,43 @@ function ClaudeRow({ status }: { status: EnvironmentStatus | null }) {
       name={name}
       detail="見つかりませんでした。導入するまで、質問・学習の分析・問題生成は使えません。"
       action={<GuideButton tool="claude" />}
+    />
+  );
+}
+
+function ClangRow({ status }: { status: EnvironmentStatus | null }) {
+  const name = "C コンパイラ（clang）";
+  if (status === null) {
+    return <EnvRow tone="busy" name={name} detail="確認しています。" />;
+  }
+  const { clang } = status;
+  if (clang.status === "found") {
+    return (
+      <EnvRow
+        tone="ok"
+        name={name}
+        detail={
+          <>
+            {clang.version === null ? "" : `${clang.version} ・ `}
+            <code>{clang.path}</code>
+          </>
+        }
+        action={<span className="pg-ok-line">使えます</span>}
+      />
+    );
+  }
+  return (
+    <EnvRow
+      tone="ng"
+      name={name}
+      detail={
+        <>
+          見つかりませんでした。導入するまで、C
+          の演習の実行・提出は使えません。ターミナルで{" "}
+          <code className="pg-cmd">xcode-select --install</code>{" "}
+          を実行して導入し、「再検出」を押してください。
+        </>
+      }
     />
   );
 }

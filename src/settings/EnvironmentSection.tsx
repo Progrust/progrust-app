@@ -12,7 +12,10 @@ import type { InstallGuideTool } from "../environment/installGuide";
 import { Row, Section } from "./SettingsParts";
 
 // この区分に行のあるツール。
-type ToolKey = Extract<keyof Settings["tool_paths"], "cargo" | "claude">;
+type ToolKey = Extract<
+  keyof Settings["tool_paths"],
+  "cargo" | "claude" | "clang"
+>;
 
 const ICON = { size: 14, strokeWidth: 2.4, "aria-hidden": true } as const;
 
@@ -40,7 +43,7 @@ export function EnvironmentSection({
   const redetect = () => {
     setFailure(null);
     redetectTools().catch((error: unknown) => {
-      console.error("cargo・claude を検出し直せなかった", error);
+      console.error("cargo・claude・clang を検出し直せなかった", error);
       setFailure("検出し直せませんでした。");
     });
   };
@@ -68,6 +71,14 @@ export function EnvironmentSection({
         name="Claude Code"
         status={status}
         specified={toolPaths.claude}
+        onSavePath={onSavePath}
+        onRedetect={redetect}
+      />
+      <ToolRow
+        tool="clang"
+        name="C コンパイラ（clang）"
+        status={status}
+        specified={toolPaths.clang}
         onSavePath={onSavePath}
         onRedetect={redetect}
       />
@@ -99,6 +110,15 @@ function detectedOf(
       found: true,
       path: cargo.cargo_path,
       detail: `rustc ${cargo.rustc_version ?? "不明"}`,
+    };
+  }
+  if (tool === "clang") {
+    const { clang } = status;
+    return {
+      found: clang.status === "found",
+      path: clang.path,
+      // バージョンを取り出せなかったときは、パスだけを表示する。
+      detail: clang.version,
     };
   }
   const { claude } = status;
@@ -198,15 +218,25 @@ function ToolRow({
   } else if (info !== null && found && hasPath) {
     help = (
       <>
-        {info.detail} ・ <code>{detectedPath}</code>
+        {info.detail !== null && <>{info.detail} ・ </>}
+        <code>{detectedPath}</code>
         {specifiedUsed ? "（指定したパス）" : "（自動で検出）"}
+      </>
+    );
+  } else if (tool === "clang") {
+    help = (
+      <>
+        見つかりませんでした。ターミナルで{" "}
+        <code className="pg-cmd">xcode-select --install</code> を実行して
+        Command Line Tools を導入し、「再検出」を押してください。
       </>
     );
   } else {
     help = "見つかりませんでした。";
   }
 
-  const guide = !found && !tooOld;
+  const guideTool: InstallGuideTool | null =
+    !found && !tooOld && tool !== "clang" ? tool : null;
   return (
     <Row
       title={name}
@@ -226,12 +256,12 @@ function ToolRow({
       }
       below={editor}
     >
-      {guide && (
+      {guideTool !== null && (
         <button
           type="button"
           className="pg-btn"
           onClick={() => {
-            openGuide(tool);
+            openGuide(guideTool);
           }}
         >
           導入手順を見る

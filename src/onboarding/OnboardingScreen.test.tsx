@@ -276,3 +276,45 @@ it("保存に失敗したときは、初回起動画面に残って知らせる"
     screen.getByRole("heading", { level: 1, name: ONBOARDING }),
   ).toBeInTheDocument();
 });
+
+it("clang が見つかったときは、バージョンとパスを表示する", async () => {
+  mock(false, FOUND);
+  render(<App />);
+  await loaded();
+  const clang = screen.getByText("C コンパイラ（clang）").closest("li");
+  expect(clang).toHaveTextContent("21.0.0");
+  expect(clang).toHaveTextContent("/usr/bin/clang");
+  expect(clang).toHaveTextContent("使えます");
+});
+
+it("clang のバージョンを取り出せなかったときは、パスだけを表示する", async () => {
+  mock(false, {
+    ...FOUND,
+    clang: { status: "found", path: "/usr/bin/clang", version: null },
+  });
+  render(<App />);
+  await loaded();
+  const clang = screen.getByText("C コンパイラ（clang）").closest("li");
+  expect(clang).toHaveTextContent("/usr/bin/clang");
+  expect(clang).not.toHaveTextContent("null");
+});
+
+it("clang が見つからないときは、ボタンを置かず、xcode-select --install を示す", async () => {
+  const calls = mock(false, {
+    ...FOUND,
+    clang: { status: "not_found", path: null, version: null },
+  });
+  render(<App />);
+  await loaded();
+  const clang = screen
+    .getByText("C コンパイラ（clang）")
+    .closest("li") as HTMLElement;
+  expect(clang).toHaveTextContent("xcode-select --install");
+  expect(clang.querySelector("code.pg-cmd")).not.toBeNull();
+  expect(within(clang).queryByRole("button")).toBeNull();
+  expect(
+    calls.find((call) => call.command === "plugin:opener|open_url"),
+  ).toBeUndefined();
+  // 見つからなくても、先に進める。
+  expect(screen.getByRole("button", { name: /始める/ })).toBeEnabled();
+});
