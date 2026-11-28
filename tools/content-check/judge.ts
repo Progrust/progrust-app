@@ -12,6 +12,10 @@
 //   プログラムが 0 以外で終わるので、その検査のエラーになる。
 // - lesson.json が読めないレッスン、exercise が無いレッスン、solution/・starter/ が無いレッスンは判定しない
 //   （「構成」「定義」が報告する）。
+// - C のレッスンも、同じプログラムが C の判定処理（メモリの検査つき）で判定する。「模範解答」のエラーには、
+//   memory_error のテストケースの kind と location を入れる。
+// - macOS でないとき（process.platform が darwin でないとき。CI の ubuntu-latest など）は、C のレッスンを判定せず、
+//   プログラムも起動しない。判定しなかったレッスンを、警告「C の判定」に出す（ADR 0276）。
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +31,7 @@ import type { CheckOptions, Finding } from "./types.ts";
 
 export const SOLUTION_CHECK = "模範解答";
 export const STARTER_CHECK = "初期コード";
+export const C_JUDGE_WARNING = "C の判定";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // 判定だけを行うプログラムの名前（src-tauri/src/bin/progrust-judge.rs）。
@@ -36,10 +41,12 @@ const JUDGE_FEATURE = "content-check";
 // ビルドの出力を、エラーの文に入れる行数の上限。
 const BUILD_OUTPUT_LINES = 20;
 
-type Files = "solution" | "starter";
+export type Files = "solution" | "starter";
 
 // 判定だけを行うプログラムが返す判定結果（spec/exercise-runner/submit.md「判定結果」に、ビルドの出力を足したもの）。
-interface Judgement {
+// C のレッスンでは、memory_error のテストケースの detail が { kind, location, report } になる
+// （spec/exercise-runner/c-submit.md「判定結果」）。
+export interface Judgement {
   status: string;
   passed: number;
   total: number;
@@ -47,14 +54,20 @@ interface Judgement {
   build_output: string;
 }
 
-type JudgeRun =
+export type JudgeRun =
   { ok: true; judgement: Judgement } | { ok: false; message: string };
+
+// 判定を行う環境。テストで、OS と、判定だけを行うプログラムの起動を差し替える。
+export interface JudgeEnvironment {
+  // process.platform の値。darwin でないときは、C のレッスンを判定しない。
+  platform: NodeJS.Platform;
+  // 判定だけを行うプログラムを起動して、判定結果を受け取る。
+  run: (entry: LessonEntry, files: Files, options: CheckOptions) => JudgeRun;
+}
 
 // 判定の検査の対象にするか。対象にしないときは null。
 function exerciseDir(entry: LessonEntry): string | null {
   if (isPrepared(entry)) return null;
-  // C のレッスンの判定は、#310 で作る。それまでは飛ばす。
-  if (isCLesson(entry)) return null;
   const lesson = readLessonJson(entry);
   if (lesson.state !== "ok") return null;
   if (lesson.value.kind === "video_only") return null;
@@ -119,6 +132,23 @@ function runJudge(
   }
 }
 
+// memory_error のテストケースの detail の kind と location。detail が形に合わないときは null。
+function memoryError(
+  detail: unknown,
+): { kind: string; location: string | null } | null {
+  if (typeof detail !== "object" || detail === null) return null;
+  const { kind, location } = detail as Record<string, unknown>;
+  if (typeof kind !== "string") return null;
+  return { kind, location: typeof location === "string" ? location : null };
+}
+
+// 失敗したテストケース 1 件の表示。memory_error には、kind と location を付ける。
+function failedCase(c: Judgement["cases"][number]): string {
+  const error = c.status === "memory_error" ? memoryError(c.detail) : null;
+  if (error === null) return `${c.name}（${c.status}）`;
+  return `${c.name}（${c.status}、kind: ${error.kind}、location: ${error.location ?? "null"}）`;
+}
+
 // 判定結果の要約（status、通過数、失敗したテストケース、ビルドの出力）。
 function summary(judgement: Judgement): string {
   const parts = [
@@ -126,9 +156,7 @@ function summary(judgement: Judgement): string {
   ];
   const failed = judgement.cases.filter((c) => c.status !== "pass");
   if (failed.length > 0) {
-    parts.push(
-      `失敗したテストケース: ${failed.map((c) => `${c.name}（${c.status}）`).join("、")}`,
-    );
+    parts.push(`失敗したテストケース: ${failed.map(failedCase).join("、")}`);
     const detail = failed[0].detail;
     if (detail !== null && detail !== undefined) {
       parts.push(
@@ -148,13 +176,33 @@ function summary(judgement: Judgement): string {
   return parts.join("。");
 }
 
-export function checkJudge(options: CheckOptions): Finding[] {
+export function checkJudge(
+  options: CheckOptions,
+  environment: JudgeEnvironment = {
+    platform: process.platform,
+    run: runJudge,
+  },
+): Finding[] {
   const findings: Finding[] = [];
   for (const entry of readLessonEntries(options.contentDir)) {
     const dir = exerciseDir(entry);
     if (dir === null) continue;
-    for (const files of ["solution", "starter"] as const) {
-      if (!isDirectory(join(dir, files))) continue;
+    const targets = (["solution", "starter"] as const).filter((files) =>
+      isDirectory(join(dir, files)),
+    );
+    if (targets.length === 0) continue;
+    // C のレッスンの判定には、clang が使える macOS が要る（spec/content-guidelines/check-tool.md）。
+    if (isCLesson(entry) && environment.platform !== "darwin") {
+      findings.push({
+        severity: "warning",
+        check: C_JUDGE_WARNING,
+        file: `${entry.rel}/exercise`,
+        lesson: entry.id,
+        message: `macOS でないので、C のレッスンの「${SOLUTION_CHECK}」「${STARTER_CHECK}」を判定しなかった`,
+      });
+      continue;
+    }
+    for (const files of targets) {
       const check = files === "solution" ? SOLUTION_CHECK : STARTER_CHECK;
       const error = (message: string) =>
         findings.push({
@@ -164,7 +212,7 @@ export function checkJudge(options: CheckOptions): Finding[] {
           lesson: entry.id,
           message,
         });
-      const run = runJudge(entry, files, options);
+      const run = environment.run(entry, files, options);
       if (!run.ok) {
         error(`判定できなかった: ${run.message}`);
         continue;
