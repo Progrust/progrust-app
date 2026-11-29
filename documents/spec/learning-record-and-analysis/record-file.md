@@ -9,7 +9,7 @@ description: "学習記録ファイル `records/*.md` のファイル名（`reco
 ## ファイル名
 
 `{record_id}.md`、`record_id` = `{YYYY-MM-DD}_{lesson_id}_{連番2桁}`
-（同日に同じレッスンを複数回行った場合は連番を増やす）
+（`{YYYY-MM-DD}` は `completed_at` の日付。同日に同じレッスンを複数回行った場合は連番を増やす。連番は 01 から数える）
 
 ## frontmatter
 
@@ -53,7 +53,7 @@ AI の出力値に関わらず、アプリが試行ログから計算した値�
 |---|---|
 | `schema_version` 〜 `elements` | セッション・レッスン定義から設定 |
 | `completed_at` | `passed_at` |
-| `active_minutes` | `started_at`〜`passed_at` のうち、イベント間隔が 10 分を超える区間を除いた合計 |
+| `active_minutes` | `started_at`〜`passed_at` を、`started_at`・各イベントの `at`・`passed_at` で区切り、区間の長さを足した分数（切り捨て）。10 分を超える区間は除く。ただし、`started_at` から最初のイベント（イベントが無ければ `passed_at`）までの区間は、動画の視聴と最初のコードを書く時間を含むので、除かずに 30 分を上限として数える |
 | `run_count` / `submit_count` | 該当イベントの件数 |
 | `first_submit_passed` | 最初の `submit` が `passed` か |
 | `error_codes` | 全イベントのエラーコード（重複除去、出現順） |

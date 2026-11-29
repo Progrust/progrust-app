@@ -37,6 +37,7 @@
 * [ADR 0253](0253-upgrade-monaco-and-rand-for-dependabot-alerts.md) - Dependabot alerts が報告した依存の脆弱性に対応して、monaco-editor を 0.58 系に上げて間接の依存の dompurify を直った版にし、許可クレートの rand を 0.9.5 に上げる
 * [ADR 0259](0259-stage-prompts-in-build-script.md) - 同梱する指示文を、ビルドスクリプトがリポジトリの `prompts/` の直下の `.md` だけ `src-tauri/gen/bundled/prompts/` に写し、Tauri がそれを `{app_resources}/prompts/` に入れる
 * [ADR 0271](0271-do-not-detect-clang-without-command-line-tools.md) - Command Line Tools が入っていない Mac で、導入のダイアログを出さずに clang の有無を確かめる手順は用意せず、clang の検出は作者の Mac（Command Line Tools が入っている）で動けばよいとする
+* [ADR 0296](0296-open-each-unreadable-record-in-os.md) - 設定画面の「読み込めない学習記録」から、記録を 1 件ずつ OS の既定アプリで開けるように、open_in_os に開く対象 record を足し、records/ の直下にある .md のファイルの名前だけを受け付ける
 
 # 教材データ形式
 
@@ -190,6 +191,7 @@
 * [ADR 0124](0124-pass-only-six-env-vars-to-claude.md) - アプリが `claude` を起動するときは、引き継いだ環境変数をそのまま渡さず、HOME・USER・LOGNAME・PATH・SHELL・TMPDIR の 6 つだけを渡す
 * [ADR 0257](0257-stop-claude-by-process-group.md) - `claude -p` を新しいプロセスグループで起動し、制限時間を超えたときと中断のときは、グループ全体に SIGTERM を送り、3 秒で終わらなければ SIGKILL を送る
 * [ADR 0260](0260-kill-leftover-claude-group-after-exit.md) - `claude -p` のプロセスが終わったら、同じプロセスグループに残ったプロセスを SIGKILL で止めてから、終わり方を返す
+* [ADR 0290](0290-retry-jobs-three-times-and-run-others-while-waiting.md) - 失敗したジョブは、最初の実行の後に最大 3 回（30 秒・2 分・10 分の後）再実行し、待つ間はほかのジョブを実行し、次に実行してよい時刻を jobs.json の next_attempt_at に持ち、手動の再実行で attempts を 0 に戻し、failed のジョブを再実行するかリセットするまで残す
 
 # 質疑応答
 
@@ -216,6 +218,11 @@
 * [ADR 0110](0110-record-session-log-diff-base-and-new-pattern-labels.md) - 試行ログの差分の基準を圧縮で残したイベントのうち直前のものとし、新しい種類の躓きの pattern ラベルが呼び出しごとに揺れることは許す
 * [ADR 0206](0206-attempt-log-exit-code-same-as-run-finished.md) - 試行ログの `run` の `exit_code` を、`run_finished` の `run.exit_code` と同じ値（学習者のプログラム、テスト実行では `cargo test` の終了コード。起動していないときとシグナルで終わったときは `null`）にする
 * [ADR 0212](0212-attempt-session-id-collision-and-append-target.md) - 試行セッションの ID が既にある試行ログと重なるときは ID の日時を 1 秒ずつ進め、未完了のセッションが複数あるときは最後に始めたものを続け、実行・提出のイベントはレッスンの未完了のセッションに追記し（無ければ新しく始める）、画面を離れて止めた実行は追記し終えてからセッションを終了し、`passed_at` は最初に正解した日時を残す
+* [ADR 0291](0291-register-record-job-before-ended-at-without-backfill.md) - 記録ジョブは試行セッションの ended_at を書く前に登録し、同じセッションの記録ジョブが既にあれば登録しない。ended_at が既にあるセッションには、後から記録ジョブを登録しない（学習記録を作る前に終えたセッションをさかのぼらない）
+* [ADR 0292](0292-count-first-interval-of-active-minutes-up-to-30-minutes.md) - 学習記録の active_minutes で、試行セッションの開始から最初のイベントまでの区間（動画の視聴と最初のコードを書く時間）は、10 分を超えても除かずに、30 分を上限として数える
+* [ADR 0293](0293-recompute-review-due-and-pace-on-display.md) - トップページの復習推奨（review_due）と学習ペース（last_4_weeks）は、分析ファイルに保存した値ではなく、表示する日の日付で計算し直し、学習ペースの週を月曜日に始まる 7 日とする
+* [ADR 0294](0294-rebuild-analysis-in-working-copy-and-restart-on-failure.md) - 分析の再構築では、10 件ずつの学習記録を全文のまま古い順に渡し、集計結果をそのまとまりの最後の記録までで計算し、作業用の分析ファイルで組み立てて最後にだけ analysis.md を保存し、途中で失敗したら analysis/ を変えずに最初のまとまりからやり直す
+* [ADR 0297](0297-define-unreadable-learning-files-and-empty-analysis.md) - 学習記録・分析ファイルを「解析できない」とするのは、frontmatter を YAML として読めないときに加えて、schema_version が無いか知らない版のときと、アプリが集計と表示に使う項目が無いか型や値が違うときとし、トップページの分析の状態 none を、analysis.md が無いか based_on_records が 0 のときとし、分析ジョブで analysis.md を解析できないときはテンプレートから更新する
 
 # 演習問題生成
 
@@ -270,6 +277,8 @@
 * [ADR 0274](0274-design-system-rules-for-c-chapters.md) - C の章のための見た目の決まり（エディタ・動画・回答の C の字句の色の当て方、コンソールと動画の clang の診断とメモリの検査の報告の色、clang の導入のコマンドを示す書き方、memory_error の表示、C の章の番号の印、レッスン一覧の「C 言語編」「Rust 編」の見出し）を、新しい色を作らずに既存のトークンと部品に当ててデザインシステムに足す
 * [ADR 0275](0275-place-c-chapter-elements-when-implementing.md) - 画面デザインに描かれていない C の章のための要素（レッスン一覧の「C 言語編」「Rust 編」、clang の行と導入のコマンド、C の演習の表示、clang の環境の警告）は、画面デザインに描き足さず、実装のときに、デザインシステムの部品の決まりに従って配置を決める
 * [ADR 0287](0287-chapter-chip-shows-chapter-label-as-text.md) - 画面上部の章のチップは、Rust の章でも番号の印を置かず、「第4章 所有権」の形の文字にして、C の章の「C 第1章 C の基本」と形をそろえる
+* [ADR 0295](0295-stop-running-jobs-on-reset.md) - 学習履歴をすべてリセットするときは、実行中のジョブを止めて出力を保存せず、分析のみリセットするときは、実行中の analysis・rebuild のジョブだけを止めて出力を保存せずに pending に戻す
+* [ADR 0298](0298-merge-attention-elements-into-one-list.md) - トップページの苦手分野・定着度が低下した要素・復習推奨を「気をつけたい要素」の 1 つの一覧にまとめ、この順に並べ、同じ要素は最初に当てはまったところに 1 行だけ出し、1 つも無いときは「いまは、気をつけたい要素はありません」と表示する
 
 # 非機能要件
 

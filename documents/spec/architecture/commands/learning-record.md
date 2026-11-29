@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "学習記録・分析のコマンド"
-description: "学習記録・分析のコマンド `get_dashboard`（トップページの次にやるべきレッスン・C のレッスンを含む完了数・章ごとの完了率と章の言語と番号・分析の要約と分析の状態 `none`・`ok`・`unreadable`）、`list_unreadable_records`、`rebuild_analysis`、`reset_analysis`、`reset_all` の引数と戻り値を定める。"
+description: "学習記録・分析のコマンド `get_dashboard`（トップページの次にやるべきレッスン・C のレッスンを含む完了数・章ごとの完了率と章の言語と番号・分析の要約と分析の状態 `none`・`ok`・`unreadable` の分け方、復習推奨と学習ペースを呼んだ日の日付で計算し直すこと）、`list_unreadable_records`、`rebuild_analysis`、`reset_analysis`、`reset_all` の引数と戻り値を定める。"
 ---
 
 動作は [学習記録・分析](../../learning-record-and-analysis/index.md) と、[トップページ（ダッシュボード）](../../screens/top-page.md)・[設定画面と settings.json](../../screens/settings-screen.md) に従う。共通の決まりは [コマンドとイベントの共通の決まり](conventions.md) に従う。
@@ -23,7 +23,7 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
   "chapters": [ { "id": "ch02", "title": "変数と型", "language": "rust", "number": 2, "completed": 6, "total": 6 } ],
   "analysis": {
     "state": "ok",
-    "weak_elements": [ { "id": "ownership.move", "name": "所有権のムーブ", "level": 1, "provisional": false } ],
+    "weak_elements": [ { "id": "ownership.move", "name": "所有権のムーブ", "chapter_id": "ch04", "level": 1, "provisional": false } ],
     "review_due_elements": [],
     "regressed_elements": [],
     "last_4_weeks": [5, 7, 3, 6],
@@ -42,14 +42,14 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 | `lesson_counts` | `{ completed: number, total: number }` | 完了したレッスンの数と、全レッスンの数。どちらも C のレッスンを含み、準備中のレッスンを数えない（[トップページ（ダッシュボード）](../../screens/top-page.md)） |
 | `chapters` | `{ id: string, title: string, language: "c" \| "rust", number: number, completed: number, total: number }[]` | 章ごとの完了率に表示する章（[トップページ（ダッシュボード）](../../screens/top-page.md) の決まりで選んだ 9 章まで。C の章を含む）。学習順に並べる。`language`・`number` は、[教材のコマンド](content.md) の `list_chapters` の `chapters[]` の同名の項目 |
 | `analysis` | `object` | 分析に関する項目 |
-| `analysis.state` | `"none" \| "ok" \| "unreadable"` | `none` は学習記録がまだない、`unreadable` は `analysis.md` を解析できない（[学習記録・分析ファイルの手動編集への対応](../../learning-record-and-analysis/manual-edit.md)）、`ok` はそれ以外 |
+| `analysis.state` | `"none" \| "ok" \| "unreadable"` | `unreadable` は `analysis.md` を解析できない（[学習記録・分析ファイルの手動編集への対応](../../learning-record-and-analysis/manual-edit.md)）、`none` は `analysis.md` が無いか、`based_on_records` が `0`（学習記録がまだ分析に入っていない）、`ok` はそれ以外 |
 | `analysis.weak_elements` | 要素の要約 `[]` | 苦手分野。[トップページ（ダッシュボード）](../../screens/top-page.md) の決まりで選んで並べたもの |
-| `analysis.review_due_elements` | 要素の要約 `[]` | 復習推奨（`review_due: true` の要素） |
+| `analysis.review_due_elements` | 要素の要約 `[]` | 復習推奨（`review_due` が `true` の要素）。`review_due` は、分析ファイルに保存した値ではなく、呼んだ日の日付で計算し直した値を使う（[分析ファイル（analysis/analysis.md）](../../learning-record-and-analysis/analysis-file.md)「推移と時間軸（アプリ）」） |
 | `analysis.regressed_elements` | 要素の要約 `[]` | 定着度が低下した要素（`regressed: true` の要素） |
-| `analysis.last_4_weeks` | `number[]` | 学習ペース。`analysis.md` の `activity.last_4_weeks`（[分析ファイル（analysis/analysis.md）](../../learning-record-and-analysis/analysis-file.md)「frontmatter」） |
+| `analysis.last_4_weeks` | `number[]` | 学習ペース。`activity.last_4_weeks` と同じ数え方で、呼んだ日の日付で学習記録から数え直した値（[分析ファイル（analysis/analysis.md）](../../learning-record-and-analysis/analysis-file.md)「推移と時間軸（アプリ）」） |
 | `analysis.summary_md` | `string \| null` | 分析ファイルの本文の「総評」セクションの本文（Markdown） |
 
-- 要素の要約は `{ id: string, name: string, level: number, provisional: boolean }` とする。`id`・`name` は要素マスタ（[要素マスタの形式（elements.json）](../../content-format/elements-json.md)）、`level`・`provisional` は分析ファイルの値。
+- 要素の要約は `{ id: string, name: string, chapter_id: string, level: number, provisional: boolean }` とする。`id`・`name`・`chapter_id`（要素の `chapter`）は要素マスタ（[要素マスタの形式（elements.json）](../../content-format/elements-json.md)）、`level`・`provisional` は分析ファイルの値。
 - `analysis.state` が `ok` でないときは、要素の要約の配列を空、`last_4_weeks` を空、`summary_md` を `null` にする。
 
 ## list_unreadable_records
@@ -69,6 +69,7 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 
 - 引数: なし。
 - 戻り値: `{ job_id: string }`。登録した rebuild ジョブの ID。
+- `pending` の rebuild ジョブが既にあるときは、新しく登録せずに、そのジョブの ID を返す。
 
 ## reset_analysis
 
@@ -76,7 +77,7 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 
 - 引数: なし。
 - 戻り値: `null`。
-- 動作は [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」に従う。
+- 動作は [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」「リセット操作」に従う。
 
 ## reset_all
 
@@ -84,4 +85,4 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 
 - 引数: なし。
 - 戻り値: `null`。
-- 消すものと残すものは [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」に従う。
+- 消すものと残すものは [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」に、実行中のジョブの扱いは「リセット操作」に従う。

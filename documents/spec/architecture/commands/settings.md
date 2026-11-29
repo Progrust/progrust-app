@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "設定のコマンド"
-description: "設定のコマンド `get_settings`・`update_settings`（`settings.json` の全体）、`open_in_os`（開く対象 `records`・`analysis`・`logs`）、`test_claude_connection`（接続テストの結果）、`get_app_version` の引数と戻り値を定める。"
+description: "設定のコマンド `get_settings`・`update_settings`（`settings.json` の全体）、`open_in_os`（開く対象 `records`・`record`（読み込めない学習記録の 1 件）・`analysis`・`logs`）、`test_claude_connection`（接続テストの結果）、`get_app_version` の引数と戻り値を定める。"
 ---
 
 設定の項目と動作は [設定画面と settings.json](../../screens/settings-screen.md) と [Claude Code 連携](../../claude-integration/index.md) に従う。共通の決まりは [コマンドとイベントの共通の決まり](conventions.md) に従う。
@@ -33,17 +33,20 @@ description: "設定のコマンド `get_settings`・`update_settings`（`settin
 
 | 項目 | 型 | 内容 |
 |---|---|---|
-| `target` | `"records" \| "analysis" \| "logs"` | 開く対象 |
+| `target` | `"records" \| "record" \| "analysis" \| "logs"` | 開く対象 |
+| `file_name` | `string \| null` | `target` が `record` のときの、`records/` の中の学習記録のファイル名（`list_unreadable_records` の `file_name`）。ほかの `target` では `null` |
 
 | `target` | 開くもの | 使う所 |
 |---|---|---|
 | `records` | `records/` ディレクトリ | 設定画面の「学習記録をエディタで開く」 |
+| `record` | `records/{file_name}` | 設定画面の「読み込めない学習記録」の、記録ごとのボタン |
 | `analysis` | `analysis/analysis.md` | 設定画面の「分析ファイルをエディタで開く」 |
 | `logs` | `logs/` ディレクトリ | ログのフォルダを開く（[アプリのログ](../../non-functional/logging.md)） |
 
 - パスは [データの保存場所](../data-locations.md)「学習者データ（`{app_data_dir}`）」による。
 - 戻り値: `null`。
-- エラー: 開く対象が無いときは `not_found`。OS が開けなかったときは `io_error`。
+- `file_name` は、`records/` の直下にある、`.md` で終わるファイルの名前と一致するものだけを受け付ける。パスの区切り（`/`）を含む名前、`.` で始まる名前は受け付けない。
+- エラー: `target` が `record` で `file_name` が上の条件に合わないとき、`target` が `record` でないのに `file_name` が `null` でないときは `invalid_argument`。開く対象が無いときは `not_found`。OS が開けなかったときは `io_error`。
 - 外部の URL（導入手順など）は、このコマンドではなく、フロントエンドから OS の既定ブラウザで開く（[Tauri の権限](../tauri-permissions.md)）。
 
 ## test_claude_connection

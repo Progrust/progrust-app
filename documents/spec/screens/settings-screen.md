@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "設定画面と settings.json"
-description: "設定画面の設定項目（表示、動画、AI、環境、学習データ、アプリ）と、環境の項目（Rust ツールチェーン、Claude Code、C コンパイラ（clang））の表示とパスの手動指定と再検出、リセット操作の確認ダイアログ、`settings.json` の形式（`schema_version` と版 1 からの変換を含む）と初期値を定める。"
+description: "設定画面の設定項目（表示、動画、AI、環境、学習データ、アプリ）と、環境の項目（Rust ツールチェーン、Claude Code、C コンパイラ（clang））の表示とパスの手動指定と再検出、リセット操作の確認ダイアログと実行中のジョブの扱い、`settings.json` の形式（`schema_version` と版 1 からの変換を含む）と初期値を定める。"
 ---
 
 ## 設定項目
@@ -25,7 +25,7 @@ description: "設定画面の設定項目（表示、動画、AI、環境、学�
 | 学習データ | 分析のみリセット | `analysis.md` をテンプレートに戻す（記録は保持） |
 | 学習データ | 学習履歴をすべてリセット | `attempts/`・`records/`・`analysis/`・`jobs.json`・`progress.json`・`drafts/` を削除する。生成問題は残し、`meta.json` の完了に関する項目を初期値に戻す |
 | 学習データ | 失敗したジョブ | `failed` のジョブの一覧（種類・対象・エラー内容）と再実行ボタン |
-| 学習データ | 読み込めない学習記録 | frontmatter を解析できず集計から除外された記録の一覧（[学習記録・分析ファイルの手動編集への対応](../learning-record-and-analysis/manual-edit.md)） |
+| 学習データ | 読み込めない学習記録 | frontmatter を解析できず集計から除外された記録の一覧（[学習記録・分析ファイルの手動編集への対応](../learning-record-and-analysis/manual-edit.md)）。記録ごとに、その記録を OS の既定アプリで開くボタンを置く |
 | アプリ | バージョン情報 | 現在のバージョン |
 
 ## 環境
@@ -40,6 +40,9 @@ description: "設定画面の設定項目（表示、動画、AI、環境、学�
 ## リセット操作
 
 - リセット操作は確認ダイアログを表示してから実行する。「学習履歴をすべてリセット」は、確認ダイアログでテキスト「リセット」の入力を求める。
+- ジョブ（[ジョブキュー（jobs.json）](../claude-integration/job-queue.md)）の実行中にリセットしたときは、次のようにする。止めたジョブの `claude` のプロセスは、[claude -p の呼び出しの共通ルール](../claude-integration/invocation.md)「プロセスの止め方」のとおりに止め、止まってからリセットする。
+  - 「学習履歴をすべてリセット」は、実行中のジョブを止め、その出力を保存しない。`jobs.json` を消すので、待っているジョブも無くなる。
+  - 「分析のみリセット」は、実行中のジョブが `analysis` か `rebuild` のときだけ、そのジョブを止め、その出力を保存せずに、`pending` に戻す（`attempts` は増やさない）。止めたジョブは、リセットの後に実行する。ほかのジョブは止めない。
 
 ## settings.json
 

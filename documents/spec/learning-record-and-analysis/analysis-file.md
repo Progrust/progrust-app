@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "分析ファイル（analysis/analysis.md）"
-description: "分析ファイル `analysis/analysis.md` の習熟レベル、アプリによる `base_level` の計算、AI による `level` の調整の制約、`trend`・`review_due` などの計算方法、frontmatter と本文を定める。"
+description: "分析ファイル `analysis/analysis.md` の習熟レベル、アプリによる `base_level` の計算、AI による `level` の調整の制約、`trend`・`review_due`・`activity.last_4_weeks`（月曜日に始まる週）などの計算方法と、`review_due`・`last_4_weeks` をトップページが表示する日の日付で計算し直すこと、frontmatter と本文を定める。"
 ---
 
 学習者全体の傾向を表す、常に最新状態に保たれるファイル。テンプレートは [analysis.md.tmpl](templates/analysis.md.tmpl)。
@@ -53,6 +53,16 @@ description: "分析ファイル `analysis/analysis.md` の習熟レベル、ア
 | `review_due` | `last_practiced` からの経過日数が、level 1〜2 で 7 日以上、level 3 で 21 日以上、level 4 で 45 日以上なら `true` |
 | `previous_level` | 更新前の analysis.md における `level`（新規要素は `null`） |
 | `regressed` | `previous_level >= 3` かつ新しい `level <= 2` なら `true`（定着度の低下） |
+| `practice_count` | 関連記録の数 |
+| `stumble_count` | 躓き度 1 以上の関連記録の数 |
+| `based_on_records` | 集計に入れた学習記録の数（frontmatter を解析できない記録を除く） |
+| `last_record_id` | 集計に入れた学習記録のうち、`completed_at` が最も新しいものの `record_id`（無ければ `null`） |
+| `activity.total_records` | `based_on_records` と同じ |
+| `activity.total_active_minutes` | 集計に入れた学習記録の `active_minutes` の合計 |
+| `activity.last_studied` | 集計に入れた学習記録の最新の `completed_at` の日付（無ければ `null`） |
+| `activity.last_4_weeks` | 今週と、その前の 3 週の、それぞれの週に `completed_at` がある記録の数（古い順）。週は、現地時刻の月曜日に始まる 7 日とする |
+
+- `review_due` と `activity.last_4_weeks` は、その日の日付で決まる。分析ファイルには、分析ファイルを保存した日の値を書く。トップページ（[学習記録・分析のコマンド](../architecture/commands/learning-record.md) の `get_dashboard`）は、分析ファイルに保存した値を使わず、表示する日の日付で計算し直す。`review_due` は分析ファイルの各要素の `level` と `last_practiced` から、`activity.last_4_weeks` は学習記録から計算する。分析ジョブが動かない間（学習を休んでいる間）も、表示が古くならないようにするためである。
 
 ## frontmatter
 

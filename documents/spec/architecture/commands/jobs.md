@@ -28,7 +28,7 @@ description: "ジョブの形（`jobs.json` のジョブの項目と、対象の
 
 - 引数: `job_id`（`string`）。
 - 戻り値: 再実行を受け付けた後のジョブ。
-- 状態を `failed` から `pending` に戻し、実行の順番は [ジョブキュー（jobs.json）](../../claude-integration/job-queue.md) に従う。
+- 状態を `failed` から `pending` に戻し、`attempts` を `0`、`next_attempt_at` を `null` にする。実行の順番は [ジョブキュー（jobs.json）](../../claude-integration/job-queue.md) に従う。
 - エラー: そのジョブが無いときは `not_found`。状態が `failed` でないときは `invalid_state`。
 
 ## イベント
