@@ -1,6 +1,6 @@
-// メモリの検査の報告。同じコードと、AddressSanitizer の実際の報告（説明に使う行だけ）を上下に並べる（1.16 倍に寄せる）。
+// メモリの検査の報告。コードと、AddressSanitizer の実際の報告（説明に使う行だけ）を上下に並べる（1.16 倍に寄せる）。
 // 報告の行を読むあいだ、読んでいる行と、その行が指すコードの行だけを残して、ほかを淡くする。
-// コードのラベル（main.c）の分だけ高さが要るので、1.2 倍ではなく、高さの収まる 1.16 倍にする。
+// コードのラベル（main.c）の分の高さを含めて、1.16 倍で映す範囲に収める。
 import type { CSSProperties } from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import {
@@ -20,7 +20,9 @@ import {
 const VIEW = { x: 14, y: 109, scale: 1.16 };
 const CODE_WIDTH = 544;
 const WIDTH = 987;
-const CODE_LINES = [5, 6, 7, 8, 9, 10, 11];
+const CODE_LINES = [5, 6, 7, 8, 9, 10];
+// 読み上げに触れない行。この場面では差し込まず、高さ 0 で隠す（ラベル付きのコードの行数を 1 行減らすため）。
+const HIDDEN_CODE_LINE = 11;
 const REPORT_LINES = [1, 2, 3, 4, 5, 6, 7];
 
 // on で引き始め、off で消す（off を省くと消さない）マーカーの進み具合。
@@ -112,7 +114,7 @@ export function ReportScene() {
               { line: 5, text: "malloc", progress: drawAt(frame, line5) },
             ]}
             errors={[{ line: 10, text: "*score" }]}
-            lines={codeDim}
+            lines={{ ...codeDim, [HIDDEN_CODE_LINE]: { open: 0 } }}
           />
         </div>
         <div
@@ -120,7 +122,8 @@ export function ReportScene() {
           style={{
             position: "absolute",
             left: 72,
-            top: 462,
+            // コード（ラベル付き 6 行。高さ約 263）の下に、目安どおり 24 を空ける。
+            top: 436,
             width: WIDTH,
             ...rise(report.opacity, report.translateY),
           }}
