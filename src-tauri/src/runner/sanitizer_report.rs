@@ -289,7 +289,8 @@ fn classify_asan(asan_type: &str, stack: &[&str]) -> (MemoryErrorKind, Option<St
     (kind, location)
 }
 
-/// 報告の先頭から `SUMMARY:` の行まで（無ければ全体）のうち、`=` だけの行と、レジスタの値の表を除いたもの。
+/// 報告の先頭から `SUMMARY:` の行まで（無ければ全体）のうち、`=` だけの行と、レジスタの値の表を除き、
+/// 同じフレームの行の繰り返しをまとめたもの。
 fn report_head(lines: &[&str]) -> String {
     let end = lines
         .iter()
@@ -313,7 +314,45 @@ fn report_head(lines: &[&str]) -> String {
         }
         kept.push(*line);
     }
-    kept.join("\n")
+    collapse_repeated_frames(&kept).join("\n")
+}
+
+/// 同じフレームの行が、まとめるのに要る数（最初の行を含む）。
+const REPEATED_FRAMES_TO_COLLAPSE: usize = 3;
+
+/// フレームの行のうち、` in ` から後ろ（関数の名前と場所）が同じ行が 3 行以上続くところを、
+/// 最初の行と、残りの行の数を伝える 1 行にまとめる（止まらない再帰では、同じフレームが数百行続く）。
+fn collapse_repeated_frames(lines: &[&str]) -> Vec<String> {
+    let mut collapsed = Vec::new();
+    let mut index = 0;
+    while index < lines.len() {
+        let line = lines[index];
+        let run = repeated_frame_key(line).map_or(1, |key| {
+            lines[index..]
+                .iter()
+                .take_while(|next| repeated_frame_key(next) == Some(key))
+                .count()
+        });
+        collapsed.push(line.to_owned());
+        if run >= REPEATED_FRAMES_TO_COLLAPSE {
+            collapsed.push(repeated_frames_note(run - 1));
+            index += run;
+        } else {
+            index += 1;
+        }
+    }
+    collapsed
+}
+
+/// フレームの行なら、繰り返しを比べるための ` in ` から後ろを返す。番号とアドレスは比べない。
+fn repeated_frame_key(line: &str) -> Option<&str> {
+    frame_number(line)?;
+    frame_function(line)
+}
+
+/// まとめたフレームの行の代わりに置く行。
+fn repeated_frames_note(count: usize) -> String {
+    format!("    （上と同じ関数の呼び出しが、あと {count} 回続きます）")
 }
 
 /// `=` だけの行（`=` が 1 つ以上）。

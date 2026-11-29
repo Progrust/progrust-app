@@ -163,8 +163,9 @@
 * [ADR 0238](0238-call-allowed-crates-external-crates-on-screen.md) - 画面の文言では、許可クレートを「外部クレート」と呼び、初回準備の案内を「外部クレートを準備しています」などにする
 * [ADR 0244](0244-remove-exercise-builds-in-both-cargo-layouts.md) - 初回準備で target-validate/ から学習者の project/ のビルド結果を消すときは、cargo の版で変わるビルド先の配置によらず、パッケージ progrust_exercise の途中の成果物と fingerprint を、cargo 1.100.0 の置き場所（build/progrust_exercise/）と cargo 1.99.1 の置き場所（deps/・.fingerprint/）の両方から消す
 * [ADR 0266](0266-build-c-exercises-with-clang-and-check-memory-on-submit.md) - C の演習を学習者の Mac の clang でビルドし、実行はメモリの検査なしで動かし、提出は AddressSanitizer・UndefinedBehaviorSanitizer と、確保と解放を数えるライブラリによるメモリの検査つきで判定する
-* [ADR 0272](0272-read-kind-and-location-from-sanitizer-reports.md) - C の演習の提出で、誤りの行がある報告のファイルだけを memory_error にし、メモリの検査の報告の UndefinedBehaviorSanitizer の文と AddressSanitizer の SUMMARY の種類から kind を、最初のスタックの main.c のフレームから location を決め、report を SUMMARY の行までにし、kind に stack_overflow を足し、ASAN_OPTIONS に allocator_may_return_null=1 と external_symbolizer_path=/usr/bin/atos を足す
+* [ADR 0272](0272-read-kind-and-location-from-sanitizer-reports.md) - C の演習の提出で、誤りの行がある報告のファイルだけを memory_error にし、メモリの検査の報告の UndefinedBehaviorSanitizer の文と AddressSanitizer の SUMMARY の種類から kind を、最初のスタックの main.c のフレームから location を決め、report を SUMMARY の行までにし、kind に stack_overflow を足し、ASAN_OPTIONS に allocator_may_return_null=1 と external_symbolizer_path=/usr/bin/atos を足す（ADR 0288 で report の同じフレームの繰り返しをまとめるように変えた）
 * [ADR 0273](0273-build-leak-check-library-from-embedded-source.md) - C の演習の提出のメモリリークの検査のライブラリを、バックエンドに埋め込んだ C のソースから提出のたびに学習者の clang でビルドし、学習者の実行ファイルのコードから呼ばれた malloc・calloc・realloc・strdup を数え、検査の起動がふつうに終わらなかったテストケースを runtime_error にする
+* [ADR 0288](0288-collapse-repeated-frames-in-sanitizer-report.md) - C の演習の提出の memory_error の report で、` in ` から後ろが同じフレームの行が 3 行以上続くところを、最初の行と、残りの回数を伝える 1 行にまとめる
 
 # レッスン進行・進捗管理
 
@@ -267,6 +268,7 @@
 * [ADR 0258](0258-reject-model-values-starting-with-dash.md) - `settings.json` の AI のモデルの値は、空でなく、空白と制御文字を含まず、`-` で始まらないものだけを受け付ける
 * [ADR 0274](0274-design-system-rules-for-c-chapters.md) - C の章のための見た目の決まり（エディタ・動画・回答の C の字句の色の当て方、コンソールと動画の clang の診断とメモリの検査の報告の色、clang の導入のコマンドを示す書き方、memory_error の表示、C の章の番号の印、レッスン一覧の「C 言語編」「Rust 編」の見出し）を、新しい色を作らずに既存のトークンと部品に当ててデザインシステムに足す
 * [ADR 0275](0275-place-c-chapter-elements-when-implementing.md) - 画面デザインに描かれていない C の章のための要素（レッスン一覧の「C 言語編」「Rust 編」、clang の行と導入のコマンド、C の演習の表示、clang の環境の警告）は、画面デザインに描き足さず、実装のときに、デザインシステムの部品の決まりに従って配置を決める
+* [ADR 0287](0287-chapter-chip-shows-chapter-label-as-text.md) - 画面上部の章のチップは、Rust の章でも番号の印を置かず、「第4章 所有権」の形の文字にして、C の章の「C 第1章 C の基本」と形をそろえる
 
 # 非機能要件
 

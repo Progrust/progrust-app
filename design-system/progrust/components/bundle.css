@@ -62,8 +62,7 @@ a:hover { color: var(--link-hover); }
 /* ===== 章の印 ===== */
 .pg-badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-badge); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 800; flex-shrink: 0; line-height: 1; }
 .pg-badge--sm { width: 20px; height: 20px; border-radius: var(--radius-cell); font-size: 11px; }
-.pg-chip { display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-xs); padding: 0 var(--space-12) 0 var(--space-4); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.pg-chip-num { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; }
+.pg-chip { display: inline-flex; align-items: center; gap: var(--space-6); height: var(--control-xs); padding: 0 var(--space-12); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
 
 /* ===== 進み具合 ===== */
 .pg-progress { flex: 1; height: 6px; border-radius: var(--radius-bar); background: var(--accent-soft); overflow: hidden; min-width: 40px; }

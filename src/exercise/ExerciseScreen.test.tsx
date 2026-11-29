@@ -397,7 +397,9 @@ describe("開いたとき", () => {
     const { container } = setup("ch04-02");
     await editor();
     expect(screen.getByRole("link", { name: "レッスン一覧" })).toBeVisible();
-    expect(container.querySelector(".pg-chip")).toHaveTextContent("4所有権");
+    expect(container.querySelector(".pg-chip")).toHaveTextContent(
+      "第4章 所有権",
+    );
     expect(container.querySelector(".pg-context-title")).toHaveTextContent(
       "4-2 所有権のムーブ",
     );
@@ -428,7 +430,7 @@ describe("開いたとき", () => {
     const rust = setup("ch01-01", { chapters: withC });
     await editor();
     expect(rust.container.querySelector(".pg-chip")).toHaveTextContent(
-      "1はじめに",
+      "第1章 はじめに",
     );
     expect(rust.container.querySelector("main")).toHaveAttribute(
       "data-chapter",
@@ -1208,7 +1210,7 @@ describe("判定結果と正解", () => {
     expect(dialog).toHaveTextContent(
       "3 件のテストがすべて通りました。4-2 所有権のムーブ を完了しました。",
     );
-    expect(dialog).toHaveTextContent("4所有権");
+    expect(dialog).toHaveTextContent("第4章 所有権");
     // 解説（explanation_md を Markdown で表示）。
     expect(screen.getByRole("tab", { name: "解説" })).toHaveAttribute(
       "aria-selected",

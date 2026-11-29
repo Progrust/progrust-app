@@ -255,7 +255,7 @@ describe("開いたとき", () => {
     await ready();
     expect(screen.getByRole("link", { name: "レッスン一覧" })).toBeVisible();
     const chip = container.querySelector(".pg-chip");
-    expect(chip).toHaveTextContent("4所有権");
+    expect(chip).toHaveTextContent("第4章 所有権");
     expect(container.querySelector(".pg-context-title")).toHaveTextContent(
       "4-2 所有権のムーブ",
     );
@@ -286,7 +286,7 @@ describe("開いたとき", () => {
     const rust = setup("ch01-01");
     await ready();
     expect(rust.container.querySelector(".pg-chip")).toHaveTextContent(
-      "1はじめに",
+      "第1章 はじめに",
     );
     expect(rust.container.querySelector("main")).toHaveAttribute(
       "data-chapter",

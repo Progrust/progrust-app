@@ -475,6 +475,70 @@ fn without_a_summary_line_the_whole_report_is_used() {
     );
 }
 
+#[test]
+fn the_repeated_frames_of_an_endless_recursion_are_collapsed() {
+    // 止まらない再帰の報告（Issue #331）。番号とアドレスが違っても、` in ` から後ろが同じなら同じフレームとする。
+    let mut text = String::from(
+        "==100==ERROR: AddressSanitizer: stack-overflow on address 0x16b0 (pc 0x1 bp 0x2 sp 0x3 T0)\n\
+         \x20   #0 0x000100a03e30 in depth main.c:3\n",
+    );
+    for number in 1..=254 {
+        text.push_str(&format!(
+            "    #{number} 0x000100a03e{:02x} in depth main.c:4\n",
+            number % 256
+        ));
+    }
+    text.push_str(
+        "\nSUMMARY: AddressSanitizer: stack-overflow main.c:3 in depth\n==100==ABORTING\n",
+    );
+    let error = parse_report(&text);
+    assert_eq!(
+        error.report,
+        "\
+==100==ERROR: AddressSanitizer: stack-overflow on address 0x16b0 (pc 0x1 bp 0x2 sp 0x3 T0)
+    #0 0x000100a03e30 in depth main.c:3
+    #1 0x000100a03e01 in depth main.c:4
+    （上と同じ関数の呼び出しが、あと 253 回続きます）
+
+SUMMARY: AddressSanitizer: stack-overflow main.c:3 in depth"
+    );
+    // `kind` と `location` は、まとめる前の行から読む。
+    assert_eq!(
+        (error.kind, error.location.as_deref()),
+        (MemoryErrorKind::StackOverflow, Some("main.c:3"))
+    );
+}
+
+#[test]
+fn repeated_frames_are_collapsed_only_from_three_lines() {
+    let lines = [
+        "    #0 0x1 in f main.c:2",
+        "    #1 0x2 in f main.c:2",
+        "    #2 0x3 in main main.c:5",
+        "    #3 0x4 in g main.c:9",
+        "    #4 0x4 in g main.c:9",
+        "    #5 0x4 in g main.c:9",
+        "    #6 0x5 in start+0x19f8 (dyld:arm64e+0x31d78)",
+    ];
+    assert_eq!(
+        collapse_repeated_frames(&lines),
+        [
+            "    #0 0x1 in f main.c:2",
+            "    #1 0x2 in f main.c:2",
+            "    #2 0x3 in main main.c:5",
+            "    #3 0x4 in g main.c:9",
+            "    （上と同じ関数の呼び出しが、あと 2 回続きます）",
+            "    #6 0x5 in start+0x19f8 (dyld:arm64e+0x31d78)",
+        ]
+    );
+    // フレームの行でない同じ行は、まとめない。
+    let text_lines = ["same", "same", "same"];
+    assert_eq!(
+        collapse_repeated_frames(&text_lines),
+        ["same", "same", "same"]
+    );
+}
+
 // ---- 報告のファイルの選び方 ----
 
 /// `reports/` に `files`（名前と中身）を置く。
@@ -653,8 +717,17 @@ mod macos {
     }
 
     /// `main_c` の報告の `kind`・`location` が期待どおりで、`report` に読めない部分と作業領域のパスが無いこと。
-    fn assert_memory_error(main_c: &str, kind: MemoryErrorKind, location: &str) {
-        let Checked { error, temp, .. } = run_checked(main_c);
+    /// 読んだ誤りと、`reports/` にできたファイルの中身を返す。
+    fn assert_memory_error(
+        main_c: &str,
+        kind: MemoryErrorKind,
+        location: &str,
+    ) -> (MemoryError, Vec<String>) {
+        let Checked {
+            error,
+            temp,
+            report_files,
+        } = run_checked(main_c);
         let error = error.expect("誤りが報告されない");
         assert_eq!(
             (error.kind, error.location.as_deref()),
@@ -674,6 +747,7 @@ mod macos {
         let temp = temp.to_string_lossy();
         assert!(!report.contains(temp.as_ref()), "{report}");
         assert!(!report.contains("日本語 データ"), "{report}");
+        (error, report_files)
     }
 
     #[test]
@@ -788,11 +862,41 @@ mod macos {
     #[test]
     fn endless_recursion() {
         // 最初のスタックの `#0` は、再帰する関数の最初の行（技術検証「行（location）」）。
-        assert_memory_error(
+        let (error, report_files) = assert_memory_error(
             "#include <stdio.h>\n\nint depth(int n) {\n    return depth(n + 1) + 1;\n}\n\nint main(void) {\n    printf(\"%d\\n\", depth(0));\n    return 0;\n}\n",
             MemoryErrorKind::StackOverflow,
             "main.c:3",
         );
+        // 同じフレームの行が 3 行以上続くところは、1 行にまとまる（Issue #331）。
+        // ふだんの報告では、`in depth main.c:4` のフレームが 254 行続く。
+        let raw = report_files.join("\n");
+        let raw_lines: Vec<&str> = raw.lines().collect();
+        let report = &error.report;
+        let report_lines: Vec<&str> = report.lines().collect();
+        if has_repeated_frames(&raw_lines) {
+            assert!(
+                report.contains("回続きます）"),
+                "{report}\n--- 元の報告 ---\n{raw}"
+            );
+        }
+        assert!(
+            !has_repeated_frames(&report_lines),
+            "{report}\n--- 元の報告 ---\n{raw}"
+        );
+        assert!(report_lines.len() < 30, "{report}\n--- 元の報告 ---\n{raw}");
+    }
+
+    /// ` in ` から後ろが同じフレームの行が、3 行以上続くところがあるか。
+    fn has_repeated_frames(lines: &[&str]) -> bool {
+        lines.windows(3).any(|three| {
+            three
+                .iter()
+                .all(|line| line.trim_start().starts_with('#') && line.contains(" in "))
+                && three.iter().all(|line| {
+                    line.split_once(" in ").map(|(_, rest)| rest)
+                        == three[0].split_once(" in ").map(|(_, rest)| rest)
+                })
+        })
     }
 
     #[test]
