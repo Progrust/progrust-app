@@ -436,7 +436,7 @@ Progrust Video は、Progrust のレッスンの動画（仕様書 `content-form
 </div>
 ```
 
-3. **コード**（`language` が `text` 以外）: `pre > code.language-{language}`。`label` があれば `pre` に `data-label` を付ける。字句に分けて `tk-*` の `span` で囲み（`rust` だけ）、1 行ずつ `span.line` に入れる（行と行の間に改行文字を入れない）。Diff のときは `code` に `data-diff` を付け、各行の先頭の 1 字（`+` / `-` / 空白）を取り除いてから字句に分け、`+` の行の `span.line` に `is-add`、`-` の行に `is-del` を付ける。
+3. **コード**（`language` が `text` 以外）: `pre > code.language-{language}`。`label` があれば `pre` に `data-label` を付ける。字句に分けて `tk-*` の `span` で囲み（`rust` と `c`）、1 行ずつ `span.line` に入れる（行と行の間に改行文字を入れない）。Diff のときは `code` に `data-diff` を付け、各行の先頭の 1 字（`+` / `-` / 空白）を取り除いてから字句に分け、`+` の行の `span.line` に `is-add`、`-` の行に `is-del` を付ける。
 4. **行番号**: 新しい要素は差し込まない。`span.line` に、表示する番号を `data-ln` 属性で付ける（`<span class="line" data-ln="118">`）。番号は `start_line`（省くと 1）から数え、削除行（`is-del`）には付けず、数えもしない。行を差し込む動きの途中の番号は仕様の `content-format/video/code-display.md`「`CodeBlock` の指定」 に従う。CSS が `.line::after` に `attr(data-ln)` で描く（`::before` は Diff の記号が使う）。番号を表示しない行には、空の `data-ln` を付ける。`data-ln` がないときは CSS のカウンタで 1 から数える（見本用の予備）。
 5. **マーカーと波線**（`marks`・`errors`）: 対象の字句を `span.mark`・`span.error` で囲み、その中の字句も `tk-*` で囲む。両方を重ねるときは `span.mark > span.error` の順にする。描く途中は `style="--mark-p:0.5"`・`style="--error-p:0.5"` を付ける。進み具合が 0 の字句は囲まない（マーカーの帯の上の字句は墨の太字になるため）。
 6. **生きている範囲**（`scopes`）: `code` に `data-scopes` 属性（値は使わない）を付け、範囲ごとに `<span class="scope" data-label="r" data-depth="0" style="--from:2;--to:7"></span>` を `code` の先頭に差し込む（`data-depth` は入れ子の深さ、外側が 0）。`--from` / `--to` には、表示の番号を「載せた何行目か」に直して渡す（表示の番号 − `start_line` + 1）。CSS が行の高さ（32px）から枠の縦の位置を決める（上端は `20 + 32 × (from − 1)`px）。行を差し込む途中は、開いている分を足した小数を渡す。現れる途中は `--scope-p` を付ける。
