@@ -140,6 +140,37 @@ fn reports_that_are_not_regular_files_are_unreadable() {
 }
 
 #[test]
+fn only_the_report_of_the_test_case_is_removed() {
+    let temp = tempfile::tempdir().unwrap();
+    let reports = temp.path().join("reports");
+    fs::create_dir(&reports).unwrap();
+    for name in ["leak-1", "leak-10", "leak-1.env", "case-1.100"] {
+        fs::write(reports.join(name), "2\n24\n").unwrap();
+    }
+    remove_leak_report(&reports, 1).unwrap();
+    assert_eq!(
+        read_leak_report(&reports, 1),
+        LeakReport::Unavailable(LeakReportProblem::Missing)
+    );
+    for name in ["leak-10", "leak-1.env", "case-1.100"] {
+        assert!(reports.join(name).exists(), "{name} が消えた");
+    }
+
+    // 無いときは何もしない。ディレクトリは消さない。シンボリックリンクは、たどらずにリンクだけを消す。
+    remove_leak_report(&reports, 1).unwrap();
+    remove_leak_report(&temp.path().join("missing"), 1).unwrap();
+    fs::create_dir(reports.join("leak-2")).unwrap();
+    remove_leak_report(&reports, 2).unwrap();
+    assert!(reports.join("leak-2").is_dir());
+    let target = temp.path().join("elsewhere");
+    fs::write(&target, "0\n0\n").unwrap();
+    std::os::unix::fs::symlink(&target, reports.join("leak-3")).unwrap();
+    remove_leak_report(&reports, 3).unwrap();
+    assert!(fs::symlink_metadata(reports.join("leak-3")).is_err());
+    assert!(target.exists());
+}
+
+#[test]
 fn reports_that_cannot_be_read_are_unreadable() {
     let temp = tempfile::tempdir().unwrap();
     let reports = temp.path().join("reports");

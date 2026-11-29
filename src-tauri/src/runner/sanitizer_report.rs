@@ -8,6 +8,8 @@
 //!   プロセス ID のものを、無ければ名前の順で最初のものを読む。誤りの行のあるファイルが無ければ、`memory_error`
 //!   にしない（`None`）。確保に失敗したときの警告（`WARNING: AddressSanitizer failed to allocate`）だけのファイルは、
 //!   誤りの行が無いので、誤りにならない。
+//! - [`remove_case_reports`] で、起動をやり直す前に、前の起動の報告のファイルを消す（c-submit.md「手順」の、5 の後の
+//!   項目。ADR 0289）。
 //! - [`parse_report`] で、1 つの報告から `kind`・`location`・`report` を決める。UndefinedBehaviorSanitizer の
 //!   `runtime error:` の行を先に見て、無ければ AddressSanitizer の `SUMMARY:` の行の種類で決める。
 //! - `kind` の `leak`（メモリリーク）は、メモリリークの検査の結果で決まるもので、この部品は返さない。判定結果の
@@ -121,6 +123,37 @@ pub fn read_memory_error(
     }
     let own = format!("{prefix}{pid}");
     Ok(select_report(&reports, own.as_bytes()).map(parse_report))
+}
+
+/// `reports_dir`（`c-project/reports/`）から、`case_number` 番目のテストケースの検査の報告のファイル（名前が
+/// `case-{N}.` で始まるもの）を消す。起動をやり直す前に、前の起動の報告を読まないようにするために使う
+/// （c-submit.md「手順」の、5 の後の項目。ADR 0289）。
+///
+/// ディレクトリは消さない（[`read_memory_error`] は、ふつうのファイルだけを読む）。`reports_dir` が無いときと、
+/// 消す前にファイルが無くなったときは、何もしない。消せなかったときは `Err` を返す。
+pub fn remove_case_reports(reports_dir: &Path, case_number: usize) -> io::Result<()> {
+    let entries = match fs::read_dir(reports_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    let prefix = report_file_prefix(case_number);
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_name().as_bytes().starts_with(prefix.as_bytes()) {
+            continue;
+        }
+        // シンボリックリンクはたどらずに、リンクそのものを消す。
+        if entry.file_type()?.is_dir() {
+            continue;
+        }
+        match fs::remove_file(entry.path()) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 /// `case_number` 番目のテストケースの報告のファイルの名前の始まり（`case-{N}.`）。

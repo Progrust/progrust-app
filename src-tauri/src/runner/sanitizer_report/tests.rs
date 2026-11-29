@@ -635,6 +635,45 @@ fn reports_that_are_not_utf8_are_read() {
     assert_eq!(error.location.as_deref(), Some("main.c:6"));
 }
 
+// ---- 起動をやり直す前に、前の起動の報告を消す ----
+
+#[test]
+fn only_the_report_files_of_the_test_case_are_removed() {
+    let dir = reports_dir(&[]);
+    for name in [
+        "case-1.100",
+        "case-1.101",
+        "case-10.100",
+        "case-2.100",
+        "leak-1",
+    ] {
+        fs::write(dir.path().join(name), USE_AFTER_FREE).unwrap();
+    }
+    // シンボリックリンクは、たどらずにリンクだけを消す。ディレクトリは消さない。
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("report");
+    fs::write(&target, USE_AFTER_FREE).unwrap();
+    std::os::unix::fs::symlink(&target, dir.path().join("case-1.102")).unwrap();
+    fs::create_dir(dir.path().join("case-1.103")).unwrap();
+
+    remove_case_reports(dir.path(), 1).unwrap();
+
+    let mut left: Vec<String> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["case-1.103", "case-10.100", "case-2.100", "leak-1"]);
+    assert!(target.exists());
+    assert_eq!(read_memory_error(dir.path(), 1, 100).unwrap(), None);
+}
+
+#[test]
+fn removing_from_a_missing_reports_dir_does_nothing() {
+    let dir = reports_dir(&[]);
+    remove_case_reports(&dir.path().join("missing"), 1).unwrap();
+}
+
 // ---- 実物の clang でビルドしたプログラムの報告（macOS のときだけ） ----
 
 #[cfg(target_os = "macos")]

@@ -11,6 +11,8 @@
 //!   [`LEAK_REPORT_ENV`] に結果のファイルのパス（[`leak_report_path`]。`c-project/` からの相対パス）を渡す。
 //! - [`read_leak_report`] で、結果のファイルを読み、件数とバイト数・`overflow`・読めなかった（できなかった、
 //!   読めなかった、形に合わない）のどれかを返す。テストケースの結果を決めるのは、呼び出し側である。
+//! - [`remove_leak_report`] で、起動をやり直す前に、前の起動の結果のファイルを消す（c-submit.md「手順」の、5 の後の
+//!   項目。ADR 0289）。
 //!
 //! Tauri の実行時に頼らない（教材チェックツールの判定からも使う。ADR 0273）。
 
@@ -118,6 +120,27 @@ pub fn read_leak_report(reports_dir: &Path, case_number: usize) -> LeakReport {
             LeakReport::Unavailable(LeakReportProblem::Missing)
         }
         Err(_) => LeakReport::Unavailable(LeakReportProblem::Unreadable),
+    }
+}
+
+/// `reports_dir`（`c-project/reports/`）から、`case_number` 番目のテストケースの結果のファイル `leak-{N}` を消す。
+/// 起動をやり直す前に、前の起動の結果を読まないようにするために使う（c-submit.md「手順」の、5 の後の項目。
+/// ADR 0289）。
+///
+/// ディレクトリは消さない（[`read_leak_report`] は、ふつうのファイルでないものを読めなかったものとする）。
+/// シンボリックリンクはたどらずに、リンクそのものを消す。ファイルが無いときは何もしない。消せなかったときは
+/// `Err` を返す。
+pub fn remove_leak_report(reports_dir: &Path, case_number: usize) -> io::Result<()> {
+    let path = reports_dir.join(format!("leak-{case_number}"));
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_dir() => return Ok(()),
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
+    match fs::remove_file(&path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 

@@ -498,6 +498,61 @@ esac
 echo "判定に使わない出力"
 "#;
 
+/// 検査つきの実行ファイルの代わりで、起動のやり直しを確かめるもの。起動するたびに、テストケースの番号を
+/// `checked-runs.txt` に足す。標準入力の内容で動きを変える。
+///
+/// - `slow` で始まる: テストケースごとに、最初の起動だけ、検査の報告の代わり（誤りの行のあるもの）を書いてから
+///   止まらなくなる。やり直す前に消されなければ、やり直した起動の結果が `memory_error` になる。2 回目からは入力を書く。
+/// - `hang`: 標準エラー出力に何回目の起動かを書いて、止まらなくなる。
+/// - `wrong`: 違う出力を書く。
+/// - そのほか: 入力を書く。
+const FAKE_CHECKED_RETRY: &str = r#"#!/bin/sh
+input=$(cat)
+log="${ASAN_OPTIONS##*log_path=}"
+n="${log##*case-}"
+echo "$n" >> checked-runs.txt
+case "$input" in
+  slow*)
+    if [ ! -e "checked-started-$n" ]; then
+      : > "checked-started-$n"
+      printf '==1==ERROR: AddressSanitizer: heap-use-after-free on address 0x1\n    #0 0x2 in main main.c:5\nSUMMARY: AddressSanitizer: heap-use-after-free main.c:5 in main\n' > "$log.$$"
+      exec sleep 60
+    fi
+    echo "$input" ;;
+  hang)
+    echo "run-$(grep -c . checked-runs.txt)" >&2
+    exec sleep 60 ;;
+  wrong) echo different ;;
+  *) echo "$input" ;;
+esac
+"#;
+
+/// 検査なしの実行ファイルの代わりで、起動のやり直しを確かめるもの。起動するたびに、結果のファイルのパスを
+/// `leak-runs.txt` に足す。標準入力の内容で動きを変える。
+///
+/// - `slow` を含む: 結果のファイルごとに、最初の起動だけ、メモリリークのある結果を書いてから止まらなくなる。
+///   2 回目からは、入力が `-none` で終わるときは結果を書かず、そのほかは解放し忘れが無い結果を書く。
+/// - `hang`: 止まらなくなる。
+/// - そのほか: 解放し忘れが無い結果を書く。
+const FAKE_UNCHECKED_RETRY: &str = r#"#!/bin/sh
+input=$(cat)
+echo "$PROGRUST_LEAK_REPORT" >> leak-runs.txt
+case "$input" in
+  hang) exec sleep 60 ;;
+  *slow*)
+    if [ ! -e "$PROGRUST_LEAK_REPORT.started" ]; then
+      : > "$PROGRUST_LEAK_REPORT.started"
+      printf '2\n24\n' > "$PROGRUST_LEAK_REPORT"
+      exec sleep 60
+    fi
+    case "$input" in
+      *-none) ;;
+      *) printf '0\n0\n' > "$PROGRUST_LEAK_REPORT" ;;
+    esac ;;
+  *) printf '0\n0\n' > "$PROGRUST_LEAK_REPORT" ;;
+esac
+"#;
+
 /// 3 つのビルドで、それぞれ `clang` の代わりが実行するスクリプトの本体。
 struct FakeBuilds<'a> {
     unchecked: &'a str,
@@ -508,6 +563,13 @@ struct FakeBuilds<'a> {
 const BUILDS_OK: FakeBuilds<'static> = FakeBuilds {
     unchecked: "echo 'main.c:1:1: warning: 検査なし' >&2\ncp \"$FAKE/main.sh\" main",
     checked: "echo 'main.c:1:1: warning: 検査つき' >&2\ncp \"$FAKE/main-checked.sh\" main-checked",
+    library: ": > leakcheck/libprogrust_leakcheck.dylib",
+};
+
+/// 起動のやり直しを確かめるときのビルド。
+const BUILDS_RETRY: FakeBuilds<'static> = FakeBuilds {
+    unchecked: "cp \"$FAKE/main-retry.sh\" main",
+    checked: "cp \"$FAKE/main-checked-retry.sh\" main-checked",
     library: ": > leakcheck/libprogrust_leakcheck.dylib",
 };
 
@@ -526,6 +588,8 @@ impl Fake {
         for (name, content) in [
             ("main-checked.sh", FAKE_CHECKED),
             ("main.sh", FAKE_UNCHECKED),
+            ("main-checked-retry.sh", FAKE_CHECKED_RETRY),
+            ("main-retry.sh", FAKE_UNCHECKED_RETRY),
         ] {
             let path = fake.join(name);
             fs::write(&path, content).unwrap();
@@ -564,6 +628,17 @@ impl Fake {
         build_time: Duration,
         hooks: &dyn CJudgeHooks,
     ) -> Result<CJudged, CommandError> {
+        self.judge_with_case_time(cases, build_time, Duration::from_secs(20), hooks)
+    }
+
+    /// 1 テストケースの実行時間の制限を `case_time` にして判定する。
+    fn judge_with_case_time(
+        &self,
+        cases: &[StdoutCase],
+        build_time: Duration,
+        case_time: Duration,
+        hooks: &dyn CJudgeHooks,
+    ) -> Result<CJudged, CommandError> {
         judge_c_submission(
             &CJudgeRequest {
                 workspace: &self.workspace,
@@ -572,7 +647,7 @@ impl Fake {
                 cases,
                 build_time,
                 limits: CaseLimits {
-                    time: Duration::from_secs(20),
+                    time: case_time,
                     stdout: 64 * 1024,
                 },
             },
@@ -773,6 +848,108 @@ fn programs_run_in_c_project_with_the_environment_not_narrowed() {
             .lines()
             .any(|line| line == "PROGRUST_LEAK_REPORT=reports/leak-2")
     );
+}
+
+// ---- ビルドしたばかりの実行ファイルの最初の起動のやり直し（c-submit.md「手順」の、5 の後の項目。ADR 0289） ----
+
+/// やり直しを確かめるときの、1 テストケースの実行時間の制限。止まらなくなる代わりのプログラムを、この時間で止める。
+/// 止まらない起動のほかは、`/bin/sh` のスクリプトがすぐに終わるので、負荷があっても間に合う長さにする。
+const RETRY_CASE_TIME: Duration = Duration::from_secs(3);
+
+/// 起動のやり直しを確かめる代わりのプログラムで判定する。
+fn judge_retry(cases: &[StdoutCase]) -> (Fake, JudgeResult, Recorder) {
+    let fake = Fake::new(&BUILDS_RETRY);
+    let hooks = Recorder::default();
+    let judged = fake
+        .judge_with_case_time(cases, Duration::from_secs(30), RETRY_CASE_TIME, &hooks)
+        .unwrap();
+    let CJudged::Done { result, .. } = judged else {
+        panic!("判定していない: {judged:?}");
+    };
+    (fake, result, hooks)
+}
+
+fn statuses(result: &JudgeResult) -> Vec<CaseStatus> {
+    result.cases.iter().map(|case| case.status).collect()
+}
+
+#[test]
+fn the_first_checked_launch_and_the_first_leak_check_launch_are_retried_once_after_a_timeout() {
+    // 最初のテストケースで、検査つきの起動も、メモリリークの検査の起動も、1 回目だけ止まらなくなる。
+    let (fake, result, hooks) = judge_retry(&[case("1", "slow", "slow\n")]);
+
+    // どちらの 1 回目も、止まる前に報告を書いている。やり直す前に消したので、やり直した起動の結果で pass になる。
+    assert_eq!(statuses(&result), [CaseStatus::Pass], "{result:?}");
+    assert_eq!(fake.read("checked-runs.txt"), "1\n1\n");
+    assert_eq!(
+        fake.read("leak-runs.txt"),
+        "reports/leak-1\nreports/leak-1\n"
+    );
+    // やり直しは、進み具合の数に入れない。
+    assert_eq!(
+        *hooks.progress.borrow(),
+        [
+            (SubmitPhase::Build, 0, None),
+            (SubmitPhase::Judge, 0, Some(1)),
+            (SubmitPhase::Judge, 1, Some(1)),
+        ]
+    );
+}
+
+#[test]
+fn the_first_leak_check_launch_may_be_in_a_later_case_and_its_old_report_is_removed() {
+    // 最初のテストケースは不正解なので、メモリリークの検査の最初の起動は、2 番目のテストケースになる。
+    let (fake, result, _) = judge_retry(&[
+        case("1", "wrong", "x\n"),
+        case("2", "leakslow-none", "leakslow-none\n"),
+    ]);
+
+    // やり直した起動は結果のファイルを書かない。1 回目が書いたもの（メモリリークあり）を消したので、
+    // 検査できなかった runtime_error になる。
+    assert_eq!(
+        statuses(&result),
+        [CaseStatus::Fail, CaseStatus::RuntimeError],
+        "{result:?}"
+    );
+    assert_eq!(result.cases[1].detail, Some(stderr(LEAK_UNAVAILABLE_LINE)));
+    assert_eq!(fake.read("checked-runs.txt"), "1\n2\n");
+    assert_eq!(
+        fake.read("leak-runs.txt"),
+        "reports/leak-2\nreports/leak-2\n"
+    );
+}
+
+#[test]
+fn other_launches_are_not_retried_after_a_timeout() {
+    let (fake, result, _) = judge_retry(&[
+        // 検査つきの起動とメモリリークの検査の起動の、どちらの最初の起動も、ここで済む。
+        case("1", "ok", "ok\n"),
+        // 2 番目のテストケースの検査つきの起動は、最初の起動ではない。
+        case("2", "slow", "slow\n"),
+        // 2 回目のメモリリークの検査の起動は、最初の起動ではない。
+        case("3", "leakslow", "leakslow\n"),
+    ]);
+
+    assert_eq!(
+        statuses(&result),
+        [CaseStatus::Pass, CaseStatus::Timeout, CaseStatus::Timeout],
+        "{result:?}"
+    );
+    assert_eq!(fake.read("checked-runs.txt"), "1\n2\n3\n");
+    assert_eq!(
+        fake.read("leak-runs.txt"),
+        "reports/leak-1\nreports/leak-3\n"
+    );
+}
+
+#[test]
+fn a_retried_launch_that_times_out_again_is_timeout_with_its_own_stderr() {
+    let (fake, result, _) = judge_retry(&[case("1", "hang", "x\n")]);
+
+    assert_eq!(statuses(&result), [CaseStatus::Timeout], "{result:?}");
+    // detail は、やり直した（2 回目の）起動の標準エラー出力である。
+    assert_eq!(result.cases[0].detail, Some(stderr("run-2\n")));
+    assert_eq!(fake.read("checked-runs.txt"), "1\n1\n");
 }
 
 #[test]

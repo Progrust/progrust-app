@@ -166,6 +166,7 @@
 * [ADR 0272](0272-read-kind-and-location-from-sanitizer-reports.md) - C の演習の提出で、誤りの行がある報告のファイルだけを memory_error にし、メモリの検査の報告の UndefinedBehaviorSanitizer の文と AddressSanitizer の SUMMARY の種類から kind を、最初のスタックの main.c のフレームから location を決め、report を SUMMARY の行までにし、kind に stack_overflow を足し、ASAN_OPTIONS に allocator_may_return_null=1 と external_symbolizer_path=/usr/bin/atos を足す（ADR 0288 で report の同じフレームの繰り返しをまとめるように変えた）
 * [ADR 0273](0273-build-leak-check-library-from-embedded-source.md) - C の演習の提出のメモリリークの検査のライブラリを、バックエンドに埋め込んだ C のソースから提出のたびに学習者の clang でビルドし、学習者の実行ファイルのコードから呼ばれた malloc・calloc・realloc・strdup を数え、検査の起動がふつうに終わらなかったテストケースを runtime_error にする
 * [ADR 0288](0288-collapse-repeated-frames-in-sanitizer-report.md) - C の演習の提出の memory_error の report で、` in ` から後ろが同じフレームの行が 3 行以上続くところを、最初の行と、残りの回数を伝える 1 行にまとめる
+* [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
 
 # レッスン進行・進捗管理
 

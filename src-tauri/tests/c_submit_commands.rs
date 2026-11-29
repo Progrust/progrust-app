@@ -45,8 +45,9 @@ use tauri::{App, Listener, Manager, WebviewWindow};
 use tempfile::TempDir;
 
 /// 状態が変わるのを待つ最長の時間。1 テストケースの 2 つの起動（検査つきの実行ファイルと、メモリリークの検査）が
-/// どちらも [`CASE_TIME`] まで掛かっても、次のイベントが届くまで待つ。
-const WAIT: Duration = Duration::from_secs(90);
+/// どちらも時間切れになって 1 回ずつやり直し（c-submit.md「手順」の、5 の後の項目）、4 回とも [`CASE_TIME`] まで
+/// 掛かっても、次のイベントが届くまで待つ。
+const WAIT: Duration = Duration::from_secs(150);
 
 /// 提出の 1 テストケースの実行時間の制限。どのテストも時間切れを確かめないので、仕様の値（5 秒）より長くする。
 /// macOS では、ビルドしたばかりの実行ファイルを最初に起動するとき、OS が実行を始めさせるまで待たせることがあり、

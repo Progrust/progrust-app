@@ -1,6 +1,6 @@
 //! C の演習の提出の判定の手順（spec/exercise-runner/c-submit.md「手順」の 1〜5、「判定結果」、
 //! spec/exercise-runner/limits.md「C の演習」、spec/exercise-runner/submit.md「stdout 方式」の「正規化」「判定結果」、
-//! ADR 0266、ADR 0272、ADR 0273）。
+//! ADR 0266、ADR 0272、ADR 0273、ADR 0289）。
 //!
 //! - [`judge_c_submission`] は、`c-project/` を組み立て（[`super::c_project`]）、検査なし・検査つきの順にビルドし
 //!   （[`super::c_build`]）、メモリリークの検査のライブラリをビルドして（[`super::leak_check`]）から、テストケースを
@@ -16,6 +16,9 @@
 //!   実行ファイル `main` にライブラリを差し込んで起動し、手順の 4 の表のとおり決める（[`leak_case_result`]）。
 //! - 1 テストケースの実行時間の制限は、2 つの起動に別々に当てる。出力量の上限は、検査つきの起動にだけ当てる。
 //!   メモリリークの検査の起動の標準出力は、判定に使わないので、読んで捨てる。
+//! - ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、この提出で最初のメモリリークの
+//!   検査の起動）が実行時間の制限で止まったときは、前の起動の報告を消して、1 回だけ起動し直す
+//!   （[`collect_retrying_first_launch`]）。macOS が最初の起動を待たせて、正しいコードが時間切れになるのを防ぐ。
 //! - 1 件失敗しても、残りのテストケースをすべて実行する。`main-checked.dSYM/`（報告の行番号に使う）は消さない。
 //! - 進み具合は [`CJudgeHooks::progress`] で知らせる。`build` は 3 つのビルドの間、`judge` はテストケースの実行の間で、
 //!   テストケースの結果が決まるたびに `completed` を増やす。
@@ -41,14 +44,16 @@ use super::judge::{
 };
 use super::leak_check::{
     INSERT_LIBRARIES_ENV, LEAK_REPORT_ENV, LeakReport, leak_report_path, read_leak_report,
-    start_leak_check_build,
+    remove_leak_report, start_leak_check_build,
 };
 use super::process::{
-    CollectStdout, CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode, Stopper,
-    Termination, TimeoutOutput,
+    CollectStdout, Collected, CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode,
+    Stopper, Termination, TimeoutOutput,
 };
 use super::run::app_failure;
-use super::sanitizer_report::{MemoryError, MemoryErrorKind, REPORTS_DIR, read_memory_error};
+use super::sanitizer_report::{
+    MemoryError, MemoryErrorKind, REPORTS_DIR, read_memory_error, remove_case_reports,
+};
 use super::submit::{NoHooks, SubmitPhase};
 use super::workspace::WorkspaceDir;
 use crate::commands::error::{CommandError, ErrorCode};
@@ -287,9 +292,18 @@ where
     fs::create_dir_all(&reports)?;
     let total = run.cases.len();
     let mut results = Vec::with_capacity(total);
+    // この提出で、メモリリークの検査の起動をもうしたか。
+    let mut leak_checked = false;
     for (index, case) in run.cases.iter().enumerate() {
         let number = index + 1;
-        let checked = stop.collect(checked_process(run, case, number), CollectStdout::Keep)?;
+        // 最初のテストケースの検査つきの起動は、ビルドしたばかりの `main-checked` の最初の起動である。
+        let checked = collect_retrying_first_launch(
+            stop,
+            number == 1,
+            CollectStdout::Keep,
+            || checked_process(run, case, number),
+            || remove_case_reports(&reports, number),
+        )?;
         let memory_error = match (checked.output.termination, checked.pid) {
             (Termination::Stopped, _) | (_, None) => return Ok(JudgeResult::stopped()),
             // 時間切れと出力過多は、表で memory_error より上の行なので、報告を読まない。
@@ -300,9 +314,16 @@ where
             None => return Ok(JudgeResult::stopped()),
             Some(CheckedOutcome::Decided(result)) => result,
             Some(CheckedOutcome::CheckLeaks) => {
-                let leak = stop.collect(
-                    leak_check_process(run, case, number),
+                // この提出で最初のメモリリークの検査の起動は、ビルドしたばかりの `main` とライブラリの最初の起動である。
+                // 最初のテストケースとは限らない。
+                let first_launch = !leak_checked;
+                leak_checked = true;
+                let leak = collect_retrying_first_launch(
+                    stop,
+                    first_launch,
                     CollectStdout::Discard,
+                    || leak_check_process(run, case, number),
+                    || remove_leak_report(&reports, number),
                 )?;
                 let report = read_leak_report(&reports, number);
                 match leak_case_result(case, &leak.output, report) {
@@ -318,6 +339,28 @@ where
         });
     }
     Ok(JudgeResult::from_cases(results))
+}
+
+/// `process` のプロセスを起動して、終わるまで待つ。`first_launch` が真（ビルドしたばかりの実行ファイルの最初の
+/// 起動）で、1 テストケースの実行時間の制限で止めたときは、`clear` で前の起動の報告を消してから、1 回だけ起動し直し、
+/// その結果を返す（c-submit.md「手順」の、5 の後の項目。ADR 0289）。
+///
+/// macOS は、ビルドしたばかりの実行ファイルを最初に起動するとき、動き出す前に待たせる。止めても待ちは裏で進むので、
+/// 起動し直すと、待ちの残りだけを待つ（documents/verification/issue-352-relaunch-after-first-launch-wait.md）。
+fn collect_retrying_first_launch(
+    stop: &Stopper,
+    first_launch: bool,
+    stdout: CollectStdout,
+    process: impl Fn() -> ProcessSpec,
+    clear: impl FnOnce() -> io::Result<()>,
+) -> io::Result<Collected> {
+    let collected = stop.collect(process(), stdout)?;
+    if !first_launch || collected.output.termination != Termination::TimedOut {
+        return Ok(collected);
+    }
+    clear()?;
+    // 止める指示が先に来ていたときは、起動せずに止めた結果が返る。
+    stop.collect(process(), stdout)
 }
 
 /// 検査つきの実行ファイルで、テストケース 1 件を動かすプロセス（c-submit.md「手順」の 2）。
