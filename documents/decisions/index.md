@@ -38,6 +38,7 @@
 * [ADR 0259](0259-stage-prompts-in-build-script.md) - 同梱する指示文を、ビルドスクリプトがリポジトリの `prompts/` の直下の `.md` だけ `src-tauri/gen/bundled/prompts/` に写し、Tauri がそれを `{app_resources}/prompts/` に入れる
 * [ADR 0271](0271-do-not-detect-clang-without-command-line-tools.md) - Command Line Tools が入っていない Mac で、導入のダイアログを出さずに clang の有無を確かめる手順は用意せず、clang の検出は作者の Mac（Command Line Tools が入っている）で動けばよいとする
 * [ADR 0296](0296-open-each-unreadable-record-in-os.md) - 設定画面の「読み込めない学習記録」から、記録を 1 件ずつ OS の既定アプリで開けるように、open_in_os に開く対象 record を足し、records/ の直下にある .md のファイルの名前だけを受け付ける
+* [ADR 0300](0300-stage-record-templates-in-build-script.md) - 同梱する学習記録・分析のテンプレートを、ビルドスクリプトが documents/spec/learning-record-and-analysis/templates/ の 2 つの .md.tmpl だけを .tmpl を取った名前で src-tauri/gen/bundled/templates/ に写し、Tauri がそれを {app_resources}/templates/ に入れる
 
 # 教材データ形式
 
@@ -223,6 +224,8 @@
 * [ADR 0293](0293-recompute-review-due-and-pace-on-display.md) - トップページの復習推奨（review_due）と学習ペース（last_4_weeks）は、分析ファイルに保存した値ではなく、表示する日の日付で計算し直し、学習ペースの週を月曜日に始まる 7 日とする
 * [ADR 0294](0294-rebuild-analysis-in-working-copy-and-restart-on-failure.md) - 分析の再構築では、10 件ずつの学習記録を全文のまま古い順に渡し、集計結果をそのまとまりの最後の記録までで計算し、作業用の分析ファイルで組み立てて最後にだけ analysis.md を保存し、途中で失敗したら analysis/ を変えずに最初のまとまりからやり直す
 * [ADR 0297](0297-define-unreadable-learning-files-and-empty-analysis.md) - 学習記録・分析ファイルを「解析できない」とするのは、frontmatter を YAML として読めないときに加えて、schema_version が無いか知らない版のときと、アプリが集計と表示に使う項目が無いか型や値が違うときとし、トップページの分析の状態 none を、analysis.md が無いか based_on_records が 0 のときとし、分析ジョブで analysis.md を解析できないときはテンプレートから更新する
+* [ADR 0299](0299-read-learning-file-frontmatter-with-serde-saphyr.md) - 学習記録・分析ファイルの frontmatter（YAML）を、serde-saphyr の読む機能だけで読み、書き出しは YAML の crate に頼らずにアプリが決まった書き方で組み立てる
+* [ADR 0301](0301-records-with-unknown-element-ids-are-unreadable.md) - 学習記録の要素 ID の項目（elements.primary・elements.secondary・stumbles[].element・smooth_elements）に要素マスタに無い値がある記録を、解析できない記録とし、廃止した要素 ID は要素マスタにある値として通す
 
 # 演習問題生成
 

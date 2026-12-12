@@ -1,4 +1,4 @@
-//! コマンド `get_dashboard`（spec/architecture/commands/learning-record.md）を、モックの実行環境と、
+//! コマンド `get_dashboard`・`list_unreadable_records`（spec/architecture/commands/learning-record.md）を、モックの実行環境と、
 //! 一時ディレクトリに作った教材・学習者データで確かめる。
 
 mod common;
@@ -260,4 +260,134 @@ fn completing_a_c_lesson_increases_the_counts() {
         json!({ "id": "c01", "title": "c01 の章", "language": "c", "number": 1, "completed": 1, "total": 1 })
     );
     assert_eq!(dashboard["next_lesson"]["lesson_id"], "c02-1");
+}
+
+// --- list_unreadable_records ---
+
+/// 解析できる学習記録（record-file.md の例）。
+const READABLE_RECORD: &str = "---
+schema_version: 1
+record_id: \"2026-10-31_ch04-04_01\"
+session_id: \"20261031T130200_ch04-04\"
+lesson_id: \"ch04-04\"
+kind: \"lesson\"
+title: \"所有権のムーブ\"
+difficulty: null
+elements:
+  primary: [\"ownership.move\"]
+  secondary: []
+started_at: \"2026-10-31T13:02:00+09:00\"
+completed_at: \"2026-10-31T13:25:00+09:00\"
+active_minutes: 18
+run_count: 6
+submit_count: 2
+first_submit_passed: false
+error_codes: [\"E0382\"]
+questions_asked: 1
+outcome: smooth
+stumbles: []
+smooth_elements: [\"ownership.move\"]
+---
+
+# 所有権のムーブ 学習記録
+";
+
+/// 1 章の教材に、要素マスタ（`ownership.move` だけ）を足したもの。
+fn make_content_with_elements() -> tempfile::TempDir {
+    let content = make_content(1);
+    write(
+        content.path(),
+        "elements.json",
+        &json!([{
+            "id": "ownership.move", "chapter": "ch01", "name": "所有権のムーブ",
+            "description": "ムーブ", "related_errors": ["E0382"],
+        }])
+        .to_string(),
+    );
+    content
+}
+
+fn list_unreadable_records(window: &WebviewWindow<MockRuntime>) -> Value {
+    invoke(window, LOCAL_URL, "list_unreadable_records", json!({})).unwrap()
+}
+
+#[test]
+fn without_records_directory_no_unreadable_records_are_returned() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    let (_app, window) = app_with(content.path(), data.path());
+    assert_eq!(list_unreadable_records(&window), json!({ "records": [] }));
+    assert!(!data.path().join("records").exists());
+}
+
+/// YAML として読めない記録、`schema_version` が無い記録、集計に使う項目が欠けた記録、要素マスタに無い要素 ID の
+/// 記録は、理由つきで、ファイル名の順に
+/// 返る。解析できる記録と、`.md` で終わらないファイルと、`.` で始まる名前のファイルは返らない。
+#[test]
+fn unreadable_records_are_returned_with_reasons() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    write(
+        data.path(),
+        "records/2026-10-31_ch04-04_01.md",
+        READABLE_RECORD,
+    );
+    write(
+        data.path(),
+        "records/c-not-yaml.md",
+        &READABLE_RECORD.replace("run_count: 6", "run_count: 6: 7"),
+    );
+    write(
+        data.path(),
+        "records/a-no-version.md",
+        &READABLE_RECORD.replace("schema_version: 1\n", ""),
+    );
+    write(
+        data.path(),
+        "records/b-no-completed-at.md",
+        &READABLE_RECORD.replace("completed_at: \"2026-10-31T13:25:00+09:00\"\n", ""),
+    );
+    write(
+        data.path(),
+        "records/d-unknown-element.md",
+        &READABLE_RECORD.replace(
+            "smooth_elements: [\"ownership.move\"]",
+            "smooth_elements: [\"ownership.mvoe\"]",
+        ),
+    );
+    write(data.path(), "records/notes.txt", "メモ");
+    write(data.path(), "records/.draft.md", "壊れた記録");
+    let (_app, window) = app_with(content.path(), data.path());
+
+    let records = list_unreadable_records(&window)["records"].clone();
+    let records = records.as_array().unwrap();
+    let names: Vec<&str> = records
+        .iter()
+        .map(|record| record["file_name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "a-no-version.md",
+            "b-no-completed-at.md",
+            "c-not-yaml.md",
+            "d-unknown-element.md"
+        ]
+    );
+    assert_eq!(records[0]["reason"], "`schema_version` がありません。");
+    assert_eq!(records[1]["reason"], "`completed_at` がありません。");
+    assert_eq!(
+        records[2]["reason"],
+        "15 行目: frontmatter を YAML として読めません。"
+    );
+    assert_eq!(
+        records[3]["reason"],
+        "22 行目: `smooth_elements` の「ownership.mvoe」は要素マスタにありません。"
+    );
+    for record in records {
+        assert_eq!(
+            record.as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["file_name", "reason"]
+        );
+    }
 }

@@ -9,6 +9,7 @@ pub mod drafts;
 pub mod environment;
 pub mod jobs;
 pub mod progress;
+pub mod records;
 pub mod runner;
 pub mod settings;
 pub mod storage;
@@ -41,6 +42,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::jobs::list_jobs,
             commands::jobs::retry_job,
             commands::learning_record::get_dashboard,
+            commands::learning_record::list_unreadable_records,
             commands::progress::end_session,
             commands::progress::get_passed_code,
             commands::progress::get_progress,

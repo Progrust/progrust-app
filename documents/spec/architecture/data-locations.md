@@ -36,6 +36,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 - `content/` は、ビルドスクリプト（`src-tauri/build.rs`）が、リポジトリの `content/` から同梱するファイルだけを `src-tauri/gen/bundled/content/` に写し、Tauri がそれを `{app_resources}/content/` に入れる。写すときに、`.` で始まる名前のファイルとディレクトリ（`.DS_Store` など）も除く。
 - `runner/` は、ビルドスクリプトが、リポジトリの `runner/` の `allowed-crates.toml` と `Cargo.lock` だけを `src-tauri/gen/bundled/runner/` に写し、Tauri がそれを `{app_resources}/runner/` に入れる。
 - `prompts/` は、ビルドスクリプトが、リポジトリの `prompts/` の直下の `.md` のファイルだけを `src-tauri/gen/bundled/prompts/` に写し、Tauri がそれを `{app_resources}/prompts/` に入れる。
+- `templates/` は、ビルドスクリプトが、リポジトリの `documents/spec/learning-record-and-analysis/templates/` の `record.md.tmpl` と `analysis.md.tmpl` だけを、`.tmpl` を取った名前で `src-tauri/gen/bundled/templates/` に写し、Tauri がそれを `{app_resources}/templates/` に入れる。
 - 開発時の起動（`npm run dev`）でも、同じものを読む。Tauri のビルドが、同梱するファイルを実行ファイルの隣に写し、そこが `{app_resources}` になる。
 
 ```

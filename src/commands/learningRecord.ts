@@ -58,3 +58,21 @@ export type Dashboard = {
 export function getDashboard(): Promise<Dashboard> {
   return invoke<Dashboard>("get_dashboard");
 }
+
+// frontmatter を解析できず、集計から除外した学習記録。
+export type UnreadableRecord = {
+  // records/ の中のファイル名。
+  file_name: string;
+  // 解析できなかった理由。
+  reason: string;
+};
+
+export type UnreadableRecords = {
+  // ファイル名の順。
+  records: UnreadableRecord[];
+};
+
+// 設定画面の「読み込めない学習記録」に表示する学習記録を、バックエンドから受け取る。
+export function listUnreadableRecords(): Promise<UnreadableRecords> {
+  return invoke<UnreadableRecords>("list_unreadable_records");
+}
