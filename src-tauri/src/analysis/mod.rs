@@ -9,9 +9,17 @@
 //! - 初期の分析ファイル: 同梱したテンプレートを解析したもの（[`initial_analysis`]）。
 //! - 保存: 現在の `analysis.md` を `history/` に退避してから書く（[`history`]）。
 //! - 集計: 学習記録から、要素ごとのアプリ管理フィールドと `activity` などを計算する（[`aggregate`]）。
+//! - 入力: 分析セッションで AI に渡す入力（指示文に、テンプレート・現在の分析ファイル・新しい学習記録・集計結果・
+//!   要素マスタを埋めたもの）を組み立てる（[`input`]）。
+//! - 出力: 分析セッションの AI の出力を確かめて補正し、アプリ管理フィールドと合わせて分析ファイルを組み立てる
+//!   （[`output`]）。
+//! - 分析ジョブ: 上の部品で分析ファイルを更新する、ジョブの処理（[`job`]）。
 
 pub mod aggregate;
 pub mod history;
+pub mod input;
+pub mod job;
+pub mod output;
 
 use std::collections::BTreeMap;
 use std::fmt;

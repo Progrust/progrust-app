@@ -61,12 +61,13 @@ description: "記録セッションと分析セッションの入力、試行ロ
 
 **出力の検証**
 
-- frontmatter を解析できること。
-- 集計結果にある要素のうち、`elements` に無い要素は、`level` を `base_level`、`level_reason` を空にする。集計結果に無い要素は除去する。
-- `level` が [分析ファイル（analysis/analysis.md）](analysis-file.md)「AI によるレベル調整」 の制約を満たすこと（違反時は `base_level` を採用し、`level_reason` を空にする）。
-- `focus_recommendation` の要素 ID が要素マスタに存在すること（存在しないものは除去）。
-- `recommended_difficulty` が 1〜5 であること（範囲外なら 1〜5 に丸める）。
-- 本文に必須セクション（[分析ファイル（analysis/analysis.md）](analysis-file.md)「本文」）がすべて存在すること。
+- frontmatter を解析できること。`elements` が要素 ID ごとの項目の組であること（`elements` が無いときと `null` のときは、どの要素も出力しなかったとする）、`focus_recommendation` が配列であること、`recommended_difficulty` が数であること。
+- 集計結果にある要素のうち、`elements` に無い要素は、`level` を `base_level`、`level_reason` を空にする。要素の値が項目の組でないときと、`level` が整数でないときも、出力しなかったとする。集計結果に無い要素は除去する。
+- `level` が [分析ファイル（analysis/analysis.md）](analysis-file.md)「AI によるレベル調整」 の制約を満たすこと（違反時は `base_level` を採用し、`level_reason` を空にする）。`level` を `base_level` と違う値にしたのに `level_reason` が空のときも、違反とする。`level` が `base_level` と同じときは、`level_reason` を空にする。
+- `focus_recommendation` の要素 ID が要素マスタに存在すること（存在しないもの、文字列でないもの、重なったものは除去し、最大 5 件にする）。廃止した要素 ID（`deprecated`）は、要素マスタにある値とする。
+- `recommended_difficulty` が 1〜5 であること（整数でなければ整数に丸め、範囲外なら 1〜5 に丸める）。
+- 本文に必須セクション（[分析ファイル（analysis/analysis.md）](analysis-file.md)「本文」の表の 7 つの `##` の見出し）がすべて存在すること。
+- 上の、解析できないとき、項目の型が違うとき、必須セクションが無いときは、出力不正としてジョブを失敗扱いにしてリトライする。`analysis/` のファイルは変えない。
 - 検証に成功したら、AI の出力にアプリ管理フィールドを合わせて分析ファイルを組み立て、旧版を `history/` に退避して保存する。`history/` は直近 20 件を保持する。
 
 ## 分析の再構築（rebuild）

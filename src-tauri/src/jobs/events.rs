@@ -13,6 +13,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use super::{Job, JobType};
 use crate::attempts::lesson_id_of;
 use crate::content::ContentDir;
+use crate::records::read_record_title;
+use crate::storage::AppDataDir;
 
 /// ジョブを登録したときと、ジョブの状態が変わるたびに送るイベントの名前。
 pub const JOB_UPDATED: &str = "job_updated";
@@ -32,29 +34,35 @@ pub struct JobView {
     #[serde(flatten)]
     pub job: Job,
     /// ジョブの対象の表示名。`record` は試行セッションのレッスンのタイトル（レッスンが見つからなければ `None`）。
-    /// `analysis` は、学習記録を読む部品ができるまで `None`。`rebuild` は `None`。
+    /// `analysis` は学習記録の `title`（学習記録が無いか、`title` を読めなければ `None`）。`rebuild` は `None`。
     pub target_title: Option<String>,
 }
 
 impl JobView {
-    /// `job` に、教材 `content` から決めた対象の表示名を足す。教材が無いときは、表示名を `None` にする。
-    pub fn new(job: Job, content: Option<&ContentDir>) -> Self {
-        let target_title = content.and_then(|content| target_title(&job, content));
+    /// `job` に、教材 `content` と学習者データ `data_dir` から決めた対象の表示名を足す。決めるのに要るものが無い
+    /// ときは、表示名を `None` にする。
+    pub fn new(job: Job, content: Option<&ContentDir>, data_dir: Option<&AppDataDir>) -> Self {
+        let target_title = target_title(&job, content, data_dir);
         Self { job, target_title }
     }
 }
 
-/// ジョブの対象の表示名。決められないとき（レッスンが無い、`lesson.json` を読めないなど）は `None`。
-fn target_title(job: &Job, content: &ContentDir) -> Option<String> {
+/// ジョブの対象の表示名。決められないとき（レッスンが無い、`lesson.json` を読めない、学習記録が無いなど）は `None`。
+/// `analysis` では、学習記録のファイルを 1 つだけ読む（`job_updated` は、`jobs.json` のロックの中で送るため）。
+fn target_title(
+    job: &Job,
+    content: Option<&ContentDir>,
+    data_dir: Option<&AppDataDir>,
+) -> Option<String> {
     match job.job_type {
         JobType::Record => {
             let lesson_id = lesson_id_of(job.session_id.as_deref()?)?;
-            let lesson = content.lesson_definition(lesson_id).ok()?;
+            let lesson = content?.lesson_definition(lesson_id).ok()?;
             lesson.get("title")?.as_str().map(String::from)
         }
-        // `analysis` の学習記録の `title` は、学習記録を読む部品ができてから、分析ジョブのタスクで足す。
+        JobType::Analysis => read_record_title(data_dir?, job.record_id.as_deref()?),
         // `generate` の生成問題の `title` は、M7 で足す。
-        JobType::Analysis | JobType::Rebuild | JobType::Generate => None,
+        JobType::Rebuild | JobType::Generate => None,
     }
 }
 
@@ -65,10 +73,12 @@ pub struct JobUpdated {
     pub job: JobView,
 }
 
-/// `job` を、フロントエンドに渡す形にする。教材は、アプリの状態に置いた [`ContentDir`] を使う。
+/// `job` を、フロントエンドに渡す形にする。教材と学習者データは、アプリの状態に置いた [`ContentDir`] と
+/// [`AppDataDir`] を使う。
 pub fn job_view<R: Runtime>(app: &AppHandle<R>, job: Job) -> JobView {
     let content = app.try_state::<ContentDir>();
-    JobView::new(job, content.as_deref())
+    let data_dir = app.try_state::<AppDataDir>();
+    JobView::new(job, content.as_deref(), data_dir.as_deref())
 }
 
 /// `job_updated` を送る。[`in_order`] の中で、`jobs.json` を変えた後に呼ぶ。

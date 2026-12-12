@@ -27,7 +27,7 @@ pub fn list_jobs(
         .read_jobs()?
         .jobs
         .into_iter()
-        .map(|job| JobView::new(job, Some(content.inner())))
+        .map(|job| JobView::new(job, Some(content.inner()), Some(data_dir.inner())))
         .collect();
     Ok(JobList { jobs })
 }

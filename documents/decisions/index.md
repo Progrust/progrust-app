@@ -230,6 +230,7 @@
 * [ADR 0302](0302-record-session-log-keep-rules-and-diff-crate.md) - 記録セッションの試行ログの圧縮で、30 件を超える run・submit は決まりに当たるものだけを残してほかを省き、最後の提出は必ず残し、status の変化は省くものを含めた直前の run・submit と比べ、差分は similar で作る
 * [ADR 0303](0303-record-job-rerun-reuses-saved-record.md) - 記録ジョブの再実行で、同じ試行セッションの学習記録が records/ に既にあれば claude -p を呼ばずにその学習記録を使い、その学習記録の分析ジョブが無いときだけ登録する
 * [ADR 0304](0304-no-record-job-for-sessions-of-removed-lessons.md) - 教材に無いレッスン（教材の更新で消えたレッスン）の試行セッションは、終えるときに記録ジョブを登録せずに ended_at を書く
+* [ADR 0306](0306-analysis-output-validation-details.md) - 分析セッションの出力の検証で、elements が無いときと要素の値が読めないときは出力しなかった要素として base_level にし、elements が別の形のときは出力不正にし、理由の無い level の変更は制約の違反とし、focus_recommendation は文字列でないものと重なりを除いて最大 5 件にし、recommended_difficulty は整数に丸めてから 1〜5 に収め、focus_recommendation が配列でないときと recommended_difficulty が数でないときは出力不正にする
 
 # 演習問題生成
 

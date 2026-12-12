@@ -19,6 +19,8 @@ use std::{
 use claude::FakeClaude;
 use claude_job::job_result;
 use common::{LOCAL_URL, app, invoke};
+use progrust_lib::analysis::job::ANALYSIS_SYSTEM_PROMPT;
+use progrust_lib::analysis::parse_analysis;
 use progrust_lib::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatus};
 use progrust_lib::chat::PromptDir;
 use progrust_lib::chat::answering::{CHAT_FINISHED, Chats};
@@ -32,10 +34,10 @@ use progrust_lib::environment::{
 use progrust_lib::job_handlers;
 use progrust_lib::jobs::events::JOB_UPDATED;
 use progrust_lib::jobs::executor::{
-    JobExecutor, NewJob, StopDisposition, SystemClock, register_job, start_executor,
+    JobExecutor, JobHandlers, NewJob, StopDisposition, SystemClock, register_job, start_executor,
 };
 use progrust_lib::jobs::{FailureCategory, JobStatus, JobType};
-use progrust_lib::records::job::RECORD_SYSTEM_PROMPT;
+use progrust_lib::records::job::{RECORD_SYSTEM_PROMPT, RecordJobHandler};
 use progrust_lib::records::parse_record;
 use progrust_lib::records::templates::TemplateDir;
 use progrust_lib::runner::runs::Runs;
@@ -293,6 +295,28 @@ smooth_elements: [\"own.move\"]
     )
 }
 
+/// 分析セッションの AI の出力。
+const ANALYSIS_BODY: &str = "\n# 学習分析\n\n## 総評\n\nANALYSIS_MARKER\n\n## 苦手分野\n\n### よく間違える\n\n\
+該当なし\n\n### たまに間違える\n\nムーブ\n\n## 得意分野\n\n関数\n\n## 全体に共通する傾向\n\n傾向\n\n\
+## 時間軸の分析\n\n時間\n\n## 演習問題生成への推奨\n\n推奨\n\n## 更新履歴\n\n- 更新\n";
+
+fn analysis_output() -> String {
+    format!(
+        "---
+elements:
+  own.move:
+    level: 2
+    level_reason: \"\"
+  fn.basic:
+    level: 3
+    level_reason: \"\"
+focus_recommendation: [own.move]
+recommended_difficulty: 2
+---
+{ANALYSIS_BODY}"
+    )
+}
+
 struct Fixture {
     _content: TempDir,
     data: TempDir,
@@ -369,6 +393,13 @@ impl Fixture {
         start_executor(self.handle(), job_handlers(), Arc::new(SystemClock));
     }
 
+    /// 記録ジョブの処理だけで、ジョブを実行し始める。記録ジョブが登録した分析ジョブは、実行されずに `pending` の
+    /// まま残る。記録ジョブだけを確かめるテストで使う（分析ジョブは tests/analysis_job.rs で確かめる）。
+    fn start_record_jobs(&self) {
+        let handlers = JobHandlers::new().with(JobType::Record, RecordJobHandler::default());
+        start_executor(self.handle(), handlers, Arc::new(SystemClock));
+    }
+
     fn write_attempt(&self, attempt: Value) {
         let session_id = attempt["session_id"].as_str().unwrap().to_string();
         write_json(
@@ -442,11 +473,14 @@ fn is_rfc3339(value: &Value) -> bool {
 
 /// Rust のレッスンに正解して「次のレッスンへ」を押すと（`end_session`）、記録ジョブが登録され、`ended_at` が書かれる。
 /// 記録ジョブは、設定の `models.background` のモデルで `claude` を呼び、学習記録を `records/` に保存して、分析ジョブを
-/// 登録する。アプリ管理フィールドは、AI が違う値を出力しても、試行ログから計算した値になる。
+/// 登録する。アプリ管理フィールドは、AI が違う値を出力しても、試行ログから計算した値になる。続けて分析ジョブが実行され、
+/// `analysis/analysis.md` が保存される。
 #[test]
-fn ending_a_passed_rust_session_saves_a_record_and_registers_an_analysis_job() {
+fn ending_a_passed_rust_session_saves_a_record_and_runs_the_analysis_job() {
     let fake = FakeClaude::new();
-    fake.write_beside("stdout", job_result(&ai_output()));
+    // 1 回目は記録セッション、2 回目は分析セッション。
+    fake.set_stdout_for_call(1, &job_result(&ai_output()));
+    fake.set_stdout_for_call(2, &job_result(&analysis_output()));
     let fixture = Fixture::with_claude(Some(fake.path()));
     fixture.write_attempt(rust_attempt(SESSION));
     fixture.start_jobs();
@@ -461,6 +495,11 @@ fn ending_a_passed_rust_session_saves_a_record_and_registers_an_analysis_job() {
     let analysis = fixture.expect_update("analysis", "pending");
     assert_eq!(analysis["record_id"], RECORD_ID);
     fixture.expect_update("record", "done");
+    // 続けて、分析ジョブが実行される。対象の表示名は、学習記録の title。
+    let running = fixture.expect_update("analysis", "running");
+    assert_eq!(running["target_title"], RUST_TITLE);
+    let done = fixture.expect_update("analysis", "done");
+    assert_eq!(done["attempts"], 0);
 
     // 学習記録が 1 つ保存される。
     assert_eq!(fixture.record_names(), [format!("{RECORD_ID}.md")]);
@@ -493,7 +532,22 @@ fn ending_a_passed_rust_session_saves_a_record_and_registers_an_analysis_job() {
     assert_eq!(record.ai.smooth_elements, ["fn.basic"]);
     assert_eq!(record.body, BODY);
 
-    // jobs.json には、done の記録ジョブと、pending の分析ジョブ（分析の処理はまだ無いので実行されない）。
+    // 分析ファイルが保存される。アプリ管理フィールドは、保存した学習記録から計算した値。
+    let saved = fs::read_to_string(fixture.data.path().join("analysis/analysis.md")).unwrap();
+    let analysis = parse_analysis(&saved).unwrap();
+    assert_eq!(analysis.app.based_on_records, 1);
+    assert_eq!(analysis.app.last_record_id.as_deref(), Some(RECORD_ID));
+    assert!(is_rfc3339(&json!(analysis.app.updated_at)));
+    assert_eq!(
+        analysis.elements.keys().collect::<Vec<_>>(),
+        ["fn.basic", "own.move"]
+    );
+    assert_eq!(analysis.elements["own.move"].base_level, 2);
+    assert_eq!(analysis.elements["own.move"].level, 2);
+    assert_eq!(analysis.ai.focus_recommendation, ["own.move"]);
+    assert_eq!(analysis.body, ANALYSIS_BODY);
+
+    // jobs.json には、done の記録ジョブと、done の分析ジョブ。
     let jobs = fixture.jobs();
     assert_eq!(jobs.len(), 2, "{jobs:?}");
     assert_eq!(
@@ -506,13 +560,33 @@ fn ending_a_passed_rust_session_saves_a_record_and_registers_an_analysis_job() {
             jobs[1].status,
             jobs[1].record_id.as_deref()
         ),
-        (JobType::Analysis, JobStatus::Pending, Some(RECORD_ID))
+        (JobType::Analysis, JobStatus::Done, Some(RECORD_ID))
     );
     fixture.assert_no_update();
 
-    // claude は 1 回だけ、記録・分析のモデルと、記録の指示文で呼ばれた。
+    // claude は 2 回、記録・分析のモデルで呼ばれた。1 回目は記録の指示文、2 回目は分析の指示文。
     let calls = fake.calls();
-    assert_eq!(calls.len(), 1);
+    assert_eq!(calls.len(), 2);
+    let analysis_call = &calls[1];
+    assert!(
+        analysis_call
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--model", "haiku"]),
+        "{:?}",
+        analysis_call.args
+    );
+    assert!(
+        analysis_call
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--system-prompt", ANALYSIS_SYSTEM_PROMPT]),
+        "{:?}",
+        analysis_call.args
+    );
+    let analysis_stdin = analysis_call.stdin.as_deref().unwrap();
+    assert!(analysis_stdin.contains("学習分析係"));
+    assert!(analysis_stdin.contains(BODY.lines().nth(2).unwrap()));
     let args = &calls[0].args;
     assert!(
         args.windows(2).any(|pair| pair == ["--model", "haiku"]),
@@ -789,7 +863,7 @@ fn the_record_job_runs_after_claude_is_installed_and_redetected() {
     let first = environment_updates.recv_timeout(WAIT).unwrap();
     assert_eq!(first["claude"]["status"], "not_found");
     fixture.write_attempt(rust_attempt(SESSION));
-    fixture.start_jobs();
+    fixture.start_record_jobs();
 
     assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
     fixture.expect_update("record", "pending");
@@ -923,7 +997,7 @@ fn a_rerun_uses_the_record_already_saved_for_the_session() {
     data_dir
         .register_analysis_job("2026-10-31_ch01-01_02", now)
         .unwrap();
-    fixture.start_jobs();
+    fixture.start_record_jobs();
 
     fixture.expect_update("record", "running");
     let analysis = fixture.expect_update("analysis", "pending");
