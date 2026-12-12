@@ -154,6 +154,11 @@ impl AnalysisJobHandler {
             &job.job_id,
             saved_on,
         );
+        // 止めると決めた後は、出力を保存しない（リセットで止めたときなど。spec/screens/settings-screen.md
+        // 「リセット操作」）。
+        if context.is_stopped() {
+            return Err(Halt::Stopped);
+        }
         save_analysis_at(&data_dir, &analysis, saved_at.naive_local())
             .map_err(|error| JobFailure::other(format!("分析ファイルを保存できません: {error}")))?;
         Ok(())

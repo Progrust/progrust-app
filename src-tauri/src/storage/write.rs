@@ -58,6 +58,17 @@ impl AppDataDir {
             Err(error) => Err(StorageError::io(&path, error)),
         }
     }
+
+    /// `{app_data_dir}` からの相対パス `relative` のディレクトリを、中身ごと消す。ディレクトリが無いときは、何もしない。
+    /// 中のファイルごとのロックは取らない（同じディレクトリに書く処理は、呼ぶ側が止めておくこと）。
+    pub fn remove_dir_all(&self, relative: impl AsRef<Path>) -> Result<(), StorageError> {
+        let path = self.path(relative)?;
+        match fs::remove_dir_all(&path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(StorageError::io(&path, error)),
+        }
+    }
 }
 
 /// `{app_data_dir}` の外にもありうるファイル（作業領域の `prepared.json` など）の `path` に、`value` を JSON で、
@@ -207,6 +218,19 @@ mod tests {
         assert!(!exists(&temp.path().join("drafts/a.json")).unwrap());
         dir.remove_file("drafts/a.json").unwrap();
         dir.remove_file("drafts/none.json").unwrap();
+    }
+
+    #[test]
+    fn remove_dir_all_deletes_the_directory_with_its_contents_and_ignores_a_missing_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        dir.write_text("analysis/history/a.md", "a").unwrap();
+        dir.write_text("analysis/analysis.md", "b").unwrap();
+        dir.write_text("records/c.md", "c").unwrap();
+        dir.remove_dir_all("analysis").unwrap();
+        assert!(!exists(&temp.path().join("analysis")).unwrap());
+        assert!(exists(&temp.path().join("records/c.md")).unwrap());
+        dir.remove_dir_all("analysis").unwrap();
     }
 
     #[test]

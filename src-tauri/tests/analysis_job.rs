@@ -23,7 +23,7 @@ use claude_job::job_result;
 use common::{LOCAL_URL, app, invoke};
 use progrust_lib::analysis::aggregate::aggregate;
 use progrust_lib::analysis::job::ANALYSIS_SYSTEM_PROMPT;
-use progrust_lib::analysis::{Analysis, parse_analysis};
+use progrust_lib::analysis::{Analysis, initial_analysis, parse_analysis, render_analysis};
 use progrust_lib::chat::PromptDir;
 use progrust_lib::claude::ENV_VAR_NAMES;
 use progrust_lib::content::ContentDir;
@@ -797,4 +797,144 @@ fn a_last_job_id_of_another_job_or_none_does_not_skip_the_analysis() {
             registered["job_id"].as_str()
         );
     }
+}
+
+fn is_alive(pid: i32) -> bool {
+    // SAFETY: シグナル 0 は送らずに、プロセスがあるかだけを調べる。
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// 偽の `claude` の `number` 回目の呼び出しの pid。指示文を受け取るまで待つ。
+fn wait_for_claude(fake: &FakeClaude, number: usize) -> i32 {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !fake
+        .calls()
+        .get(number - 1)
+        .is_some_and(|call| call.stdin.is_some())
+    {
+        assert!(Instant::now() < deadline, "claude が起動しない");
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::read_to_string(fake.call_dir(number).join("pid"))
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// テンプレートから作った初期の分析ファイルを、保存する形にしたもの。
+fn template_analysis() -> String {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let templates = TemplateDir::new(manifest.join("gen/bundled/templates"));
+    render_analysis(&initial_analysis(&templates).unwrap())
+}
+
+/// `reset_analysis` は、`analysis.md` をテンプレートの内容にし、旧版を `history/` に退避する。`records/` は残す
+/// （spec/screens/settings-screen.md「設定項目」）。
+#[test]
+fn reset_analysis_writes_the_template_and_keeps_records() {
+    let fake = FakeClaude::new();
+    let fixture = Fixture::new(fake.path());
+    write(
+        fixture.data.path(),
+        "analysis/analysis.md",
+        &previous_analysis(),
+    );
+    let records_before: BTreeMap<PathBuf, Vec<u8>> = fixture
+        .learning_files()
+        .into_iter()
+        .filter(|(path, _)| path.starts_with("records"))
+        .collect();
+
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_analysis", json!({})),
+        Ok(Value::Null)
+    );
+
+    assert_eq!(
+        fs::read_to_string(fixture.analysis_path()).unwrap(),
+        template_analysis()
+    );
+    assert_eq!(fixture.saved_analysis().app.based_on_records, 0);
+    let history = fixture.history();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].1, previous_analysis().into_bytes());
+    let records_after: BTreeMap<PathBuf, Vec<u8>> = fixture
+        .learning_files()
+        .into_iter()
+        .filter(|(path, _)| path.starts_with("records"))
+        .collect();
+    assert_eq!(records_after, records_before);
+    assert!(fake.calls().is_empty());
+}
+
+/// 分析ジョブの `claude` の呼び出し中に `reset_analysis` すると、`claude` が止まってから戻り、止めた出力は保存
+/// されない。ジョブは `attempts` を増やさずに `pending` に戻り、リセットの後に、テンプレートに戻した分析ファイルの上で
+/// 実行される（ADR 0295）。
+#[test]
+fn reset_analysis_stops_the_running_analysis_job_and_reruns_it_on_the_template() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    fake.set_hang_for_call(1);
+    let fixture = Fixture::new(fake.path());
+    write(
+        fixture.data.path(),
+        "analysis/analysis.md",
+        &previous_analysis(),
+    );
+
+    let registered = fixture.register_analysis(TARGET);
+    fixture.start_jobs();
+    fixture.expect_update("running");
+    let pid = wait_for_claude(&fake, 1);
+    assert!(
+        fake.calls()[0]
+            .stdin
+            .as_deref()
+            .unwrap()
+            .contains("PREVIOUS_SUMMARY_MARKER")
+    );
+
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_analysis", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(!is_alive(pid), "claude が終わってから戻る");
+
+    let requeued = fixture.expect_update("pending");
+    assert_eq!(requeued["job_id"], registered["job_id"]);
+    assert_eq!(requeued["attempts"], 0);
+    assert_eq!(requeued["last_error"], Value::Null);
+    fixture.expect_update("running");
+    let done = fixture.expect_update("done");
+    assert_eq!(done["job_id"], registered["job_id"]);
+
+    // 2 回目の呼び出しは、テンプレートに戻した分析ファイルを、現在の分析ファイルとして受け取った。
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 2);
+    assert!(
+        !calls[1]
+            .stdin
+            .as_deref()
+            .unwrap()
+            .contains("PREVIOUS_SUMMARY_MARKER")
+    );
+    // 旧版は、リセットの前のものと、リセットで書いたテンプレートの 2 つ。止めた 1 回目の出力は保存していない。
+    // （時計が進まないので、2 つの名前は日時が同じで、番号で見分ける。中身だけを、順を問わずに比べる）
+    let mut history: Vec<Vec<u8>> = fixture
+        .history()
+        .into_iter()
+        .map(|(_, bytes)| bytes)
+        .collect();
+    history.sort();
+    let mut expected = vec![
+        previous_analysis().into_bytes(),
+        template_analysis().into_bytes(),
+    ];
+    expected.sort();
+    assert_eq!(history, expected);
+    let saved = fixture.saved_analysis();
+    assert_eq!(
+        saved.app.last_job_id.as_deref(),
+        registered["job_id"].as_str()
+    );
 }

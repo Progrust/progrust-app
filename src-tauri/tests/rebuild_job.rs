@@ -797,3 +797,71 @@ fn rebuild_analysis_returns_the_pending_rebuild_job() {
         [(first.as_str(), JobType::Rebuild, JobStatus::Pending)]
     );
 }
+
+fn is_alive(pid: i32) -> bool {
+    // SAFETY: シグナル 0 は送らずに、プロセスがあるかだけを調べる。
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// rebuild ジョブの `claude` の呼び出し中に `reset_analysis` すると、`claude` が止まってから戻り、止めた出力は保存
+/// されない。ジョブは `attempts` を増やさずに `pending` に戻り、リセットの後に、テンプレートに戻した分析ファイルから
+/// 作り直す（`previous_level` は、リセットの前の `level` ではなく `null`。ADR 0295）。
+#[test]
+fn reset_analysis_stops_the_running_rebuild_job_and_reruns_it_after_the_reset() {
+    let fake = fake_claude(4);
+    fake.set_hang_for_call(1);
+    let fixture = Fixture::new(fake.path(), 25);
+    write(
+        fixture.data.path(),
+        "analysis/analysis.md",
+        &previous_analysis(),
+    );
+
+    let job_id = fixture.rebuild_analysis();
+    fixture.expect_update("pending");
+    fixture.start_jobs();
+    fixture.expect_update("running");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !fake.call_dir(1).join("stdin").exists() {
+        assert!(Instant::now() < deadline, "1 回目の claude が起動しない");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let pid: i32 = fs::read_to_string(fake.call_dir(1).join("pid"))
+        .unwrap()
+        .parse()
+        .unwrap();
+
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_analysis", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(!is_alive(pid), "claude が終わってから戻る");
+
+    let requeued = fixture.expect_update("pending");
+    assert_eq!(requeued["job_id"], job_id.as_str());
+    assert_eq!(requeued["attempts"], 0);
+    fixture.expect_update("running");
+    fixture.expect_update("done");
+    // 止めた 1 回と、作り直した 3 回（10 件・10 件・5 件）。
+    assert_eq!(fake.calls().len(), 4);
+
+    let analysis = fixture.saved_analysis();
+    assert_eq!(analysis.app.last_job_id.as_deref(), Some(job_id.as_str()));
+    assert_eq!(analysis.elements["own.move"].previous_level, None);
+    // 旧版は、リセットの前のものと、リセットで書いたテンプレートの 2 つ（中身だけを、順を問わずに比べる）。
+    let mut history: Vec<Vec<u8>> = fixture
+        .history()
+        .into_iter()
+        .map(|(_, bytes)| bytes)
+        .collect();
+    history.sort();
+    assert_eq!(history.len(), 2);
+    assert!(history.contains(&previous_analysis().into_bytes()));
+    let template = history
+        .iter()
+        .find(|bytes| **bytes != previous_analysis().into_bytes())
+        .unwrap();
+    let template = parse_analysis(std::str::from_utf8(template).unwrap()).unwrap();
+    assert_eq!(template.app.based_on_records, 0);
+    assert!(template.elements.is_empty());
+}

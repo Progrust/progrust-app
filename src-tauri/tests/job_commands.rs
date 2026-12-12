@@ -787,3 +787,115 @@ fn app_exit_stops_claude_and_leaves_the_job_running() {
     assert_eq!(fixture.job(&later.job_id).status, JobStatus::Pending);
     assert_called_like_a_job(&fake, 1);
 }
+
+/// `pause` の戻り値を持つ間は、登録したジョブを始めない。戻り値を捨てると、待たずに始める（リセットで、止めてから
+/// 消し終えるまで、次のジョブを選ばない。spec/screens/settings-screen.md「リセット操作」）。
+#[test]
+fn a_paused_executor_starts_no_job_until_it_is_resumed() {
+    let fixture = Fixture::with_claude(Some(Path::new("/usr/local/bin/claude")));
+    let executor = fixture.start(
+        JobHandlers::new().with(JobType::Record, handler(|_job, _context| JobOutcome::Done)),
+        ManualClock::new(),
+    );
+
+    let paused = executor.pause();
+    let job = fixture.register(NewJob::Record {
+        session_id: &session(1, LESSON),
+    });
+    fixture.expect_update(&job.job_id, "pending");
+    fixture.assert_no_update();
+    assert_eq!(fixture.job(&job.job_id).status, JobStatus::Pending);
+
+    drop(paused);
+    fixture.expect_update(&job.job_id, "running");
+    fixture.expect_update(&job.job_id, "done");
+}
+
+/// `pause` の戻り値を持っても、実行中のジョブは止めない。そのジョブが終わった後、次のジョブを始めない。
+#[test]
+fn pausing_lets_the_running_job_finish_and_starts_no_next_job() {
+    let fixture = Fixture::with_claude(Some(Path::new("/usr/local/bin/claude")));
+    let (release, released) = mpsc::channel::<()>();
+    let released = Mutex::new(released);
+    let executor = fixture.start(
+        JobHandlers::new().with(
+            JobType::Record,
+            handler(move |_job, _context| {
+                released.lock().unwrap().recv_timeout(WAIT).unwrap();
+                JobOutcome::Done
+            }),
+        ),
+        ManualClock::new(),
+    );
+    let first = fixture.register(NewJob::Record {
+        session_id: &session(1, LESSON),
+    });
+    fixture.expect_update(&first.job_id, "pending");
+    fixture.expect_update(&first.job_id, "running");
+    let second = fixture.register(NewJob::Record {
+        session_id: &session(2, LESSON),
+    });
+    fixture.expect_update(&second.job_id, "pending");
+
+    let paused = executor.pause();
+    release.send(()).unwrap();
+    fixture.expect_update(&first.job_id, "done");
+    fixture.assert_no_update();
+    assert_eq!(fixture.job(&second.job_id).status, JobStatus::Pending);
+
+    drop(paused);
+    fixture.expect_update(&second.job_id, "running");
+    release.send(()).unwrap();
+    fixture.expect_update(&second.job_id, "done");
+}
+
+/// `stop_running_job_of` は、実行中のジョブの種類が指定したものにあるときだけ止める。
+#[test]
+fn stop_running_job_of_stops_only_jobs_of_the_given_types() {
+    let fixture = Fixture::with_claude(Some(Path::new("/usr/local/bin/claude")));
+    let waits_for_stop = || {
+        handler(|_job, context| {
+            let deadline = Instant::now() + WAIT;
+            while !context.is_stopped() {
+                assert!(Instant::now() < deadline, "止められない");
+                thread::sleep(Duration::from_millis(10));
+            }
+            JobOutcome::Stopped
+        })
+    };
+    let executor = fixture.start(
+        JobHandlers::new()
+            .with(JobType::Record, waits_for_stop())
+            .with(JobType::Analysis, waits_for_stop()),
+        ManualClock::new(),
+    );
+    let record = fixture.register(NewJob::Record {
+        session_id: &session(1, LESSON),
+    });
+    fixture.expect_update(&record.job_id, "pending");
+    fixture.expect_update(&record.job_id, "running");
+
+    assert_eq!(
+        executor.stop_running_job_of(
+            &[JobType::Analysis, JobType::Rebuild],
+            StopDisposition::Requeue
+        ),
+        None
+    );
+    fixture.assert_no_update();
+    assert_eq!(fixture.job(&record.job_id).status, JobStatus::Running);
+
+    let paused = executor.pause();
+    assert_eq!(
+        executor.stop_running_job_of(&[JobType::Record], StopDisposition::Requeue),
+        Some(record.job_id.clone())
+    );
+    let requeued = fixture.expect_update(&record.job_id, "pending");
+    assert_eq!(requeued["attempts"], 0);
+    // 止めている間は、戻したジョブも始めない。
+    fixture.assert_no_update();
+    drop(paused);
+    fixture.expect_update(&record.job_id, "running");
+    executor.stop_running_job(StopDisposition::Discard);
+    assert!(fixture.jobs().is_empty());
+}
