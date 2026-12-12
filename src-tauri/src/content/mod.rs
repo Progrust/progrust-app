@@ -138,6 +138,9 @@ pub struct Element {
     pub chapter: String,
     pub name: String,
     pub description: String,
+    /// その要素の誤解で発生しやすいコンパイルエラーコード。書かれていないときは空。
+    #[serde(default)]
+    pub related_errors: Vec<String>,
     #[serde(default)]
     pub deprecated: bool,
 }

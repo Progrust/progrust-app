@@ -32,7 +32,7 @@ pub fn attempt_stdout(stdout: String) -> String {
 }
 
 /// `text` を先頭 `limit` 文字（Unicode のスカラー値の数）までにする。
-fn truncate_chars(mut text: String, limit: usize) -> String {
+pub(crate) fn truncate_chars(mut text: String, limit: usize) -> String {
     if let Some((index, _)) = text.char_indices().nth(limit) {
         text.truncate(index);
     }

@@ -690,7 +690,7 @@ fn inline_code(code: &str) -> String {
 }
 
 /// `text` をコードブロックで囲む。囲みの ``` は、`text` の中の最も長い ` の並びより長くする。
-fn fenced(language: &str, text: &str) -> String {
+pub(crate) fn fenced(language: &str, text: &str) -> String {
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat(longest.max(2) + 1);
     let text = text.strip_suffix('\n').unwrap_or(text);

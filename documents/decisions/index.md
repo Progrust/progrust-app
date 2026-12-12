@@ -226,6 +226,7 @@
 * [ADR 0297](0297-define-unreadable-learning-files-and-empty-analysis.md) - 学習記録・分析ファイルを「解析できない」とするのは、frontmatter を YAML として読めないときに加えて、schema_version が無いか知らない版のときと、アプリが集計と表示に使う項目が無いか型や値が違うときとし、トップページの分析の状態 none を、analysis.md が無いか based_on_records が 0 のときとし、分析ジョブで analysis.md を解析できないときはテンプレートから更新する
 * [ADR 0299](0299-read-learning-file-frontmatter-with-serde-saphyr.md) - 学習記録・分析ファイルの frontmatter（YAML）を、serde-saphyr の読む機能だけで読み、書き出しは YAML の crate に頼らずにアプリが決まった書き方で組み立てる
 * [ADR 0301](0301-records-with-unknown-element-ids-are-unreadable.md) - 学習記録の要素 ID の項目（elements.primary・elements.secondary・stumbles[].element・smooth_elements）に要素マスタに無い値がある記録を、解析できない記録とし、廃止した要素 ID は要素マスタにある値として通す
+* [ADR 0302](0302-record-session-log-keep-rules-and-diff-crate.md) - 記録セッションの試行ログの圧縮で、30 件を超える run・submit は決まりに当たるものだけを残してほかを省き、最後の提出は必ず残し、status の変化は省くものを含めた直前の run・submit と比べ、差分は similar で作る
 
 # 演習問題生成
 
