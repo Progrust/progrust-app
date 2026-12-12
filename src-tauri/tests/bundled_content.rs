@@ -167,7 +167,8 @@ fn tauri_conf() -> Value {
     serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json を読めない")
 }
 
-/// `bundle.resources` は、写したディレクトリだけを `{app_resources}/content/`・`runner/`・`prompts/` に入れる。
+/// `bundle.resources` は、写したディレクトリだけを `{app_resources}/content/`・`runner/`・`prompts/`・`templates/`
+/// に入れる。
 #[test]
 fn bundle_resources_point_to_staging_dir() {
     assert_eq!(
@@ -176,6 +177,7 @@ fn bundle_resources_point_to_staging_dir() {
             (bundled_content::STAGING_DIR): "content/",
             (bundled_content::RUNNER_STAGING_DIR): "runner/",
             (bundled_content::PROMPTS_STAGING_DIR): "prompts/",
+            (bundled_content::TEMPLATES_STAGING_DIR): "templates/",
         })
     );
 }
@@ -315,4 +317,59 @@ fn prompts_staging_dir_matches_repository_prompts() {
         list_files(&manifest_dir.join(bundled_content::PROMPTS_STAGING_DIR)),
         list_files(temp.path())
     );
+}
+
+/// 同梱するテンプレート（`.tmpl` を取った名前。spec/architecture/data-locations.md「アプリ同梱データ（`{app_resources}`）」）。
+const TEMPLATES: [&str; 2] = ["record.md", "analysis.md"];
+
+/// テンプレートは、`record.md.tmpl` と `analysis.md.tmpl` だけを、`.tmpl` を取った名前で写す。ほかのファイルは写さず、
+/// 前に写した、いまは無いファイルは消す。
+#[test]
+fn stages_templates_without_tmpl_suffix() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("templates");
+    let dest = temp.path().join("staged");
+    write_files(
+        &source,
+        &["record.md.tmpl", "analysis.md.tmpl", "memo.md", ".DS_Store"],
+    );
+    write_files(&dest, &["old.md", "record.md.tmpl"]);
+
+    bundled_content::stage_templates(&source, &dest).unwrap();
+
+    assert_eq!(list_files(&dest), strings(&TEMPLATES));
+    assert_eq!(
+        fs::read_to_string(dest.join("record.md")).unwrap(),
+        "record.md.tmpl の中身"
+    );
+    assert_eq!(
+        fs::read_to_string(dest.join("analysis.md")).unwrap(),
+        "analysis.md.tmpl の中身"
+    );
+}
+
+/// 写したディレクトリと、開発時の起動で実行ファイルの隣に写されたもの（本番ビルドで
+/// `{app_resources}/templates/` に入るものと同じ）に、リポジトリのテンプレートが `.tmpl` を取った名前で入っている。
+#[test]
+fn templates_are_staged_and_copied_next_to_executable() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repository = manifest_dir.join("../documents/spec/learning-record-and-analysis/templates");
+    let profile_dir = Path::new(env!("CARGO_BIN_EXE_progrust"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    for dir in [
+        manifest_dir.join(bundled_content::TEMPLATES_STAGING_DIR),
+        profile_dir.join("templates"),
+    ] {
+        assert_eq!(list_files(&dir), strings(&TEMPLATES), "{}", dir.display());
+        for file in TEMPLATES {
+            assert_eq!(
+                fs::read(dir.join(file)).unwrap(),
+                fs::read(repository.join(format!("{file}.tmpl"))).unwrap(),
+                "{}",
+                dir.join(file).display()
+            );
+        }
+    }
 }

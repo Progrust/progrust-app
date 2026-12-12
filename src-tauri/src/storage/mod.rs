@@ -75,34 +75,61 @@ impl AppDataDir {
     /// 名前の順に返す。`.` で始まる名前のファイル（一時ファイルなど）と、退避したファイル（`.json.broken-…`）は含めない。
     /// ディレクトリが無いときは空を返す（ディレクトリは作らない）。
     pub fn list_json_stems(&self, relative: impl AsRef<Path>) -> Result<Vec<String>, StorageError> {
+        Ok(self
+            .list_file_names(relative, ".json")?
+            .into_iter()
+            .map(|mut name| {
+                name.truncate(name.len() - ".json".len());
+                name
+            })
+            .collect())
+    }
+
+    /// `{app_data_dir}` からの相対パス `relative` のディレクトリの直下にある、名前が `suffix`（例: `.md`）で終わる
+    /// ファイルの名前を、名前の順に返す。`.` で始まる名前のファイル（一時ファイルなど）と、ディレクトリと、名前が
+    /// `suffix` だけのファイルは含めない。ディレクトリが無いときは空を返す（ディレクトリは作らない）。
+    pub fn list_file_names(
+        &self,
+        relative: impl AsRef<Path>,
+        suffix: &str,
+    ) -> Result<Vec<String>, StorageError> {
         let dir = self.path(relative)?;
         let entries = match std::fs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(StorageError::io(&dir, error)),
         };
-        let mut stems = Vec::new();
+        let mut names = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|error| StorageError::io(&dir, error))?;
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
-            if name.starts_with('.') {
+            if name.starts_with('.') || name.len() <= suffix.len() || !name.ends_with(suffix) {
                 continue;
             }
-            let Some(stem) = name.strip_suffix(".json") else {
-                continue;
-            };
             let is_file = entry
                 .file_type()
                 .map_err(|error| StorageError::io(entry.path(), error))?
                 .is_file();
-            if is_file && !stem.is_empty() {
-                stems.push(stem.to_string());
+            if is_file {
+                names.push(name);
             }
         }
-        stems.sort();
-        Ok(stems)
+        names.sort();
+        Ok(names)
+    }
+
+    /// `{app_data_dir}` からの相対パス `relative` のファイルの中身を読む。ファイルが無いときは `None` を返す。
+    pub fn read_bytes(&self, relative: impl AsRef<Path>) -> Result<Option<Vec<u8>>, StorageError> {
+        let path = self.path(relative)?;
+        let lock = self.lock_file(&path);
+        let _guard = lock.hold();
+        match std::fs::read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(StorageError::io(&path, error)),
+        }
     }
 
     /// `path` のファイルのロックを取る。ロックを持っている間、同じファイルを読み書きするほかのスレッドは待つ。
@@ -189,6 +216,44 @@ mod tests {
         }
         std::fs::create_dir(temp.path().join("attempts/d.json")).unwrap();
         assert_eq!(dir.list_json_stems("attempts").unwrap(), ["a", "b"]);
+    }
+
+    #[test]
+    fn list_file_names_returns_only_files_with_the_suffix_in_name_order() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        assert_eq!(
+            dir.list_file_names("records", ".md").unwrap(),
+            Vec::<String>::new()
+        );
+        for name in [
+            "b.md",
+            "a.md",
+            ".a.md.123.tmp",
+            ".hidden.md",
+            ".md",
+            "c.txt",
+            "d.md.bak",
+        ] {
+            dir.write_text(format!("records/{name}"), "").unwrap();
+        }
+        std::fs::create_dir(temp.path().join("records/e.md")).unwrap();
+        assert_eq!(
+            dir.list_file_names("records", ".md").unwrap(),
+            ["a.md", "b.md"]
+        );
+    }
+
+    #[test]
+    fn read_bytes_returns_the_content_or_none_for_a_missing_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        assert_eq!(dir.read_bytes("records/a.md").unwrap(), None);
+        dir.write_text("records/a.md", "中身").unwrap();
+        assert_eq!(
+            dir.read_bytes("records/a.md").unwrap(),
+            Some("中身".as_bytes().to_vec())
+        );
     }
 
     #[test]

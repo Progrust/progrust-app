@@ -1,0 +1,49 @@
+//! 記録セッションの AI の出力の検証（spec/learning-record-and-analysis/ai-jobs.md「記録セッション」の
+//! 「出力の検証」）。
+//!
+//! 出力がコードフェンスで囲まれていたら除いてから、frontmatter を YAML として読めること、`outcome`・`severity` が
+//! 定めた値であること、`stumbles[].element`・`smooth_elements` が要素マスタにあること、本文に必須のセクションが
+//! すべてあることを確かめ、AI 管理フィールドと本文を返す。アプリ管理フィールドは、保存するときにアプリの値で
+//! 上書きするので、確かめない（spec/learning-record-and-analysis/record-file.md「アプリ管理フィールド」）。
+
+use crate::content::Element;
+
+use super::frontmatter::{self, Fields};
+use super::{AiFields, RECORD_SECTIONS, check_ai_elements, known_elements, parse_ai_fields};
+
+/// 検証を通った AI の出力。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordOutput {
+    pub ai: AiFields,
+    /// 終わりの `---` の行の次の行から、出力の終わりまで（コードフェンスを除いた後）。
+    pub body: String,
+}
+
+/// 記録セッションの AI の出力 `output` を確かめる。`elements` は要素マスタ。廃止した要素
+/// （`deprecated`）も、要素マスタにある要素として扱う（ADR 0006）。失敗したときは、理由を返す。
+pub fn validate_record_output(output: &str, elements: &[Element]) -> Result<RecordOutput, String> {
+    let text = frontmatter::strip_code_fence(output);
+    let document = frontmatter::split(text)?;
+    let map = frontmatter::parse_yaml(document.frontmatter, document.frontmatter_line)?;
+    let fields = Fields::new(&map, &document);
+    let ai = parse_ai_fields(&fields)?;
+    check_ai_elements(&fields, &ai, &known_elements(elements))?;
+
+    let headings = frontmatter::headings(document.body, 2);
+    let missing: Vec<String> = RECORD_SECTIONS
+        .iter()
+        .filter(|section| !headings.iter().any(|heading| heading == *section))
+        .map(|section| format!("「## {section}」"))
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "本文に必須のセクション {} がありません。",
+            missing.join("・")
+        ));
+    }
+
+    Ok(RecordOutput {
+        ai,
+        body: document.body.to_string(),
+    })
+}

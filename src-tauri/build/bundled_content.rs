@@ -1,4 +1,4 @@
-//! アプリに同梱する教材・許可クレートの定義・指示文を選んで写す（spec/architecture/data-locations.md
+//! アプリに同梱する教材・許可クレートの定義・指示文・学習記録と分析のテンプレートを選んで写す（spec/architecture/data-locations.md
 //! 「アプリ同梱データ（`{app_resources}`）」）。
 //!
 //! Tauri の `bundle.resources` には、ディレクトリの中の一部のファイルを除く指定が無い。
@@ -23,8 +23,19 @@ pub const RUNNER_STAGING_DIR: &str = "gen/bundled/runner/";
 /// `bundle.resources` のキーと同じ。
 pub const PROMPTS_STAGING_DIR: &str = "gen/bundled/prompts/";
 
+/// 学習記録・分析のテンプレートを写すディレクトリ。`STAGING_DIR` と同じく、`tauri.conf.json` の
+/// `bundle.resources` のキーと同じ。
+pub const TEMPLATES_STAGING_DIR: &str = "gen/bundled/templates/";
+
 /// `runner/` から同梱するファイル。
 pub const RUNNER_FILES: [&str; 2] = ["allowed-crates.toml", "Cargo.lock"];
+
+/// 同梱するテンプレートの、原本（`documents/spec/learning-record-and-analysis/templates/`）のファイル名と、
+/// 同梱するときのファイル名（`.tmpl` を取った名前。ADR 0084）。
+pub const TEMPLATE_FILES: [(&str, &str); 2] = [
+    ("record.md.tmpl", "record.md"),
+    ("analysis.md.tmpl", "analysis.md"),
+];
 
 /// `content/` からの相対パスのファイルを、同梱するかどうか。
 ///
@@ -108,6 +119,19 @@ pub fn stage_prompts(source: &Path, dest: &Path) -> io::Result<()> {
     fs::create_dir_all(dest)?;
     for relative in &files {
         copy_if_changed(&source.join(relative), &dest.join(relative))?;
+    }
+    remove_unlisted(dest, Path::new(""), &files)
+}
+
+/// `source`（リポジトリの `documents/spec/learning-record-and-analysis/templates/`）から、[`TEMPLATE_FILES`] の
+/// テンプレートだけを、`.tmpl` を取った名前で `dest` に写す。写し方は [`stage`] と同じで、`dest` にある、
+/// それ以外のファイルは消す。
+pub fn stage_templates(source: &Path, dest: &Path) -> io::Result<()> {
+    fs::create_dir_all(dest)?;
+    let mut files = BTreeSet::new();
+    for (original, bundled) in TEMPLATE_FILES {
+        copy_if_changed(&source.join(original), &dest.join(bundled))?;
+        files.insert(PathBuf::from(bundled));
     }
     remove_unlisted(dest, Path::new(""), &files)
 }
