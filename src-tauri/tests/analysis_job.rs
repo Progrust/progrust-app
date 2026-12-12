@@ -450,6 +450,11 @@ fn the_analysis_job_saves_the_corrected_output_with_app_fields() {
     assert_eq!(analysis.app.updated_at.as_deref(), Some(NOW));
     assert_eq!(analysis.app.based_on_records, 2);
     assert_eq!(analysis.app.last_record_id.as_deref(), Some(TARGET));
+    // 保存したジョブの `job_id` が入る（ADR 0307）。
+    assert_eq!(
+        analysis.app.last_job_id.as_deref(),
+        registered["job_id"].as_str()
+    );
     assert_eq!(analysis.app.activity, expected.activity);
     assert_eq!(analysis.app.activity.total_active_minutes, 24);
     assert_eq!(
@@ -736,4 +741,60 @@ fn stopping_the_analysis_job_changes_no_files() {
     assert!(fixture.data_dir().read_jobs().unwrap().jobs.is_empty());
     assert_eq!(fake.calls().len(), 1);
     assert_eq!(fixture.learning_files(), before);
+}
+
+/// 分析ファイルを保存した後、ジョブを終える前に止まった分析ジョブが再実行されたとき（分析ファイルの `last_job_id`
+/// が、実行中のジョブの `job_id` と同じ）は、`claude` を呼ばず、`records/`・`analysis/`（`history/` を含む）を変えずに、
+/// ジョブを `done` にする（ADR 0307）。
+#[test]
+fn a_rerun_after_the_analysis_was_saved_calls_no_claude_and_changes_no_files() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let fixture = Fixture::new(fake.path());
+    let registered = fixture.register_analysis(TARGET);
+    let job_id = registered["job_id"].as_str().unwrap();
+    let saved = previous_analysis().replace(
+        "last_record_id: \"2026-11-10_ch01-01_01\"\n",
+        &format!("last_record_id: \"2026-11-10_ch01-01_01\"\nlast_job_id: \"{job_id}\"\n"),
+    );
+    assert!(saved.contains(job_id));
+    write(fixture.data.path(), "analysis/analysis.md", &saved);
+    let before = fixture.learning_files();
+
+    fixture.start_jobs();
+    fixture.expect_update("running");
+    fixture.expect_update("done");
+    fixture.assert_no_update();
+
+    assert_eq!(fixture.learning_files(), before);
+    assert!(fixture.history().is_empty());
+    assert!(fake.calls().is_empty());
+}
+
+/// `last_job_id` が、ほかのジョブの `job_id` のとき、と、項目が無いときは、これまでどおり分析する。
+#[test]
+fn a_last_job_id_of_another_job_or_none_does_not_skip_the_analysis() {
+    for previous in [
+        previous_analysis().replace(
+            "last_record_id: \"2026-11-10_ch01-01_01\"\n",
+            "last_record_id: \"2026-11-10_ch01-01_01\"\nlast_job_id: \"job_20261110T210000_001\"\n",
+        ),
+        previous_analysis(),
+    ] {
+        let fake = FakeClaude::new();
+        fake.write_beside("stdout", job_result(&ai_output()));
+        let fixture = Fixture::new(fake.path());
+        write(fixture.data.path(), "analysis/analysis.md", &previous);
+
+        let registered = fixture.register_analysis(TARGET);
+        fixture.start_jobs();
+        fixture.expect_update("running");
+        fixture.expect_update("done");
+
+        assert_eq!(fake.calls().len(), 1);
+        assert_eq!(
+            fixture.saved_analysis().app.last_job_id.as_deref(),
+            registered["job_id"].as_str()
+        );
+    }
 }

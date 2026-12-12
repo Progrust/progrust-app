@@ -245,6 +245,11 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// 項目 `key` があるか。
+    pub fn has(&self, key: &str) -> bool {
+        self.map.contains_key(key)
+    }
+
     /// 項目 `key` の値。無いときは理由を返す。
     pub fn get(&self, key: &str) -> Result<&'a Value, String> {
         self.map
