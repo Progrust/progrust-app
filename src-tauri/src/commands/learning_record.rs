@@ -4,12 +4,13 @@ use chrono::Local;
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
 
-use super::error::CommandError;
+use super::error::{CommandError, ErrorCode};
 use crate::analysis::{LoadedAnalysis, read_analysis};
 use crate::content::ContentDir;
 use crate::dashboard::{Analysis, Dashboard};
 use crate::jobs::executor::{NewJob, register_job};
 use crate::records::{UnreadableRecord, list_records};
+use crate::reset;
 use crate::storage::AppDataDir;
 
 /// トップページの、次にやるべきレッスンと、完了数と、章ごとの完了率と、分析に関する項目を返す。
@@ -73,4 +74,34 @@ pub fn rebuild_analysis<R: Runtime>(app: AppHandle<R>) -> Result<RebuildAnalysis
     Ok(RebuildAnalysis {
         job_id: registered.job.job_id,
     })
+}
+
+/// 分析のみリセットする（設定画面の「分析のみリセット」。確認ダイアログの後に呼ぶ）。実行中のジョブが `analysis` か
+/// `rebuild` なら止めて `pending` に戻し、止まってから `analysis/analysis.md` をテンプレートに戻す（[`reset::reset_analysis`]）。
+///
+/// 止めたジョブが終わるのを待つので、async のコマンドにして、別のスレッドで行う（画面のスレッドを止めない）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reset_analysis<R: Runtime>(app: AppHandle<R>) -> Result<(), CommandError> {
+    tauri::async_runtime::spawn_blocking(move || Ok(reset::reset_analysis(&app)?))
+        .await
+        .map_err(|error| CommandError {
+            code: ErrorCode::Internal,
+            message: "分析をリセットできませんでした。".into(),
+            detail: Some(error.to_string()),
+        })?
+}
+
+/// 学習履歴をすべてリセットする（設定画面の「学習履歴をすべてリセット」。確認ダイアログの後に呼ぶ）。実行中のジョブを
+/// 止めて捨て、止まってから、試行ログ・学習記録・分析・ジョブキュー・進捗・下書きを消す（[`reset::reset_all`]）。
+///
+/// 止めたジョブが終わるのを待つので、async のコマンドにして、別のスレッドで行う（画面のスレッドを止めない）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn reset_all<R: Runtime>(app: AppHandle<R>) -> Result<(), CommandError> {
+    tauri::async_runtime::spawn_blocking(move || Ok(reset::reset_all(&app)?))
+        .await
+        .map_err(|error| CommandError {
+            code: ErrorCode::Internal,
+            message: "学習履歴をリセットできませんでした。".into(),
+            detail: Some(error.to_string()),
+        })?
 }

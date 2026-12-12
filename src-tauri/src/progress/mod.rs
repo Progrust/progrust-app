@@ -156,6 +156,13 @@ impl AppDataDir {
         self.write_progress(&progress)?;
         Ok(result)
     }
+
+    /// `progress.json` を消す（学習履歴をすべてリセットするとき）。[`AppDataDir::update_progress`] と重ならないように、
+    /// 同じロックの中で行う。ファイルが無いときは、何もしない。
+    pub fn remove_progress(&self) -> Result<(), StorageError> {
+        let _guard = UPDATE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        self.remove_file(PROGRESS_FILE)
+    }
 }
 
 /// `get_progress` の戻り値。

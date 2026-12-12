@@ -11,6 +11,7 @@ pub mod environment;
 pub mod jobs;
 pub mod progress;
 pub mod records;
+pub mod reset;
 pub mod runner;
 pub mod settings;
 pub mod storage;
@@ -50,6 +51,8 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::learning_record::get_dashboard,
             commands::learning_record::list_unreadable_records,
             commands::learning_record::rebuild_analysis,
+            commands::learning_record::reset_all,
+            commands::learning_record::reset_analysis,
             commands::progress::end_session,
             commands::progress::get_passed_code,
             commands::progress::get_progress,

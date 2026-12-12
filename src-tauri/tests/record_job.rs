@@ -1126,3 +1126,115 @@ fn a_session_is_not_ended_when_the_content_cannot_be_read() {
     assert!(fixture.jobs().is_empty());
     fixture.assert_no_update();
 }
+
+fn is_alive(pid: i32) -> bool {
+    // SAFETY: シグナル 0 は送らずに、プロセスがあるかだけを調べる。
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// 偽の `claude` の `number` 回目の呼び出しの pid。指示文を受け取るまで待つ。
+fn wait_for_claude(fake: &FakeClaude, number: usize) -> i32 {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !fake
+        .calls()
+        .get(number - 1)
+        .is_some_and(|call| call.stdin.is_some())
+    {
+        assert!(Instant::now() < deadline, "claude が起動しない");
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::read_to_string(fake.call_dir(number).join("pid"))
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// 記録ジョブの実行中に `reset_analysis` しても、記録ジョブは止めない（spec/screens/settings-screen.md
+/// 「リセット操作」）。分析ファイルは、テンプレートに戻る。
+#[test]
+fn reset_analysis_does_not_stop_a_running_record_job() {
+    let fake = FakeClaude::new();
+    fake.set_hang_for_call(1);
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_record_jobs();
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let pid = wait_for_claude(&fake, 1);
+
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_analysis", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(is_alive(pid), "記録ジョブの claude は止めない");
+    assert_eq!(fixture.jobs()[0].status, JobStatus::Running);
+    fixture.assert_no_update();
+    let analysis = fs::read_to_string(fixture.data.path().join("analysis/analysis.md")).unwrap();
+    assert_eq!(parse_analysis(&analysis).unwrap().app.based_on_records, 0);
+    assert_eq!(fake.calls().len(), 1);
+
+    // 後始末: 記録ジョブの claude を止める。
+    fixture
+        .app
+        .state::<JobExecutor>()
+        .stop_running_job(StopDisposition::Discard);
+}
+
+/// 記録ジョブの実行中に `reset_all` すると、`claude` が止まってから戻り、そのジョブの出力（学習記録）は保存されない。
+/// ジョブは、待っていたジョブとともに捨てられ、`job_updated` も届かない。その後も、ジョブを実行する仕組みは、ジョブの無い `jobs.json` から
+/// 続ける（同じ試行セッションの記録ジョブを、また登録して実行できる）。
+#[test]
+fn reset_all_stops_the_running_job_and_saves_nothing() {
+    let fake = FakeClaude::new();
+    fake.set_hang_for_call(1);
+    fake.set_stdout_for_call(2, &job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_record_jobs();
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let pid = wait_for_claude(&fake, 1);
+    // 待っているジョブ。リセットの最中に始まれば、running の job_updated が届く。
+    register_job(
+        fixture.handle(),
+        NewJob::Record {
+            session_id: "20261031T140000_ch01-01",
+        },
+    )
+    .unwrap();
+    fixture.expect_update("record", "pending");
+
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_all", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(!is_alive(pid), "claude が終わってから戻る");
+    // 実行中のジョブも、待っていたジョブも、捨てられて始まらない。
+    fixture.assert_no_update();
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!fixture.data.path().join("jobs.json").exists());
+    assert!(!fixture.records_dir().exists());
+    assert!(!fixture.data.path().join("attempts").exists());
+
+    // リセットの後も、ジョブを実行する仕組みは動き続け、空の jobs.json から続ける。
+    fixture.write_attempt(rust_attempt(SESSION));
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    // 同じ試行セッションの記録ジョブは、jobs.json にあれば登録されない（pending が届くのは、無くなったから）。
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let job = fixture
+            .updates
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .expect("記録ジョブが終わらない");
+        if job["type"] == "record" {
+            assert_eq!(job["status"], "done", "{job}");
+            break;
+        }
+    }
+    assert_eq!(fixture.record_names(), [format!("{RECORD_ID}.md")]);
+    assert_eq!(fake.calls().len(), 2);
+}

@@ -88,3 +88,15 @@ export type RebuildAnalysis = {
 export function rebuildAnalysis(): Promise<RebuildAnalysis> {
   return invoke<RebuildAnalysis>("rebuild_analysis");
 }
+
+// 設定画面の「分析のみリセット」で、確認ダイアログの後に呼ぶ。analysis.md をテンプレートに戻す（学習記録は残す）。
+// 実行中の分析・再構築のジョブは止めて、リセットの後に実行し直す。
+export function resetAnalysis(): Promise<null> {
+  return invoke<null>("reset_analysis");
+}
+
+// 設定画面の「学習履歴をすべてリセット」で、確認ダイアログの後に呼ぶ。試行ログ・学習記録・分析・ジョブ・進捗・下書きを消す
+// （生成問題と設定は残す）。実行中のジョブは止めて、出力を保存しない。
+export function resetAll(): Promise<null> {
+  return invoke<null>("reset_all");
+}

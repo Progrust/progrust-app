@@ -9,6 +9,8 @@
 //! - `claude` が見つからない間は、ジョブを選ばない（`pending` のまま残し、`attempts` を増やさない）。
 //! - 実行中のジョブは、[`JobExecutor::stop_running_job`] で止められる。処理が [`JobContext::run_claude`] で呼んだ
 //!   `claude` を止め、プロセスが終わり、止めたジョブを `pending` に戻すか消してから戻る。
+//! - [`JobExecutor::pause`] の戻り値を持つ間は、新しいジョブを選ばない（リセットで、止めてから消し終えるまで。
+//!   spec/screens/settings-screen.md「リセット操作」）。戻り値を捨てると、実行のスレッドを起こして、続ける。
 //! - アプリの終了では、[`stop_jobs_on_exit`] で、実行中の `claude` を止める。ジョブは `running` のまま残す（次の起動の
 //!   整えで `pending` に戻る）。
 //! - 時刻は [`Clock`] から得る。テストでは、時刻を差し替える。
@@ -129,6 +131,7 @@ struct Running {
     /// これで 1 回の実行を見分ける。
     run: u64,
     job_id: String,
+    job_type: JobType,
     /// 止めると決めた理由。止めていなければ `None`。
     stop: Option<StopRequest>,
     /// 処理がいま呼んでいる `claude` を止めるもの。呼んでいなければ `None`。
@@ -141,6 +144,8 @@ struct State {
     woken: bool,
     /// アプリを終了するところ。新しいジョブを始めない。
     exiting: bool,
+    /// [`JobExecutor::pause`] の戻り値で、新しいジョブを始めないように求めている数。`0` でなければ、ジョブを選ばない。
+    paused: usize,
     running: Option<Running>,
     /// 最後に始めた実行の番号。
     last_run: u64,
@@ -197,12 +202,37 @@ impl JobExecutor {
         self.shared.changed.notify_all();
     }
 
+    /// 新しいジョブを始めないようにする。実行中のジョブは止めない（止めるときは、この後に
+    /// [`JobExecutor::stop_running_job`] を呼ぶ）。戻り値を持つ間は、ジョブを選ばない。戻り値を捨てると、実行の
+    /// スレッドを起こし、ジョブを選び直す。
+    #[must_use = "戻り値を捨てると、すぐに再開する"]
+    pub fn pause(&self) -> PausedJobs {
+        self.lock().paused += 1;
+        PausedJobs {
+            executor: self.clone(),
+        }
+    }
+
     /// 実行中のジョブを止める。処理が呼んでいる `claude` を止め、そのプロセスが終わり、止めたジョブを
     /// `disposition` のとおりに `pending` に戻すか消してから戻る。止めたジョブの ID を返す。実行中のジョブが
     /// 無いときは、何もせずに `None` を返す。待つので、メインスレッドでは呼ばない。
     pub fn stop_running_job(&self, disposition: StopDisposition) -> Option<String> {
+        self.stop_running_job_of(&ALL_TYPES, disposition)
+    }
+
+    /// 実行中のジョブの種類が `types` にあるときだけ、[`JobExecutor::stop_running_job`] と同じように止める。
+    /// 止めたジョブの ID を返す。実行中のジョブが無いか、種類が `types` に無いときは、何もせずに `None` を返す。
+    /// 種類を見るのと止めると決めるのを、1 回のロックの間に行う（見た後に別のジョブに替わっていることがない）。
+    pub fn stop_running_job_of(
+        &self,
+        types: &[JobType],
+        disposition: StopDisposition,
+    ) -> Option<String> {
         let mut state = self.lock();
-        let running = state.running.as_mut()?;
+        let running = state
+            .running
+            .as_mut()
+            .filter(|running| types.contains(&running.job_type))?;
         let (run, job_id) = (running.run, running.job_id.clone());
         if running.stop.is_none() {
             running.stop = Some(StopRequest::Stop(disposition));
@@ -255,6 +285,30 @@ impl JobExecutor {
         }
     }
 }
+
+/// [`JobExecutor::pause`] の戻り値。持つ間は、新しいジョブを始めない。捨てると、実行のスレッドを起こす。
+pub struct PausedJobs {
+    executor: JobExecutor,
+}
+
+impl Drop for PausedJobs {
+    fn drop(&mut self) {
+        {
+            let mut state = self.executor.lock();
+            state.paused = state.paused.saturating_sub(1);
+            state.woken = true;
+        }
+        self.executor.shared.changed.notify_all();
+    }
+}
+
+/// すべての種類。
+const ALL_TYPES: [JobType; 4] = [
+    JobType::Generate,
+    JobType::Record,
+    JobType::Analysis,
+    JobType::Rebuild,
+];
 
 /// 処理に渡す、実行中のジョブの手助け。
 pub struct JobContext {
@@ -316,6 +370,13 @@ pub fn start_executor<R: Runtime>(
     let worker = executor.clone();
     thread::spawn(move || run_loop(&app, &worker, &handlers));
     executor
+}
+
+/// 新しいジョブを始めないようにする（[`JobExecutor::pause`]）。ジョブを実行する仕組みを置いていなければ、何もせずに
+/// `None` を返す。
+pub fn pause<R: Runtime>(app: &AppHandle<R>) -> Option<PausedJobs> {
+    app.try_state::<JobExecutor>()
+        .map(|executor| executor.pause())
 }
 
 /// 実行のスレッドを起こす。ジョブを実行する仕組みを置いていなければ、何もしない。
@@ -496,7 +557,7 @@ fn round<R: Runtime>(
             // 選ぶのと、実行中のジョブとして持つのを、1 回のロックの間に行う。止める操作が、選んだ後で実行中として
             // 持つ前の隙間に入らないようにする。
             let mut state = executor.lock();
-            if state.exiting {
+            if state.exiting || state.paused > 0 {
                 return Ok(None);
             }
             let picked = data_dir.pick_next_job(now, runnable)?;
@@ -505,6 +566,7 @@ fn round<R: Runtime>(
                 state.running = Some(Running {
                     run: state.last_run,
                     job_id: job.job_id.clone(),
+                    job_type: job.job_type,
                     stop: None,
                     canceller: None,
                 });
@@ -519,8 +581,15 @@ fn round<R: Runtime>(
     let job = match picked {
         Ok(Some(job)) => job,
         Ok(None) => {
-            if executor.lock().exiting {
-                return Round::Exit;
+            {
+                let state = executor.lock();
+                if state.exiting {
+                    return Round::Exit;
+                }
+                // 再開するときに起こされるので、それまで待つ。
+                if state.paused > 0 {
+                    return Round::Wait(None);
+                }
             }
             return match data_dir.read_jobs() {
                 Ok(file) => Round::Wait(next_wait(&file, runnable, now)),

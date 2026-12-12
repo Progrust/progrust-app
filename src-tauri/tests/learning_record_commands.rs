@@ -588,3 +588,106 @@ fn an_element_missing_from_the_master_is_not_listed() {
     assert_eq!(analysis["weak_elements"], json!([]));
     assert_eq!(analysis["review_due_elements"], json!([]));
 }
+
+/// `{app_data_dir}` の下のファイルの、パスと中身。
+fn files_under(root: &Path, relative: &str) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    fn walk(dir: &Path, root: &Path, files: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, root, files);
+            } else {
+                let relative = path.strip_prefix(root).unwrap().to_path_buf();
+                files.push((relative, fs::read(&path).unwrap()));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&root.join(relative), root, &mut files);
+    files.sort();
+    files
+}
+
+/// 「学習履歴をすべてリセット」（`reset_all`）の後、トップページは学習記録がない状態になり、全レッスンが未着手になる。
+/// `attempts/`・`records/`・`analysis/`・`jobs.json`・`progress.json`・`drafts/` を消し、`generated/` と
+/// `settings.json` と `workspace/` は消さない（spec/screens/settings-screen.md「設定項目」、ADR 0036）。
+#[test]
+fn reset_all_clears_the_learning_history_and_keeps_generated_settings_and_workspace() {
+    let content = make_content(3);
+    let data = tempfile::tempdir().unwrap();
+    let root = data.path();
+    write_completed(root, &["c01-1".to_string(), "c01-2".to_string()]);
+    write(root, "attempts/20261031T100000_c01-1.json", "{}");
+    write(root, "records/2026-10-31_c01-1_01.md", "記録");
+    write(root, "analysis/analysis.md", "解析できない分析ファイル");
+    write(root, "analysis/history/analysis_20261031T100000.md", "旧版");
+    write(root, "drafts/c01-1.json", "{}");
+    write(
+        root,
+        "jobs.json",
+        &json!({ "schema_version": 1, "jobs": [{
+            "job_id": "job_20261031T100000_001", "type": "rebuild", "session_id": null,
+            "record_id": null, "generation_id": null, "status": "failed", "attempts": 4,
+            "next_attempt_at": null, "last_error": { "category": "timeout", "detail": null },
+            "created_at": "2026-10-31T10:00:00+09:00", "updated_at": "2026-10-31T10:00:00+09:00",
+        }] })
+        .to_string(),
+    );
+    write(root, "settings.json", "{\"schema_version\": 2}");
+    write(
+        root,
+        "generated/gen_001/meta.json",
+        "{\"title\": \"生成問題\"}",
+    );
+    write(root, "generated/gen_001/src/main.rs", "fn main() {}");
+    write(root, "workspace/Cargo.toml", "[workspace]");
+    let generated = files_under(root, "generated");
+    let workspace = files_under(root, "workspace");
+    let (_app, window) = app_with(content.path(), root);
+
+    let before = get_dashboard(&window);
+    assert_eq!(before["analysis"]["state"], "unreadable");
+    assert_eq!(before["lesson_counts"]["completed"], 2);
+
+    assert_eq!(
+        invoke(&window, LOCAL_URL, "reset_all", json!({})),
+        Ok(Value::Null)
+    );
+
+    let after = get_dashboard(&window);
+    assert_eq!(after["analysis"]["state"], "none");
+    assert_eq!(after["lesson_counts"]["completed"], 0);
+    assert_eq!(after["next_lesson"]["lesson_id"], "c01-1");
+    assert_eq!(after["next_lesson"]["started"], false);
+    assert!(
+        after["chapters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|chapter| chapter["completed"] == 0)
+    );
+    let progress = invoke(&window, LOCAL_URL, "get_progress", json!({})).unwrap();
+    assert_eq!(progress["lessons"], json!({}));
+    let jobs = invoke(&window, LOCAL_URL, "list_jobs", json!({})).unwrap();
+    assert_eq!(jobs["jobs"], json!([]));
+
+    for removed in [
+        "attempts",
+        "records",
+        "analysis",
+        "drafts",
+        "jobs.json",
+        "progress.json",
+    ] {
+        assert!(!root.join(removed).exists(), "{removed} が残っている");
+    }
+    assert_eq!(
+        fs::read_to_string(root.join("settings.json")).unwrap(),
+        "{\"schema_version\": 2}"
+    );
+    assert_eq!(files_under(root, "generated"), generated);
+    assert_eq!(files_under(root, "workspace"), workspace);
+}

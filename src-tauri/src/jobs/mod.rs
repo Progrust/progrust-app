@@ -551,6 +551,14 @@ impl AppDataDir {
         })?
     }
 
+    /// `jobs.json` を消す（学習履歴をすべてリセットするとき）。ほかの「読んで、変えて、書く」と重ならないように、
+    /// [`UPDATE_LOCK`] の中で行う。この後は、ジョブの無い状態から続ける（ファイルは、次にジョブを登録したときに作る）。
+    /// ファイルが無いときは、何もしない。
+    pub fn remove_jobs(&self) -> Result<(), StorageError> {
+        let _guard = lock_update();
+        self.remove_file(JOBS_FILE)
+    }
+
     /// 起動時の整え。`running` のまま残っているジョブを `pending` に戻し（`attempts` と `next_attempt_at` は
     /// 変えない）、`done` になってから 7 日を過ぎたジョブを消す。`failed` のジョブは残す。
     /// `pending` に戻したジョブを、戻した後の形で返す。

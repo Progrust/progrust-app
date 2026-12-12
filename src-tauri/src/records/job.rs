@@ -182,6 +182,11 @@ impl RecordJobHandler {
             ai: output.ai,
             body: output.body,
         };
+        // 止めると決めた後は、出力を保存しない（リセットで止めたときなど。spec/screens/settings-screen.md
+        // 「リセット操作」）。
+        if context.is_stopped() {
+            return Err(Halt::Stopped);
+        }
         write_record(&data_dir, &record)
             .map_err(|error| JobFailure::other(format!("学習記録を保存できません: {error}")))?;
         Ok(record.app.record_id)
