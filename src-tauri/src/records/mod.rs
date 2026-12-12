@@ -4,9 +4,11 @@
 //! - 解析: frontmatter を読み、spec/learning-record-and-analysis/manual-edit.md の「解析できない」の条件に当たれば、
 //!   日本語の理由を返す（[`parse_record`]）。本文は解析しない（spec/learning-record-and-analysis/design-principles.md）。
 //! - 一覧: `records/` の記録を、解析できたものと、解析できないもの（ファイル名と理由）に分ける（[`list_records`]）。
+//! - 計算: 試行ログとレッスンの定義から、アプリ管理フィールドと `record_id` を計算する（[`app_fields`]）。
 //! - 書き出し: frontmatter の項目をテンプレート（`record.md.tmpl`）と同じ順に、決まった書き方で書き、本文を
 //!   つなげる（[`render_record`]）。YAML の crate の整形には頼らない。
 
+pub mod app_fields;
 pub mod frontmatter;
 pub mod output;
 pub mod templates;
