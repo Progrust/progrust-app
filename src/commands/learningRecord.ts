@@ -78,3 +78,13 @@ export type UnreadableRecords = {
 export function listUnreadableRecords(): Promise<UnreadableRecords> {
   return invoke<UnreadableRecords>("list_unreadable_records");
 }
+
+export type RebuildAnalysis = {
+  // 登録した rebuild ジョブの ID。pending の rebuild ジョブが既にあったときは、そのジョブの ID。
+  job_id: string;
+};
+
+// 設定画面の「分析を再構築」で、全記録から分析ファイルを作り直す rebuild ジョブを登録する。
+export function rebuildAnalysis(): Promise<RebuildAnalysis> {
+  return invoke<RebuildAnalysis>("rebuild_analysis");
+}

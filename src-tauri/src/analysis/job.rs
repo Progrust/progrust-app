@@ -17,24 +17,25 @@
 //!
 //! 時刻（今日の日付と `updated_at`、退避の名前の日時）は、ジョブを実行する仕組みの時計（[`now`]）から得る。
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset, SecondsFormat};
+use chrono::{DateTime, FixedOffset, NaiveDate, SecondsFormat};
 use tauri::{AppHandle, Runtime};
 
-use super::aggregate::aggregate;
+use super::aggregate::{Aggregation, aggregate};
 use super::input::{AnalysisInput, read_analysis_prompt, render_analysis_input};
-use super::output::{assemble_analysis, validate_analysis_output};
-use super::{LoadedAnalysis, read_analysis, render_analysis, save_analysis_at};
+use super::output::{AnalysisOutput, assemble_analysis, validate_analysis_output};
+use super::{Analysis, LoadedAnalysis, read_analysis, render_analysis, save_analysis_at};
 use crate::chat::PromptDir;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeOutcome, ClaudeRequest};
-use crate::content::ContentDir;
+use crate::content::{ContentDir, Element};
 use crate::jobs::executor::{JobContext, JobHandler, JobOutcome, now};
 use crate::jobs::{Job, JobFailure};
 use crate::records::job::{Halt, state};
-use crate::records::list_records;
 use crate::records::templates::{ANALYSIS_TEMPLATE, TemplateDir};
+use crate::records::{Record, list_records};
 use crate::storage::AppDataDir;
 
 /// 分析セッションの 1 回の呼び出しの制限時間（spec/claude-integration/invocation.md「制限時間」）。
@@ -85,7 +86,7 @@ impl<R: Runtime> JobHandler<R> for AnalysisJobHandler {
 }
 
 /// 分析ファイルの `updated_at` の書き方（秒まで、時差付き）。
-fn timestamp(at: &DateTime<FixedOffset>) -> String {
+pub(super) fn timestamp(at: &DateTime<FixedOffset>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
@@ -102,28 +103,17 @@ impl AnalysisJobHandler {
             .as_deref()
             .ok_or_else(|| JobFailure::other("分析ジョブに学習記録の ID がありません。"))?;
         let data_dir = state::<R, AppDataDir>(app, "学習者データのディレクトリ")?;
-        let content = state::<R, ContentDir>(app, "教材")?;
-        let prompts = state::<R, PromptDir>(app, "指示文")?;
-        let templates = state::<R, TemplateDir>(app, "分析のテンプレート")?;
 
         // 前の実行が、分析ファイルを保存した後、ジョブを終える前に止まったときは、もう一度分析しない（ADR 0307）。
-        let loaded = read_analysis(&data_dir)
-            .map_err(|error| JobFailure::other(format!("分析ファイルを読めません: {error}")))?;
+        let loaded = read_current_analysis(&data_dir)?;
         if let LoadedAnalysis::Readable(analysis) = &loaded
             && analysis.app.last_job_id.as_deref() == Some(job.job_id.as_str())
         {
             return Ok(());
         }
 
-        let elements = content
-            .elements()
-            .map_err(|error| JobFailure::other(format!("要素マスタを読めません: {error}")))?;
-        let records: Vec<_> = list_records(&data_dir, &elements)
-            .map_err(|error| JobFailure::other(format!("学習記録を読めません: {error}")))?
-            .records
-            .into_iter()
-            .map(|listed| listed.record)
-            .collect();
+        let session = Session::load(app, &data_dir)?;
+        let records = parsed_records(&data_dir, &session.elements)?;
         let record = records
             .iter()
             .find(|record| record.app.record_id == record_id)
@@ -131,62 +121,23 @@ impl AnalysisJobHandler {
                 JobFailure::other(format!("学習記録 {record_id} が無いか、解析できません。"))
             })?;
 
-        let template = templates.read(ANALYSIS_TEMPLATE).map_err(|error| {
-            JobFailure::other(format!("分析のテンプレートを読めません: {error}"))
-        })?;
         let (current_analysis, previous_levels) = match loaded {
-            LoadedAnalysis::Readable(analysis) => {
-                let levels = analysis
-                    .elements
-                    .iter()
-                    .map(|(id, state)| (id.clone(), state.level))
-                    .collect();
-                (render_analysis(&analysis), levels)
-            }
+            LoadedAnalysis::Readable(analysis) => (render_analysis(&analysis), levels(&analysis)),
             LoadedAnalysis::Missing | LoadedAnalysis::Unreadable(_) => {
-                (template.clone(), Default::default())
+                (session.template.clone(), BTreeMap::new())
             }
         };
 
         let today = now(app).date_naive();
         let aggregation = aggregate(&records, &previous_levels, today);
-        let prompt = read_analysis_prompt(prompts.root()).map_err(|error| {
-            JobFailure::other(format!("分析セッションの入力を作れません: {error}"))
-        })?;
-        let input = render_analysis_input(
-            &prompt,
-            &AnalysisInput {
-                analysis_template: &template,
-                current_analysis: &current_analysis,
-                records: &[record],
-                aggregation: &aggregation,
-                elements: &elements,
-                today,
-            },
-        )
-        .map_err(|error| JobFailure::other(format!("分析セッションの入力を作れません: {error}")))?;
-        let model = data_dir
-            .read_settings()
-            .map_err(|error| JobFailure::other(format!("設定を読めません: {error}")))?
-            .models
-            .background;
-
-        let call = ClaudeCall::new(ClaudeRequest {
-            claude: context.claude().path.clone(),
-            env: ClaudeEnv::from_process(),
-            model,
-            system_prompt: ANALYSIS_SYSTEM_PROMPT.into(),
-            prompt: input,
-            time_limit: self.time_limit,
-            work_dir_parent: self.work_dir_parent.clone(),
-        });
-        let text = match context.run_claude(call) {
-            ClaudeOutcome::Completed { text } => text,
-            ClaudeOutcome::Failed(error) => return Err(Halt::Failed(error.into())),
-            ClaudeOutcome::Cancelled => return Err(Halt::Stopped),
-        };
-        let output = validate_analysis_output(&text, &aggregation, &elements)
-            .map_err(JobFailure::invalid_output)?;
+        let output = self.analyze(
+            context,
+            &session,
+            &current_analysis,
+            &[record],
+            &aggregation,
+            today,
+        )?;
 
         // `review_due` と `last_4_weeks` は、保存する日の日付で計算する（analysis-file.md「推移と時間軸」）。
         let saved_at = now(app);
@@ -207,6 +158,123 @@ impl AnalysisJobHandler {
             .map_err(|error| JobFailure::other(format!("分析ファイルを保存できません: {error}")))?;
         Ok(())
     }
+
+    /// 分析セッションを 1 回呼び、AI の出力を確かめて補正する。`current_analysis` は入力 3（現在の分析ファイル）、
+    /// `records` は入力 4（新しい学習記録。古い順）、`aggregation` は入力 5 の集計結果。出力が検証に通らなければ
+    /// `invalid_output` の失敗にする。
+    pub(super) fn analyze(
+        &self,
+        context: &JobContext,
+        session: &Session,
+        current_analysis: &str,
+        records: &[&Record],
+        aggregation: &Aggregation,
+        today: NaiveDate,
+    ) -> Result<AnalysisOutput, Halt> {
+        let input = render_analysis_input(
+            &session.prompt,
+            &AnalysisInput {
+                analysis_template: &session.template,
+                current_analysis,
+                records,
+                aggregation,
+                elements: &session.elements,
+                today,
+            },
+        )
+        .map_err(|error| JobFailure::other(format!("分析セッションの入力を作れません: {error}")))?;
+        let call = ClaudeCall::new(ClaudeRequest {
+            claude: context.claude().path.clone(),
+            env: ClaudeEnv::from_process(),
+            model: session.model.clone(),
+            system_prompt: ANALYSIS_SYSTEM_PROMPT.into(),
+            prompt: input,
+            time_limit: self.time_limit,
+            work_dir_parent: self.work_dir_parent.clone(),
+        });
+        let text = match context.run_claude(call) {
+            ClaudeOutcome::Completed { text } => text,
+            ClaudeOutcome::Failed(error) => return Err(Halt::Failed(error.into())),
+            ClaudeOutcome::Cancelled => return Err(Halt::Stopped),
+        };
+        validate_analysis_output(&text, aggregation, &session.elements)
+            .map_err(|reason| Halt::Failed(JobFailure::invalid_output(reason)))
+    }
+}
+
+/// 分析セッションを呼ぶのに使う、ジョブの中で変わらないもの。分析ジョブと再構築のジョブが、ジョブの始めに読む。
+pub(super) struct Session {
+    /// 分析セッションの指示文（`prompts/analysis.md`）。
+    prompt: String,
+    /// 分析テンプレート（`templates/analysis.md`）。
+    pub(super) template: String,
+    /// 要素マスタ（全体）。
+    pub(super) elements: Vec<Element>,
+    /// `settings.json` の `models.background`。
+    model: String,
+}
+
+impl Session {
+    /// 要素マスタ・分析テンプレート・指示文・設定のモデルを読む。
+    pub(super) fn load<R: Runtime>(
+        app: &AppHandle<R>,
+        data_dir: &AppDataDir,
+    ) -> Result<Self, Halt> {
+        let content = state::<R, ContentDir>(app, "教材")?;
+        let prompts = state::<R, PromptDir>(app, "指示文")?;
+        let templates = state::<R, TemplateDir>(app, "分析のテンプレート")?;
+        let elements = content
+            .elements()
+            .map_err(|error| JobFailure::other(format!("要素マスタを読めません: {error}")))?;
+        let template = templates.read(ANALYSIS_TEMPLATE).map_err(|error| {
+            JobFailure::other(format!("分析のテンプレートを読めません: {error}"))
+        })?;
+        let prompt = read_analysis_prompt(prompts.root()).map_err(|error| {
+            JobFailure::other(format!("分析セッションの入力を作れません: {error}"))
+        })?;
+        let model = data_dir
+            .read_settings()
+            .map_err(|error| JobFailure::other(format!("設定を読めません: {error}")))?
+            .models
+            .background;
+        Ok(Self {
+            prompt,
+            template,
+            elements,
+            model,
+        })
+    }
+}
+
+/// 現在の `analysis.md` を読む。
+pub(super) fn read_current_analysis(data_dir: &AppDataDir) -> Result<LoadedAnalysis, Halt> {
+    read_analysis(data_dir).map_err(|error| {
+        Halt::Failed(JobFailure::other(format!(
+            "分析ファイルを読めません: {error}"
+        )))
+    })
+}
+
+/// `records/` の学習記録のうち、解析できたもの（ファイル名の順）。
+pub(super) fn parsed_records(
+    data_dir: &AppDataDir,
+    elements: &[Element],
+) -> Result<Vec<Record>, Halt> {
+    Ok(list_records(data_dir, elements)
+        .map_err(|error| JobFailure::other(format!("学習記録を読めません: {error}")))?
+        .records
+        .into_iter()
+        .map(|listed| listed.record)
+        .collect())
+}
+
+/// 分析ファイルの要素ごとの `level`。集計の `previous_level` に使う。
+pub(super) fn levels(analysis: &Analysis) -> BTreeMap<String, u8> {
+    analysis
+        .elements
+        .iter()
+        .map(|(id, state)| (id.clone(), state.level))
+        .collect()
 }
 
 #[cfg(test)]

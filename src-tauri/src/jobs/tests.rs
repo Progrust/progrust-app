@@ -188,7 +188,7 @@ fn job_ids_count_jobs_registered_in_the_same_second() {
 
     // 前のジョブを消しても、残っている連番と重ならない。
     dir.remove_job(&first.job_id).unwrap();
-    let fourth = dir.register_rebuild_job(t0()).unwrap().job;
+    let fourth = dir.register_analysis_job("r2", t0()).unwrap().job;
     assert_eq!(fourth.job_id, "job_20261031T133100_004");
 }
 
@@ -208,6 +208,38 @@ fn analysis_and_rebuild_jobs_have_their_targets() {
     assert_eq!(rebuild.job.session_id, None);
     assert_eq!(rebuild.job.record_id, None);
     assert_eq!(rebuild.job.status, JobStatus::Pending);
+}
+
+/// `pending` の再構築のジョブがあるときは（再実行を待っているものを含む）、登録せずに、そのジョブを返す。
+/// `running`・`done`・`failed` の再構築のジョブしか無いときは、新しく登録する。
+#[test]
+fn a_rebuild_job_is_not_registered_while_one_is_pending() {
+    let (_temp, dir) = new_dir();
+    let first = dir.register_rebuild_job(t0()).unwrap();
+    assert!(first.created);
+    let again = dir
+        .register_rebuild_job(t0() + TimeDelta::seconds(5))
+        .unwrap();
+    assert!(!again.created);
+    assert_eq!(again.job, first.job);
+    assert_eq!(dir.read_jobs().unwrap().jobs.len(), 1);
+
+    // 失敗して再実行を待っている間も pending なので、登録しない。
+    assert_eq!(picked_id(&dir, t0()), Some(first.job.job_id.clone()));
+    dir.fail_job(&first.job.job_id, JobFailure::other("失敗"), t0())
+        .unwrap()
+        .unwrap();
+    let waiting = dir.register_rebuild_job(t0()).unwrap();
+    assert!(!waiting.created);
+    assert_eq!(waiting.job.job_id, first.job.job_id);
+
+    // 実行中のときは、新しく登録する。
+    let later = t0() + TimeDelta::minutes(1);
+    assert_eq!(picked_id(&dir, later), Some(first.job.job_id.clone()));
+    let while_running = dir.register_rebuild_job(later).unwrap();
+    assert!(while_running.created);
+    assert_ne!(while_running.job.job_id, first.job.job_id);
+    assert_eq!(dir.read_jobs().unwrap().jobs.len(), 2);
 }
 
 #[test]

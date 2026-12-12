@@ -14,12 +14,14 @@
 //! - 出力: 分析セッションの AI の出力を確かめて補正し、アプリ管理フィールドと合わせて分析ファイルを組み立てる
 //!   （[`output`]）。
 //! - 分析ジョブ: 上の部品で分析ファイルを更新する、ジョブの処理（[`job`]）。
+//! - 再構築のジョブ: 全記録から分析ファイルを作り直す、ジョブの処理（[`rebuild`]）。
 
 pub mod aggregate;
 pub mod history;
 pub mod input;
 pub mod job;
 pub mod output;
+pub mod rebuild;
 
 use std::collections::BTreeMap;
 use std::fmt;

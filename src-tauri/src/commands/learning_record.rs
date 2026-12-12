@@ -2,12 +2,13 @@
 
 use chrono::Local;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 
 use super::error::CommandError;
 use crate::analysis::{LoadedAnalysis, read_analysis};
 use crate::content::ContentDir;
 use crate::dashboard::{Analysis, Dashboard};
+use crate::jobs::executor::{NewJob, register_job};
 use crate::records::{UnreadableRecord, list_records};
 use crate::storage::AppDataDir;
 
@@ -53,5 +54,23 @@ pub fn list_unreadable_records(
     let list = list_records(&data_dir, &content.elements()?)?;
     Ok(UnreadableRecords {
         records: list.unreadable,
+    })
+}
+
+/// `rebuild_analysis` の戻り値。
+#[derive(Debug, Clone, Serialize)]
+pub struct RebuildAnalysis {
+    /// 登録した rebuild ジョブの ID。`pending` の rebuild ジョブが既にあったときは、そのジョブの ID。
+    pub job_id: String,
+}
+
+/// 全記録から分析ファイルを作り直す rebuild ジョブを登録し、その ID を返す
+/// （spec/learning-record-and-analysis/ai-jobs.md「分析の再構築（rebuild）」）。`pending` の rebuild ジョブが既にあるときは、
+/// 新しく登録せずに、そのジョブの ID を返す。新しく登録したときは、`job_updated` を送る。
+#[tauri::command(rename_all = "snake_case")]
+pub fn rebuild_analysis<R: Runtime>(app: AppHandle<R>) -> Result<RebuildAnalysis, CommandError> {
+    let registered = register_job(&app, NewJob::Rebuild)?;
+    Ok(RebuildAnalysis {
+        job_id: registered.job.job_id,
     })
 }
