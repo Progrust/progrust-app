@@ -509,11 +509,33 @@ pub fn list_records(
     Ok(list)
 }
 
+/// `record_id` が、学習記録のファイル名（`{record_id}.md`）にできるか（空でなく、`.` で始まらず、パスの区切りを
+/// 含まない）。
+fn is_file_name_id(record_id: &str) -> bool {
+    !(record_id.is_empty() || record_id.starts_with('.') || record_id.contains(['/', '\\']))
+}
+
+/// `records/{record_id}.md` の frontmatter の `title`。ジョブの対象の表示名（spec/architecture/commands/jobs.md
+/// 「ジョブの形」）に使う。ファイルが無いとき、読めないとき、frontmatter を YAML として読めないとき、`title` が
+/// 文字列でないときは `None`。表示名だけを読むので、ほかの項目は確かめない。
+pub fn read_record_title(data_dir: &AppDataDir, record_id: &str) -> Option<String> {
+    if !is_file_name_id(record_id) {
+        return None;
+    }
+    let bytes = data_dir
+        .read_bytes(format!("{RECORDS_DIR}/{record_id}.md"))
+        .ok()??;
+    let text = String::from_utf8(bytes).ok()?;
+    let document = frontmatter::split(&text).ok()?;
+    let map = frontmatter::parse_yaml(document.frontmatter, document.frontmatter_line).ok()?;
+    map.get("title")?.as_str().map(str::to_string)
+}
+
 /// 学習記録を `records/{record_id}.md` に書く。書き込みの規則（一時ファイルからのリネーム）に従う。
 /// `record_id` がファイル名にできない（空、`.` で始まる、パスの区切りを含む）ときは、書かずに失敗を返す。
 pub fn write_record(data_dir: &AppDataDir, record: &Record) -> Result<(), StorageError> {
     let record_id = &record.app.record_id;
-    if record_id.is_empty() || record_id.starts_with('.') || record_id.contains(['/', '\\']) {
+    if !is_file_name_id(record_id) {
         return Err(StorageError::InvalidPath {
             path: PathBuf::from(RECORDS_DIR).join(format!("{record_id}.md")),
         });

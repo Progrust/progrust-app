@@ -17,6 +17,7 @@ pub mod storage;
 
 use tauri::{AppHandle, Builder, Context, Manager, Runtime};
 
+use analysis::job::AnalysisJobHandler;
 use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
@@ -66,10 +67,12 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         ])
 }
 
-/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）だけ。分析・再構築は M6 の別のタスクで、
+/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）と分析（`analysis`）。再構築は M6 の別のタスクで、
 /// 生成は M7 で足す。処理の無い種類のジョブは、実行されずに `pending` のまま残る。
 pub fn job_handlers<R: Runtime>() -> JobHandlers<R> {
-    JobHandlers::new().with(JobType::Record, RecordJobHandler::default())
+    JobHandlers::new()
+        .with(JobType::Record, RecordJobHandler::default())
+        .with(JobType::Analysis, AnalysisJobHandler::default())
 }
 
 /// `tauri.conf.json` と `capabilities/` から作ったアプリのコンテキスト。
@@ -99,7 +102,7 @@ pub fn run() {
             );
             // 同梱の許可クレートの定義（`runner/`）も、`resource_dir()` の下にある。
             app.manage(RunnerDir::from_app(app.handle())?);
-            // 質疑応答と記録セッションの指示文（`prompts/`）も、`resource_dir()` の下にある。
+            // 質疑応答と記録・分析セッションの指示文（`prompts/`）も、`resource_dir()` の下にある。
             app.manage(PromptDir::from_app(app.handle())?);
             // 学習記録・分析のテンプレート（`templates/`）も、`resource_dir()` の下にある。
             app.manage(TemplateDir::from_app(app.handle())?);

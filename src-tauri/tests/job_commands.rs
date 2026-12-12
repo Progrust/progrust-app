@@ -255,7 +255,8 @@ impl Fixture {
 }
 
 /// `list_jobs` は、ジョブを登録の古い順に返し、`record` の `target_title` にレッスンのタイトルを入れる。
-/// レッスンが見つからない `record` と、`analysis`・`rebuild` は `null`。ジョブの項目は `jobs.json` のまま入る。
+/// レッスンが見つからない `record` と、学習記録が無い `analysis` と、`rebuild` は `null`（`analysis` の学習記録の
+/// `title` は tests/analysis_job.rs で確かめる）。ジョブの項目は `jobs.json` のまま入る。
 #[test]
 fn list_jobs_returns_jobs_oldest_first_with_titles() {
     let fixture = Fixture::bare();

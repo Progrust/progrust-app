@@ -68,7 +68,7 @@ impl RecordJobHandler {
 }
 
 /// 処理を途中でやめた理由。
-enum Halt {
+pub(crate) enum Halt {
     Failed(JobFailure),
     Stopped,
 }
@@ -93,7 +93,7 @@ impl<R: Runtime> JobHandler<R> for RecordJobHandler {
 }
 
 /// アプリの状態に置いたもの。
-fn state<'a, R: Runtime, T: Send + Sync + 'static>(
+pub(crate) fn state<'a, R: Runtime, T: Send + Sync + 'static>(
     app: &'a AppHandle<R>,
     name: &str,
 ) -> Result<tauri::State<'a, T>, JobFailure> {
