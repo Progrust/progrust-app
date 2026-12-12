@@ -401,14 +401,28 @@ impl AppDataDir {
         })
     }
 
-    /// 分析ファイルの再構築のジョブを登録し、登録したジョブを返す。
+    /// 分析ファイルの再構築のジョブを登録し、登録したジョブを返す。`pending` の再構築のジョブが既にあるときは
+    /// （再実行を待っているものを含む）、登録せずに、既にあるジョブを返す
+    /// （spec/architecture/commands/learning-record.md「rebuild_analysis」）。
     pub fn register_rebuild_job(
         &self,
         now: DateTime<FixedOffset>,
     ) -> Result<Registered, StorageError> {
-        self.update_jobs(|file| Registered {
-            job: file.push_new(JobType::Rebuild, None, None, &now),
-            created: true,
+        self.update_jobs(|file| {
+            let existing = file
+                .jobs
+                .iter()
+                .find(|job| job.job_type == JobType::Rebuild && job.status == JobStatus::Pending);
+            if let Some(job) = existing {
+                return Registered {
+                    job: job.clone(),
+                    created: false,
+                };
+            }
+            Registered {
+                job: file.push_new(JobType::Rebuild, None, None, &now),
+                created: true,
+            }
         })
     }
 

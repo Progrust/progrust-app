@@ -353,7 +353,7 @@ pub enum NewJob<'a> {
 }
 
 /// ジョブを登録する。新しく登録したときは、`job_updated` を送り、実行のスレッドを起こす。登録しなかったとき
-/// （同じ試行セッションの記録ジョブが既にあった）は、何も送らない。
+/// （同じ試行セッションの記録ジョブか、`pending` の再構築のジョブが既にあった）は、何も送らない。
 pub fn register_job<R: Runtime>(
     app: &AppHandle<R>,
     new: NewJob<'_>,

@@ -232,6 +232,7 @@
 * [ADR 0304](0304-no-record-job-for-sessions-of-removed-lessons.md) - 教材に無いレッスン（教材の更新で消えたレッスン）の試行セッションは、終えるときに記録ジョブを登録せずに ended_at を書く
 * [ADR 0306](0306-analysis-output-validation-details.md) - 分析セッションの出力の検証で、elements が無いときと要素の値が読めないときは出力しなかった要素として base_level にし、elements が別の形のときは出力不正にし、理由の無い level の変更は制約の違反とし、focus_recommendation は文字列でないものと重なりを除いて最大 5 件にし、recommended_difficulty は整数に丸めてから 1〜5 に収め、focus_recommendation が配列でないときと recommended_difficulty が数でないときは出力不正にする
 * [ADR 0307](0307-analysis-job-rerun-skips-saved-analysis.md) - 分析ジョブの再実行で、分析ファイルの last_job_id が実行中のジョブの job_id と同じなら claude -p を呼ばず analysis/ も変えずに成功として終え、保存するときに last_job_id を書く
+* [ADR 0308](0308-rebuild-chunk-previous-level-and-rerun-skip.md) - 分析の再構築で、まとまりごとの集計結果の previous_level を作業用の分析ファイルの level にし、保存した後に止まった rebuild ジョブの再実行では、analysis.md の last_job_id が同じなら claude -p を呼ばず analysis/ も変えずに成功として終える
 
 # 演習問題生成
 

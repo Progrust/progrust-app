@@ -18,6 +18,7 @@ pub mod storage;
 use tauri::{AppHandle, Builder, Context, Manager, Runtime};
 
 use analysis::job::AnalysisJobHandler;
+use analysis::rebuild::RebuildJobHandler;
 use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
@@ -48,6 +49,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::jobs::retry_job,
             commands::learning_record::get_dashboard,
             commands::learning_record::list_unreadable_records,
+            commands::learning_record::rebuild_analysis,
             commands::progress::end_session,
             commands::progress::get_passed_code,
             commands::progress::get_progress,
@@ -67,12 +69,13 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         ])
 }
 
-/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）と分析（`analysis`）。再構築は M6 の別のタスクで、
+/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）と分析（`analysis`）と再構築（`rebuild`）。
 /// 生成は M7 で足す。処理の無い種類のジョブは、実行されずに `pending` のまま残る。
 pub fn job_handlers<R: Runtime>() -> JobHandlers<R> {
     JobHandlers::new()
         .with(JobType::Record, RecordJobHandler::default())
         .with(JobType::Analysis, AnalysisJobHandler::default())
+        .with(JobType::Rebuild, RebuildJobHandler::default())
 }
 
 /// `tauri.conf.json` と `capabilities/` から作ったアプリのコンテキスト。
