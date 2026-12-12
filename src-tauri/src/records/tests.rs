@@ -473,6 +473,7 @@ fn element(id: &str, deprecated: bool) -> Element {
         chapter: "ch04".into(),
         name: id.into(),
         description: String::new(),
+        related_errors: Vec::new(),
         deprecated,
     }
 }

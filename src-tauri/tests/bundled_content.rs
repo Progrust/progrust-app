@@ -244,7 +244,7 @@ fn runner_files_are_staged_and_copied_next_to_executable() {
 }
 
 /// 同梱する指示文（spec/claude-integration/prompts.md）。
-const PROMPTS: [&str; 2] = ["chat-video.md", "chat-explanation.md"];
+const PROMPTS: [&str; 3] = ["chat-video.md", "chat-explanation.md", "record.md"];
 
 /// `prompts/` からは、直下の `.md` のファイルだけを写す。サブディレクトリの中と、`.md` 以外のファイルと、
 /// `.` で始まる名前のファイルは写さない。前に写した、いまは無いファイルは消す。
@@ -281,7 +281,7 @@ fn stages_prompt_markdown_files_only() {
 
 /// 写したディレクトリと、開発時の起動で実行ファイルの隣に写されたもの（本番ビルドで
 /// `{app_resources}/prompts/` に入るものと同じ）に、リポジトリの `prompts/` の
-/// `chat-video.md` と `chat-explanation.md` が入っている。
+/// `chat-video.md`・`chat-explanation.md`・`record.md` が入っている。
 #[test]
 fn prompt_files_are_staged_and_copied_next_to_executable() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
