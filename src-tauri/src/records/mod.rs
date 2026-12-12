@@ -26,7 +26,7 @@ use serde_json::{Map, Value};
 
 use crate::content::Element;
 use crate::storage::{AppDataDir, StorageError};
-use frontmatter::Fields;
+use frontmatter::{Fields, quoted, quoted_list as list};
 
 /// 学習記録の `schema_version` のいまの版（spec/learning-record-and-analysis/schema-version.md）。
 pub const SCHEMA_VERSION: u64 = 1;
@@ -455,17 +455,6 @@ pub fn render_record(record: &Record) -> String {
     line("---".into());
     text.push_str(&record.body);
     text
-}
-
-/// YAML の二重引用符の文字列。JSON の文字列の書き方は、YAML の二重引用符の文字列としても同じ値に読める。
-fn quoted(value: &str) -> String {
-    serde_json::to_string(value).expect("文字列は JSON にできる")
-}
-
-/// YAML のフロー形式の配列（`["a", "b"]`。空なら `[]`）。
-fn list(values: &[String]) -> String {
-    let items: Vec<String> = values.iter().map(|value| quoted(value)).collect();
-    format!("[{}]", items.join(", "))
 }
 
 /// `records/` の学習記録を、解析できたものと、解析できないものに分けたもの。どちらもファイル名の順。
