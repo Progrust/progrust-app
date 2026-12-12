@@ -36,7 +36,7 @@ use storage::AppDataDir;
 pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
         // 導入手順の URL を OS の既定ブラウザで開く。開ける URL は capabilities/ の権限で絞る
-        // （spec/architecture/tauri-permissions.md）。
+        // （spec/architecture/tauri-permissions.md）。`open_in_os` も、このプラグインの Rust の API で開く。
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::chat::cancel_chat,
@@ -67,6 +67,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::run::submit_code,
             commands::settings::get_app_version,
             commands::settings::get_settings,
+            commands::settings::open_in_os,
             commands::settings::update_settings,
             commands::settings::test_claude_connection,
         ])
@@ -97,6 +98,8 @@ pub fn run() {
             let configured_claude = environment::configured_claude(&data_dir);
             let configured_clang = environment::configured_clang(&data_dir);
             app.manage(data_dir);
+            // `open_in_os` が、OS の既定アプリで開くための処理。テストでは、実際には開かない処理に差し替える。
+            app.manage(commands::settings::PathOpener::system());
             // 教材のディレクトリは、アプリでは `resource_dir()` の下の `content/` にする。同じく、テストでは差し替える。
             app.manage(ContentDir::from_app(app.handle())?);
             // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材でレッスンの言語を決め、
