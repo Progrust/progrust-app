@@ -16,6 +16,7 @@ schema_version: 1
 updated_at: 2026-10-31T13:33:00+09:00
 based_on_records: 42
 last_record_id: 2026-10-31_ch04-04_01
+last_job_id: job_20261031T133215_001
 activity:
   total_records: 42
   total_active_minutes: 812
@@ -73,6 +74,7 @@ fn example_analysis() -> Analysis {
             updated_at: Some("2026-10-31T13:33:00+09:00".into()),
             based_on_records: 42,
             last_record_id: Some("2026-10-31_ch04-04_01".into()),
+            last_job_id: Some("job_20261031T133215_001".into()),
             activity: Activity {
                 total_records: 42,
                 total_active_minutes: 812,
@@ -126,6 +128,7 @@ fn rendered_analysis_with_nulls_and_tricky_strings_reads_back_to_the_same_values
     let mut analysis = example_analysis();
     analysis.app.updated_at = None;
     analysis.app.last_record_id = None;
+    analysis.app.last_job_id = None;
     analysis.app.activity.last_studied = None;
     let mut tricky = ownership_move();
     tricky.level = 2;
@@ -233,6 +236,7 @@ schema_version: 1
 updated_at: \"2026-10-31T13:33:00+09:00\"
 based_on_records: 42
 last_record_id: \"2026-10-31_ch04-04_01\"
+last_job_id: \"job_20261031T133215_001\"
 activity:
   total_records: 42
   total_active_minutes: 812
@@ -289,6 +293,7 @@ fn the_template_is_readable_with_no_records() {
     assert_eq!(analysis.app.based_on_records, 0);
     assert_eq!(analysis.app.updated_at, None);
     assert_eq!(analysis.app.last_record_id, None);
+    assert_eq!(analysis.app.last_job_id, None);
     assert_eq!(
         analysis.app.activity,
         Activity {
@@ -384,19 +389,19 @@ fn an_analysis_missing_a_field_is_unreadable() {
         ),
         (
             "  total_records: 42\n",
-            "7 行目: `activity` の `total_records` がありません。",
+            "8 行目: `activity` の `total_records` がありません。",
         ),
         (
             "  last_studied: 2026-10-31\n",
-            "7 行目: `activity` の `last_studied` がありません。",
+            "8 行目: `activity` の `last_studied` がありません。",
         ),
         (
             "    base_level: 1\n",
-            "12 行目: `elements` の「ownership.move」の `base_level` がありません。",
+            "13 行目: `elements` の「ownership.move」の `base_level` がありません。",
         ),
         (
             "    review_due: false\n",
-            "12 行目: `elements` の「ownership.move」の `review_due` がありません。",
+            "13 行目: `elements` の「ownership.move」の `review_due` がありません。",
         ),
         (
             "focus_recommendation: [ownership.move, borrow.mutable]\n",
@@ -432,82 +437,82 @@ fn an_analysis_with_a_wrong_type_or_value_is_unreadable() {
         (
             "activity:\n  total_records: 42\n  total_active_minutes: 812\n  last_4_weeks: [5, 7, 3, 6]      # 週ごとの記録数（古い順）\n  last_studied: 2026-10-31\n",
             "activity: 42\n",
-            "7 行目: `activity` の値が項目の組ではありません。",
+            "8 行目: `activity` の値が項目の組ではありません。",
         ),
         (
             "  last_4_weeks: [5, 7, 3, 6]",
             "  last_4_weeks: [5, 7, 3]",
-            "7 行目: `activity` の `last_4_weeks` の値が 0 以上の整数 4 つの配列ではありません。",
+            "8 行目: `activity` の `last_4_weeks` の値が 0 以上の整数 4 つの配列ではありません。",
         ),
         (
             "  last_4_weeks: [5, 7, 3, 6]",
             "  last_4_weeks: [5, 7, 3, x]",
-            "7 行目: `activity` の `last_4_weeks` の値が 0 以上の整数 4 つの配列ではありません。",
+            "8 行目: `activity` の `last_4_weeks` の値が 0 以上の整数 4 つの配列ではありません。",
         ),
         (
             "  last_studied: 2026-10-31\n",
             "  last_studied: 2026-13-01\n",
-            "7 行目: `activity` の `last_studied` の値が null か日付（例: 2026-10-31）ではありません。",
+            "8 行目: `activity` の `last_studied` の値が null か日付（例: 2026-10-31）ではありません。",
         ),
         (
             "elements:\n  ownership.move:\n",
             "elements:\n  - ownership.move:\n",
-            "12 行目: `elements` の値が要素 ID ごとの項目の組ではありません（要素が無いときは {} と書きます）。",
+            "13 行目: `elements` の値が要素 ID ごとの項目の組ではありません（要素が無いときは {} と書きます）。",
         ),
         (
             "    level: 1 ",
             "    level: 5 ",
-            "12 行目: `elements` の「ownership.move」の `level` の値が 0〜4 の整数ではありません。",
+            "13 行目: `elements` の「ownership.move」の `level` の値が 0〜4 の整数ではありません。",
         ),
         (
             "    base_level: 1\n",
             "    base_level: x\n",
-            "12 行目: `elements` の「ownership.move」の `base_level` の値が 0〜4 の整数ではありません。",
+            "13 行目: `elements` の「ownership.move」の `base_level` の値が 0〜4 の整数ではありません。",
         ),
         (
             "    previous_level: 2\n",
             "    previous_level: -1\n",
-            "12 行目: `elements` の「ownership.move」の `previous_level` の値が null か 0〜4 の整数ではありません。",
+            "13 行目: `elements` の「ownership.move」の `previous_level` の値が null か 0〜4 の整数ではありません。",
         ),
         (
             "    level_reason: \"\" ",
             "    level_reason: 3 ",
-            "12 行目: `elements` の「ownership.move」の `level_reason` の値が文字列ではありません。",
+            "13 行目: `elements` の「ownership.move」の `level_reason` の値が文字列ではありません。",
         ),
         (
             "    provisional: false\n",
             "    provisional: いいえ\n",
-            "12 行目: `elements` の「ownership.move」の `provisional` の値が true か false ではありません。",
+            "13 行目: `elements` の「ownership.move」の `provisional` の値が true か false ではありません。",
         ),
         (
             "    trend: declining\n",
             "    trend: worse\n",
-            "12 行目: `elements` の「ownership.move」の `trend` の値が improving・declining・stable・unknown のどれでもありません。",
+            "13 行目: `elements` の「ownership.move」の `trend` の値が improving・declining・stable・unknown のどれでもありません。",
         ),
         (
             "    stumble_count: 3\n",
             "    stumble_count: 1.5\n",
-            "12 行目: `elements` の「ownership.move」の `stumble_count` の値が 0 以上の整数ではありません。",
+            "13 行目: `elements` の「ownership.move」の `stumble_count` の値が 0 以上の整数ではありません。",
         ),
         (
             "    last_practiced: 2026-10-31\n",
             "    last_practiced: null\n",
-            "12 行目: `elements` の「ownership.move」の `last_practiced` の値が日付（例: 2026-10-31）ではありません。",
+            "13 行目: `elements` の「ownership.move」の `last_practiced` の値が日付（例: 2026-10-31）ではありません。",
         ),
         (
             "    recurring_patterns: [use_after_move]\n",
             "    recurring_patterns: use_after_move\n",
-            "12 行目: `elements` の「ownership.move」の `recurring_patterns` の値が文字列の配列ではありません。",
+            "13 行目: `elements` の「ownership.move」の `recurring_patterns` の値が文字列の配列ではありません。",
         ),
         (
             "focus_recommendation: [ownership.move, borrow.mutable]\n",
             "focus_recommendation: ownership.move\n",
-            "28 行目: `focus_recommendation` の値が文字列の配列ではありません。",
+            "29 行目: `focus_recommendation` の値が文字列の配列ではありません。",
         ),
         (
             "recommended_difficulty: 2\n",
             "recommended_difficulty: 0\n",
-            "29 行目: `recommended_difficulty` の値が 1〜5 の整数ではありません。",
+            "30 行目: `recommended_difficulty` の値が 1〜5 の整数ではありません。",
         ),
     ] {
         assert_eq!(reason(&replace_line(from, to)), expected, "{to:?}");
@@ -518,7 +523,7 @@ fn an_analysis_with_a_wrong_type_or_value_is_unreadable() {
     );
     assert_eq!(
         reason(&element_not_a_mapping),
-        "12 行目: `elements` の「borrow.mutable」の値が項目の組ではありません。"
+        "13 行目: `elements` の「borrow.mutable」の値が項目の組ではありません。"
     );
 }
 
@@ -599,7 +604,7 @@ fn read_analysis_distinguishes_missing_unreadable_and_readable() {
     dir.write_text(ANALYSIS_FILE, SPEC_EXAMPLE).unwrap();
     assert_eq!(
         read_analysis(&dir).unwrap(),
-        LoadedAnalysis::Readable(example_analysis())
+        LoadedAnalysis::Readable(Box::new(example_analysis()))
     );
 
     dir.write_text(ANALYSIS_FILE, &replace_line("schema_version: 1\n", ""))
@@ -647,7 +652,7 @@ fn the_first_save_writes_without_making_history() {
     save_analysis_at(&dir, &version(1), at(1, 9, 0, 0)).unwrap();
     assert_eq!(
         read_analysis(&dir).unwrap(),
-        LoadedAnalysis::Readable(version(1))
+        LoadedAnalysis::Readable(Box::new(version(1)))
     );
     assert!(!temp.path().join(HISTORY_DIR).exists());
     assert_eq!(
@@ -671,7 +676,7 @@ fn each_save_moves_the_previous_version_to_history() {
     assert_eq!(history_version(&temp, "analysis_20261203T235959.md"), 2);
     assert_eq!(
         read_analysis(&dir).unwrap(),
-        LoadedAnalysis::Readable(version(3))
+        LoadedAnalysis::Readable(Box::new(version(3)))
     );
 }
 
@@ -700,7 +705,7 @@ fn history_keeps_the_latest_twenty() {
     assert_eq!(history_version(&temp, &names[19]), 21);
     assert_eq!(
         read_analysis(&dir).unwrap(),
-        LoadedAnalysis::Readable(version(22))
+        LoadedAnalysis::Readable(Box::new(version(22)))
     );
 }
 
@@ -761,7 +766,7 @@ fn an_unreadable_analysis_is_moved_to_history_as_it_is() {
     );
     assert_eq!(
         read_analysis(&dir).unwrap(),
-        LoadedAnalysis::Readable(version(1))
+        LoadedAnalysis::Readable(Box::new(version(1)))
     );
 }
 
@@ -787,4 +792,26 @@ fn other_files_in_history_are_left_alone() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     assert_eq!(analysis_dir.len(), 2, "{analysis_dir:?}");
+}
+
+/// `last_job_id` が無い分析ファイル（この項目を足す前のもの）は、`null` として読む（ADR 0307）。
+#[test]
+fn an_analysis_without_last_job_id_reads_it_as_none() {
+    let text = render_analysis(&example_analysis())
+        .replace("last_job_id: \"job_20261031T133215_001\"\n", "");
+    assert!(!text.contains("last_job_id"));
+    assert_eq!(parse_analysis(&text).unwrap().app.last_job_id, None);
+}
+
+#[test]
+fn a_last_job_id_that_is_not_a_string_is_unreadable() {
+    let text = render_analysis(&example_analysis()).replace(
+        "last_job_id: \"job_20261031T133215_001\"",
+        "last_job_id: [a]",
+    );
+    let reason = parse_analysis(&text).unwrap_err();
+    assert!(
+        reason.contains("`last_job_id` の値が文字列ではありません"),
+        "{reason}"
+    );
 }

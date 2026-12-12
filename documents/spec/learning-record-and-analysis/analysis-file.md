@@ -57,6 +57,7 @@ description: "分析ファイル `analysis/analysis.md` の習熟レベル、ア
 | `stumble_count` | 躓き度 1 以上の関連記録の数 |
 | `based_on_records` | 集計に入れた学習記録の数（frontmatter を解析できない記録を除く） |
 | `last_record_id` | 集計に入れた学習記録のうち、`completed_at` が最も新しいものの `record_id`（無ければ `null`） |
+| `last_job_id` | この分析ファイルを保存したジョブの `job_id`（`analysis` ジョブと `rebuild` ジョブ。テンプレートでは `null`）。分析ジョブの再実行で、その学習記録を既に分析したかを見分けるのに使う（[学習記録・分析の AI ジョブ](ai-jobs.md)「分析セッション」の「再実行」）。この項目が無い分析ファイルは、`null` として読む |
 | `activity.total_records` | `based_on_records` と同じ |
 | `activity.total_active_minutes` | 集計に入れた学習記録の `active_minutes` の合計 |
 | `activity.last_studied` | 集計に入れた学習記録の最新の `completed_at` の日付（無ければ `null`） |
@@ -73,6 +74,7 @@ schema_version: 1
 updated_at: 2026-10-31T13:33:00+09:00
 based_on_records: 42
 last_record_id: 2026-10-31_ch04-04_01
+last_job_id: job_20261031T133215_001
 activity:
   total_records: 42
   total_active_minutes: 812

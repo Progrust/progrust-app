@@ -283,6 +283,7 @@ recommended_difficulty: 2
         &aggregation,
         validated,
         "2026-11-20T21:00:00+09:00".into(),
+        "job_20261120T210000_001",
         today,
     );
 
@@ -292,6 +293,7 @@ recommended_difficulty: 2
             updated_at: Some("2026-11-20T21:00:00+09:00".into()),
             based_on_records: 4,
             last_record_id: Some("2026-11-20_ch01-01_01".into()),
+            last_job_id: Some("job_20261120T210000_001".into()),
             activity: aggregation.activity.clone(),
         }
     );

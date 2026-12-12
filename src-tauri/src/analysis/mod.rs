@@ -58,6 +58,8 @@ pub struct AppFields {
     pub updated_at: Option<String>,
     pub based_on_records: u64,
     pub last_record_id: Option<String>,
+    /// この分析ファイルを保存したジョブの `job_id`（ADR 0307）。項目が無いときと、テンプレートでは `None`。
+    pub last_job_id: Option<String>,
     pub activity: Activity,
 }
 
@@ -149,6 +151,11 @@ pub fn parse_analysis(text: &str) -> Result<Analysis, String> {
         updated_at: optional_timestamp(&fields, "updated_at")?,
         based_on_records: fields.count("based_on_records")?,
         last_record_id: optional_string(&fields, "last_record_id")?,
+        last_job_id: if fields.has("last_job_id") {
+            optional_string(&fields, "last_job_id")?
+        } else {
+            None
+        },
         activity: parse_activity(&fields)?,
     };
     let elements = parse_elements(&fields)?;
@@ -377,6 +384,7 @@ pub fn render_analysis(analysis: &Analysis) -> String {
     line(format!("updated_at: {}", optional(&app.updated_at)));
     line(format!("based_on_records: {}", app.based_on_records));
     line(format!("last_record_id: {}", optional(&app.last_record_id)));
+    line(format!("last_job_id: {}", optional(&app.last_job_id)));
     line("activity:".into());
     line(format!("  total_records: {}", activity.total_records));
     line(format!(
@@ -462,7 +470,8 @@ pub enum LoadedAnalysis {
     Missing,
     /// `analysis.md` を解析できない。理由（spec/learning-record-and-analysis/manual-edit.md）を持つ。
     Unreadable(String),
-    Readable(Analysis),
+    /// 大きいので `Box` に入れる。
+    Readable(Box<Analysis>),
 }
 
 /// `analysis/analysis.md` を読んで、無い・解析できない（理由）・解析できた、に分けて返す。ファイルの読み込み
@@ -476,7 +485,7 @@ pub fn read_analysis(data_dir: &AppDataDir) -> Result<LoadedAnalysis, StorageErr
         Err(_) => Err("ファイルが UTF-8 ではありません。".to_string()),
     };
     Ok(match parsed {
-        Ok(analysis) => LoadedAnalysis::Readable(analysis),
+        Ok(analysis) => LoadedAnalysis::Readable(Box::new(analysis)),
         Err(reason) => LoadedAnalysis::Unreadable(reason),
     })
 }

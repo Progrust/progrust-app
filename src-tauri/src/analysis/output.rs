@@ -193,12 +193,13 @@ fn recommended_difficulty(fields: &Fields<'_>) -> Result<u8, String> {
 
 /// 補正した AI の出力に、集計結果のアプリ管理フィールドを合わせて、分析ファイルを組み立てる。`aggregation` は
 /// 保存する日の日付 `today` で計算した集計結果、`updated_at` は保存する時刻（RFC 3339）。`review_due`・`regressed`
-/// は、補正した後の `level` で計算する。集計結果にある要素のうち、`output` に `level` が無い要素は、`base_level`
+/// は、補正した後の `level` で計算する。`last_job_id` は、保存するジョブの `job_id`（ADR 0307）。集計結果にある要素のうち、`output` に `level` が無い要素は、`base_level`
 /// にする。
 pub fn assemble_analysis(
     aggregation: &Aggregation,
     output: AnalysisOutput,
     updated_at: String,
+    job_id: &str,
     today: NaiveDate,
 ) -> Analysis {
     let AnalysisOutput {
@@ -225,6 +226,7 @@ pub fn assemble_analysis(
             updated_at: Some(updated_at),
             based_on_records: aggregation.based_on_records,
             last_record_id: aggregation.last_record_id.clone(),
+            last_job_id: Some(job_id.to_string()),
             activity: aggregation.activity.clone(),
         },
         elements,

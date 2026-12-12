@@ -1,6 +1,8 @@
 //! 分析ジョブの処理（spec/learning-record-and-analysis/ai-jobs.md「分析セッション」、
 //! spec/learning-record-and-analysis/flow.md）。ジョブを実行する仕組み（[`crate::jobs::executor`]）に差し込む。
 //!
+//! 0. 現在の `analysis.md` を解析でき、`last_job_id` がこのジョブの `job_id` と同じなら、既に保存し終えているので、
+//!    何もせずに成功として終える（ADR 0307）。
 //! 1. ジョブの `record_id` の学習記録を、`records/` の解析できた学習記録から探す。無いか、解析できないときは、
 //!    `other` の失敗にする。
 //! 2. 現在の `analysis.md` を読む。無いときと、解析できないときは、テンプレートを現在の分析ファイルとして使い
@@ -104,6 +106,15 @@ impl AnalysisJobHandler {
         let prompts = state::<R, PromptDir>(app, "指示文")?;
         let templates = state::<R, TemplateDir>(app, "分析のテンプレート")?;
 
+        // 前の実行が、分析ファイルを保存した後、ジョブを終える前に止まったときは、もう一度分析しない（ADR 0307）。
+        let loaded = read_analysis(&data_dir)
+            .map_err(|error| JobFailure::other(format!("分析ファイルを読めません: {error}")))?;
+        if let LoadedAnalysis::Readable(analysis) = &loaded
+            && analysis.app.last_job_id.as_deref() == Some(job.job_id.as_str())
+        {
+            return Ok(());
+        }
+
         let elements = content
             .elements()
             .map_err(|error| JobFailure::other(format!("要素マスタを読めません: {error}")))?;
@@ -123,8 +134,6 @@ impl AnalysisJobHandler {
         let template = templates.read(ANALYSIS_TEMPLATE).map_err(|error| {
             JobFailure::other(format!("分析のテンプレートを読めません: {error}"))
         })?;
-        let loaded = read_analysis(&data_dir)
-            .map_err(|error| JobFailure::other(format!("分析ファイルを読めません: {error}")))?;
         let (current_analysis, previous_levels) = match loaded {
             LoadedAnalysis::Readable(analysis) => {
                 let levels = analysis
@@ -187,8 +196,13 @@ impl AnalysisJobHandler {
         } else {
             aggregate(&records, &previous_levels, saved_on)
         };
-        let analysis =
-            assemble_analysis(&final_aggregation, output, timestamp(&saved_at), saved_on);
+        let analysis = assemble_analysis(
+            &final_aggregation,
+            output,
+            timestamp(&saved_at),
+            &job.job_id,
+            saved_on,
+        );
         save_analysis_at(&data_dir, &analysis, saved_at.naive_local())
             .map_err(|error| JobFailure::other(format!("分析ファイルを保存できません: {error}")))?;
         Ok(())
