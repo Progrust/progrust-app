@@ -78,3 +78,58 @@
   font-family: var(--font-mono, monospace);
   color: var(--ink-2);
 }
+
+/* 「学習データ」の確認ダイアログの幕（画面全体を覆う）。 */
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+/* 「学習データ」の、失敗したジョブと読み込めない学習記録の一覧（行の下に、幅いっぱいに出す）。 */
+.settings-sublist {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border-radius: var(--radius-inset);
+  background: var(--raised);
+}
+
+.settings-sublist li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: var(--space-10);
+  align-items: center;
+  padding: var(--space-10) var(--space-10) var(--space-10) var(--space-14);
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+
+.settings-sublist li:first-child {
+  border-top: 0;
+}
+
+.settings-sub-main b {
+  display: block;
+  font-weight: 700;
+}
+
+.settings-sub-main span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-sub-main code {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.settings-sub-ng {
+  color: var(--danger-ink);
+}
+
+.settings-sub-warn {
+  color: var(--warning);
+}

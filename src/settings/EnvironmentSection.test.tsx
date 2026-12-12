@@ -3,7 +3,6 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -13,7 +12,7 @@ import type { EnvironmentStatus } from "../commands/environment";
 import type { Settings } from "../commands/settings";
 import { resetTheme } from "../theme";
 import { formatPreparedAt } from "./EnvironmentSection";
-import { SettingsScreen } from "./SettingsScreen";
+import { renderSettings } from "./renderSettings";
 
 let stored: Settings;
 let environment: EnvironmentStatus;
@@ -114,7 +113,7 @@ function row(name: string) {
 }
 
 it("cargo・claude の検出したパスとバージョンと、自動で検出したことを表示する", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await envSection();
   expect(
     await screen.findByText("/home/me/.cargo/bin/cargo"),
@@ -135,7 +134,7 @@ it("cargo・claude の検出したパスとバージョンと、自動で検出�
 
 it("設定で指定したパスが使われているときは、指定したパスと表示する", async () => {
   stored.tool_paths.cargo = "/home/me/.cargo/bin/cargo";
-  render(<SettingsScreen />);
+  renderSettings();
   const cargo = (
     await screen.findByRole("heading", {
       name: "Rust ツールチェーン",
@@ -161,7 +160,7 @@ it("見つからないときは、そのことと導入手順のボタンを表�
     clang: { status: "found", path: "/usr/bin/clang", version: "21.0.0" },
     crates: { status: "not_started", prepared_at: null, error: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   const cargoRow = await waitFor(() => {
     const r = row("Rust ツールチェーン");
     r.getByText("見つかりませんでした。");
@@ -195,7 +194,7 @@ it("rustc のバージョンが古いときは、今のバージョンと必要�
       rustc_version: "1.99.0",
     },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   const cargo = (
     await screen.findByRole("heading", {
       name: "Rust ツールチェーン",
@@ -209,7 +208,7 @@ it("rustc のバージョンが古いときは、今のバージョンと必要�
 });
 
 it("パスを入力して保存すると、tool_paths を保存してから redetect_tools を呼ぶ", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/home/me/.cargo/bin/cargo");
   fireEvent.click(
     screen.getByRole("button", { name: "Rust ツールチェーンのパスを指定" }),
@@ -237,7 +236,7 @@ it("パスを入力して保存すると、tool_paths を保存してから rede
 
 it("入力欄を空にして保存すると、null（自動検出）に戻す", async () => {
   stored.tool_paths.claude = "/x/claude";
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/home/me/.local/bin/claude");
   fireEvent.click(
     screen.getByRole("button", { name: "Claude Codeのパスを指定" }),
@@ -256,7 +255,7 @@ it("入力欄を空にして保存すると、null（自動検出）に戻す", 
 
 it("指定したパスが使われなかったときは、指定したパスが使えなかったことを表示する", async () => {
   stored.tool_paths.cargo = "/nowhere/cargo";
-  render(<SettingsScreen />);
+  renderSettings();
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("/nowhere/cargo");
   expect(alert).toHaveTextContent("使えませんでした");
@@ -271,7 +270,7 @@ it("指定したパスで見つからなかったときも、指定したパス�
     ...FOUND,
     claude: { status: "not_found", path: null, version: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("/nowhere/claude");
   expect(alert).toHaveTextContent("使えませんでした");
@@ -295,7 +294,7 @@ it("パスを保存できなかったときは、検出し直さず、そのこ�
     calls.push(command);
     return undefined;
   });
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/home/me/.cargo/bin/cargo");
   fireEvent.click(
     screen.getByRole("button", { name: "Rust ツールチェーンのパスを指定" }),
@@ -315,7 +314,7 @@ it("パスを保存できなかったときは、検出し直さず、そのこ�
 });
 
 it("「再検出」で redetect_tools を呼ぶ", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/home/me/.cargo/bin/cargo");
   fireEvent.click(screen.getByRole("button", { name: "Claude Codeを再検出" }));
   await waitFor(() => {
@@ -328,7 +327,7 @@ it("environment_updated で表示が更新される", async () => {
     ...FOUND,
     claude: { status: "not_found", path: null, version: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   await waitFor(() => {
     row("Claude Code").getByText("見つかりませんでした。");
   });
@@ -341,7 +340,7 @@ it("environment_updated で表示が更新される", async () => {
 });
 
 it("外部クレートの準備が ready のときは、準備できた日時を表示する", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   const crates = await waitFor(() => row("外部クレートの準備"));
   await waitFor(() => {
     crates.getByText(/準備できています/);
@@ -363,7 +362,7 @@ it("外部クレートの準備が preparing のときは、準備中と表示�
     ...FOUND,
     crates: { status: "preparing", prepared_at: null, error: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   await waitFor(() => {
     row("外部クレートの準備").getByText(/準備中です/);
   });
@@ -378,7 +377,7 @@ it("外部クレートの準備が failed のときは、エラーの内容と�
       error: "ネットワークに接続できません",
     },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   const crates = await waitFor(() => {
     const r = row("外部クレートの準備");
     r.getByRole("button", { name: "再試行" });
@@ -392,7 +391,7 @@ it("外部クレートの準備が failed のときは、エラーの内容と�
 });
 
 it("clang の検出したパスとバージョンと、自動で検出したことを表示する", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/usr/bin/clang");
   const clang = screen.getByRole("heading", {
     name: "C コンパイラ（clang）",
@@ -406,7 +405,7 @@ it("clang のバージョンが無いときは、パスを表示する", async (
     ...FOUND,
     clang: { status: "found", path: "/usr/bin/clang", version: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/usr/bin/clang");
   const clang = screen.getByRole("heading", {
     name: "C コンパイラ（clang）",
@@ -421,7 +420,7 @@ it("clang が見つからないときは、URL を開かずに xcode-select --in
     ...FOUND,
     clang: { status: "not_found", path: null, version: null },
   };
-  render(<SettingsScreen />);
+  renderSettings();
   await waitFor(() => {
     expect(screen.getByText("xcode-select --install")).toBeInTheDocument();
   });
@@ -431,7 +430,7 @@ it("clang が見つからないときは、URL を開かずに xcode-select --in
 });
 
 it("clang のパスを保存すると、tool_paths.clang を保存してから redetect_tools を呼ぶ", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await screen.findByText("/usr/bin/clang");
   fireEvent.click(
     screen.getByRole("button", { name: "C コンパイラ（clang）のパスを指定" }),
@@ -451,7 +450,7 @@ it("clang のパスを保存すると、tool_paths.clang を保存してから r
 
 it("指定した clang のパスが使えなかったときは、使えなかったことを表示する", async () => {
   stored.tool_paths.clang = "/nowhere/clang";
-  render(<SettingsScreen />);
+  renderSettings();
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("/nowhere/clang");
   expect(alert).toHaveTextContent("使えませんでした");
