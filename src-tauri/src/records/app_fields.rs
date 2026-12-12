@@ -1,8 +1,8 @@
 //! 終わった試行セッションの試行ログとレッスンの定義から、学習記録のアプリ管理フィールドと `record_id` を
 //! 計算する（spec/learning-record-and-analysis/record-file.md「ファイル名」「アプリ管理フィールド」、ADR 0292）。
 //!
-//! ファイルは読まない。`records/` にある学習記録のファイル名は、引数で受け取る。AI が出力した値は、記録ジョブが
-//! ここで計算した値に置き換える（置き換えは記録ジョブのタスク）。
+//! ファイルは読まない。`records/` にある学習記録のファイル名は、引数で受け取る。AI が出力した値は、記録ジョブ
+//! （[`super::job`]）が、ここで計算した値に置き換える。
 
 use chrono::{DateTime, FixedOffset, TimeDelta};
 use serde::Deserialize;

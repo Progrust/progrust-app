@@ -18,7 +18,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::runner::judge::{StdoutCase, parse_cases};
 
-/// 生成問題のレッスン ID の接頭辞。生成問題を開くのは M6 で作るので、いまは無いレッスンと同じに扱う。
+/// 生成問題のレッスン ID の接頭辞。生成問題を開くのは M7 で作るので、いまは無いレッスンと同じに扱う。
 const GENERATED_PREFIX: &str = "gen-";
 
 /// 教材のディレクトリ。

@@ -227,6 +227,8 @@
 * [ADR 0299](0299-read-learning-file-frontmatter-with-serde-saphyr.md) - 学習記録・分析ファイルの frontmatter（YAML）を、serde-saphyr の読む機能だけで読み、書き出しは YAML の crate に頼らずにアプリが決まった書き方で組み立てる
 * [ADR 0301](0301-records-with-unknown-element-ids-are-unreadable.md) - 学習記録の要素 ID の項目（elements.primary・elements.secondary・stumbles[].element・smooth_elements）に要素マスタに無い値がある記録を、解析できない記録とし、廃止した要素 ID は要素マスタにある値として通す
 * [ADR 0302](0302-record-session-log-keep-rules-and-diff-crate.md) - 記録セッションの試行ログの圧縮で、30 件を超える run・submit は決まりに当たるものだけを残してほかを省き、最後の提出は必ず残し、status の変化は省くものを含めた直前の run・submit と比べ、差分は similar で作る
+* [ADR 0303](0303-record-job-rerun-reuses-saved-record.md) - 記録ジョブの再実行で、同じ試行セッションの学習記録が records/ に既にあれば claude -p を呼ばずにその学習記録を使い、その学習記録の分析ジョブが無いときだけ登録する
+* [ADR 0304](0304-no-record-job-for-sessions-of-removed-lessons.md) - 教材に無いレッスン（教材の更新で消えたレッスン）の試行セッションは、終えるときに記録ジョブを登録せずに ended_at を書く
 
 # 演習問題生成
 

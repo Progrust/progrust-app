@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 use super::error::{CommandError, ErrorCode};
 use crate::attempts::SessionKind;
-use crate::completion::PassedCode;
+use crate::completion::{PassedCode, end_passed_session_of_app};
 use crate::content::{ContentDir, has_exercise};
 use crate::drafts::Draft;
 use crate::progress::{LessonProgress, ProgressSummary, now_string};
@@ -27,7 +27,7 @@ pub fn get_progress(
     Ok(ProgressSummary::new(&chapters, progress))
 }
 
-/// `open_lesson` の戻り値。生成問題は M6 で作るので、`generated` はいまは `null` を返す。
+/// `open_lesson` の戻り値。生成問題は M7 で作るので、`generated` はいまは `null` を返す。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OpenedLesson {
     /// 開始または継続した試行セッションの ID。動画のみのレッスンでは `None`。
@@ -73,7 +73,8 @@ pub fn open_lesson(
 
 /// 画面の操作（「レッスン一覧へ」「次のレッスンへ」、解説表示中の演習画面から別の画面へ移った）で、試行セッションを終える。
 /// そのレッスンの実行・テスト実行が動いていれば、止めて、`stopped` の `run` イベントを試行ログに追記し終えるまで待つ。
-/// その後、そのレッスンの未完了のセッションが正解済みのときだけ、下書きを消し、`ended_at` を書く。それ以外のときは何もしない。
+/// その後、そのレッスンの未完了のセッションが正解済みのときだけ、Rust のレッスンなら記録ジョブを登録し、下書きを消し、
+/// `ended_at` を書く。それ以外のときは何もしない。
 ///
 /// 実行が止まって追記し終えるのを待つので、async のコマンドにして、別のスレッドで行う（画面のスレッドを止めない）。
 #[tauri::command(rename_all = "snake_case")]
@@ -86,7 +87,7 @@ pub async fn end_session<R: Runtime>(
         // フロントエンドが先に stop_run を呼んでいても、止めた実行は、終える前のセッションに追記される
         // （spec/architecture/commands/progress.md「end_session」）。
         app.state::<Runs>().stop_lesson_run_and_wait(&lesson_id);
-        app.state::<AppDataDir>().end_passed_session(&lesson_id)?;
+        end_passed_session_of_app(&app, &lesson_id)?;
         Ok(())
     })
     .await

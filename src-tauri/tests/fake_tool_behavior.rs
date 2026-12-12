@@ -15,6 +15,7 @@ use std::{
 };
 
 use fake_tools::cargo_behavior::{cargo_calls, hanging_pid, set_behavior};
+use fake_tools::claude_job::job_result;
 use fake_tools::{FakeClang, FakeClaude, FakeRust, originals_dir, stream_json};
 use serde_json::Value;
 
@@ -481,6 +482,60 @@ fn claude_output_does_not_depend_on_env_vars() {
         );
         assert_eq!(fake.calls()[0].env, six_env_vars());
     }
+}
+
+/// 番号を付けたファイルで、その番号の呼び出しでだけ、出力と動きを変えられる。ほかの呼び出しは、番号を付けない
+/// ファイルのとおりに動く。番号は `--version` の呼び出しも数える。
+#[test]
+fn claude_output_and_hang_can_differ_per_call() {
+    let fake = FakeClaude::new();
+    fake.set_stdout(&stream_json::answer(&["いつもの回答"]));
+    fake.set_stdout_for_call(2, &job_result("2 回目の結果"));
+    fake.set_hang_for_call(3);
+
+    // 1 回目は `--version`。
+    assert!(run_version(&fake).status.success());
+    // 2 回目は、番号を付けた出力を返す。
+    let output = run_chat(&fake, &prompt());
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(stdout_text(&output), job_result("2 回目の結果"));
+    let lines = json_lines(stdout_text(&output));
+    assert_eq!(lines.len(), 3);
+    let result = lines.last().unwrap();
+    assert_eq!(
+        (&result["type"], &result["is_error"], &result["result"]),
+        (
+            &Value::from("result"),
+            &Value::from(false),
+            &Value::from("2 回目の結果")
+        )
+    );
+    // 3 回目は、いつもの出力を書いた後、止まる。
+    let mut child = spawn_claude(&fake, &chat_args(), Stdio::piped());
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(prompt().as_bytes())
+        .unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut first_line = String::new();
+    stdout.read_line(&mut first_line).unwrap();
+    assert_eq!(
+        first_line,
+        stream_json::answer(&["いつもの回答"])
+            .lines()
+            .next()
+            .unwrap()
+            .to_string()
+            + "\n"
+    );
+    assert_still_running_then_kill(&mut child);
+    // 4 回目は、番号を付けたものが無いので、いつもの出力を返して終わる。
+    let output = run_chat(&fake, &prompt());
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(stdout_text(&output), stream_json::answer(&["いつもの回答"]));
+    assert_eq!(fake.calls().len(), 4);
 }
 
 // ---- 偽の clang ----

@@ -8,6 +8,7 @@ use std::path::Path;
 
 use common::{LOCAL_URL, app, invoke};
 use progrust_lib::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatus};
+use progrust_lib::completion::end_all_passed_sessions_of_app;
 use progrust_lib::content::ContentDir;
 use progrust_lib::runner::runs::Runs;
 use progrust_lib::storage::AppDataDir;
@@ -1041,7 +1042,8 @@ fn restarting_the_app_ends_a_passed_session_that_was_not_ended() {
     let unpassed_before = fs::read(data.path().join("attempts/20261030T100000_v.json")).unwrap();
 
     // アプリの起動のときにすること。
-    let ended = AppDataDir::new(data.path()).end_all_passed_sessions();
+    let (app, window) = app_with(content.path(), data.path());
+    let ended = end_all_passed_sessions_of_app(app.handle());
     assert!(ended.errors.is_empty(), "{:?}", ended.errors);
     assert_eq!(ended.ended, ["20261030T090000_e"]);
 
@@ -1060,13 +1062,12 @@ fn restarting_the_app_ends_a_passed_session_that_was_not_ended() {
     assert!(draft_path(data.path(), "v").exists());
 
     // 次に開くと、新しいセッションが始まり、初期コードから始まる。
-    let (_app, window) = app_with(content.path(), data.path());
     let reopened = open_lesson(&window, "e").unwrap();
     assert_ne!(reopened["session_id"], "20261030T090000_e");
     assert_eq!(reopened["draft"], Value::Null);
 
     // もう一度起動しても、終えたセッションは変わらない。
-    let again = AppDataDir::new(data.path()).end_all_passed_sessions();
+    let again = end_all_passed_sessions_of_app(app.handle());
     assert!(again.ended.is_empty() && again.errors.is_empty());
     assert_eq!(saved_attempt(data.path(), "20261030T090000_e"), attempt);
 }
