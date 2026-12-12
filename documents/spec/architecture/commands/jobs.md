@@ -21,6 +21,7 @@ description: "ジョブの形（`jobs.json` のジョブの項目と、対象の
 
 - 引数: なし。
 - 戻り値: `{ jobs: ジョブ[] }`。`jobs.json` にあるジョブを、登録の古い順に並べる。
+- 設定画面のリセット（`reset_all`・`reset_analysis`）が戻ったあとに、画面が呼び直して、ジョブの一覧を作り直す（[学習記録・分析のコマンド](learning-record.md)）。
 
 ## retry_job
 
@@ -37,4 +38,5 @@ description: "ジョブの形（`jobs.json` のジョブの項目と、対象の
 
 - 内容: `{ job: ジョブ }`。状態が変わった後のジョブ。
 - ジョブを登録したときと、ジョブの状態が変わるたびに送る（[ジョブキュー（jobs.json）](../../claude-integration/job-queue.md) の「UI」）。
+- `jobs.json` からジョブが消えたとき（`reset_all`、`reset_analysis` で `pending` に戻るもの以外）は、`job_updated` を送らない。画面は、リセットのコマンドが成功して戻ったあとに `list_jobs` を呼び直す（[学習記録・分析のコマンド](learning-record.md)）。理由は [ADR 0309](../../../decisions/0309-refresh-job-list-after-reset.md)。
 - 問題生成の完了・失敗とジョブの失敗の通知（[画面の通知（トースト）](../../screens/notifications.md)）は、フロントエンドがこのイベントから出す。生成問題の完了は、`type` が `generate` のジョブの `status` が `done` になったことで分かる。生成問題を開くときのレッスン ID は `gen-{generation_id}` とする。

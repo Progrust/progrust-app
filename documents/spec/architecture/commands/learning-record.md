@@ -78,6 +78,7 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 - 引数: なし。
 - 戻り値: `null`。
 - 動作は [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」「リセット操作」に従う。
+- 戻りのあとに、画面は `list_jobs` を呼び直して、ジョブの一覧を作り直す（[ジョブのコマンドとイベント](jobs.md)「イベント」）。
 
 ## reset_all
 
@@ -86,3 +87,4 @@ description: "学習記録・分析のコマンド `get_dashboard`（トップ�
 - 引数: なし。
 - 戻り値: `null`。
 - 消すものと残すものは [設定画面と settings.json](../../screens/settings-screen.md)「設定項目」に、実行中のジョブの扱いは「リセット操作」に従う。
+- 戻りのあとに、画面は `list_jobs` を呼び直して、ジョブの一覧を作り直す（[ジョブのコマンドとイベント](jobs.md)「イベント」）。
