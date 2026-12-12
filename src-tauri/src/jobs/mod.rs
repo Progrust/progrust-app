@@ -1,8 +1,9 @@
 //! AI のジョブキュー（`jobs.json`。spec/claude-integration/job-queue.md）の型と読み書き、ジョブの登録、
 //! 次に実行するジョブの選び方、状態の移り変わり、再実行の待ち、手動の再実行、起動時の整えと保持期間。
 //!
-//! - ジョブの実行そのものは、ここでは行わない。実行する側が [`AppDataDir::pick_next_job`] で選び、終わったら
-//!   [`AppDataDir::complete_job`]・[`AppDataDir::fail_job`] で記録する。
+//! - ジョブの実行は、[`executor`] が行う。実行する側が [`AppDataDir::pick_next_job`] で選び、終わったら
+//!   [`AppDataDir::complete_job`]・[`AppDataDir::fail_job`] で記録する。フロントエンドに渡す形とイベント
+//!   `job_updated` は [`events`] にある。
 //! - `jobs.json` が読み込めないときは `.broken-{日時}` を付けて退避し、ジョブの無い状態で作り直す
 //!   （spec/architecture/data-locations.md「書き込みの規則」）。
 //! - `jobs.json` の「読んで、変えて、書く」は [`UPDATE_LOCK`] で 1 つずつ行う。書き込みは、一時ファイルに書いてから
@@ -20,6 +21,9 @@ use serde::{Deserialize, Serialize};
 use crate::claude::{ClaudeError, ErrorCategory};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::storage::{AppDataDir, StorageError};
+
+pub mod events;
+pub mod executor;
 
 /// `jobs.json` の、`{app_data_dir}` からの相対パス。
 const JOBS_FILE: &str = "jobs.json";

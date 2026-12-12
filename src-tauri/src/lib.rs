@@ -19,6 +19,7 @@ use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
 use environment::ToolSearch;
+use jobs::executor::{JobHandlers, SystemClock};
 use runner::RunnerDir;
 use runner::runs::Runs;
 use storage::AppDataDir;
@@ -37,6 +38,8 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::environment::get_environment_status,
             commands::environment::redetect_tools,
             commands::environment::retry_crate_preparation,
+            commands::jobs::list_jobs,
+            commands::jobs::retry_job,
             commands::learning_record::get_dashboard,
             commands::progress::end_session,
             commands::progress::get_passed_code,
@@ -92,6 +95,15 @@ pub fn run() {
                 app.handle(),
                 ToolSearch::from_process(configured_cargo, configured_claude, configured_clang),
             );
+            // ジョブを、別のスレッドで 1 件ずつ実行する。そのスレッドは、まず起動時の整え（前回の終了で running の
+            // まま残ったジョブを pending に戻し、保持期間を過ぎた done のジョブを消す）を、書けるまでやり直してから、
+            // ジョブを選ぶ。claude が見つかるまでは待つ（上の Environment を使う）。
+            // 種類ごとの処理は、まだ無い（記録・分析・再構築は M6 の別のタスクで、生成は M7 で差し込む）。
+            jobs::executor::start_executor(
+                app.handle(),
+                JobHandlers::new(),
+                std::sync::Arc::new(SystemClock),
+            );
             Ok(())
         })
         .build(app_context())
@@ -102,6 +114,9 @@ pub fn run() {
                 commands::run::stop_runs_on_exit(app);
                 // 回答中の質問の claude を止め、終わるまで待つ（最大で数秒）。chat_finished は送らない。
                 commands::chat::stop_chats_on_exit(app);
+                // 実行中のジョブの claude を止め、終わるまで待つ（最大で数秒）。ジョブは running のまま残し、
+                // 次の起動で pending に戻す。
+                jobs::executor::stop_jobs_on_exit(app);
                 // 動いている初回準備の cargo を止める。prepared.json は書かず、次回の起動でやり直す（ADR 0236）。
                 environment::preparation::stop_crate_preparation_on_exit(app);
                 end_sessions_on_exit(app);

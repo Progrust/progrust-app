@@ -290,16 +290,22 @@ pub(super) fn places<R: Runtime>(app: &AppHandle<R>) -> Result<(RunnerDir, Works
 
 /// 検出が終わっていれば、いまの環境の状態を `environment_updated` で送る。終わっていなければ送らない（検出の
 /// 終わりに送る）。送る順番をロックで守り、後に送ったものが、いつも新しい状態になるようにする。
+///
+/// ジョブの実行のスレッドも起こす。`claude` が見つかったら、待っていたジョブの実行を始める
+/// （spec/claude-integration/unavailable.md）。
 pub(super) fn notify<R: Runtime>(app: &AppHandle<R>, environment: &Environment) {
-    let _order = environment
-        .shared
-        .notify
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(status) = environment.status_if_detected() {
-        // 送れなくても（ウィンドウがまだ無いなど）、画面は get_environment_status で読む。
-        let _ = app.emit(ENVIRONMENT_UPDATED, status);
+    {
+        let _order = environment
+            .shared
+            .notify
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(status) = environment.status_if_detected() {
+            // 送れなくても（ウィンドウがまだ無いなど）、画面は get_environment_status で読む。
+            let _ = app.emit(ENVIRONMENT_UPDATED, status);
+        }
     }
+    crate::jobs::executor::wake(app);
 }
 
 impl Environment {

@@ -267,7 +267,7 @@ fn attempt_file(session_id: &str) -> String {
 }
 
 /// `session_id`（`{開始日時 YYYYMMDDTHHMMSS}_{lesson_id}`）の `lesson_id` の部分。形に合わないときは `None`。
-fn lesson_id_of(session_id: &str) -> Option<&str> {
+pub(crate) fn lesson_id_of(session_id: &str) -> Option<&str> {
     if !session_id.is_char_boundary(STAMP_LEN) {
         return None;
     }
