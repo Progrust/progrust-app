@@ -5,9 +5,11 @@ import { AppHeader, BareHeader } from "./AppHeader";
 import { getSettings, updateSettings } from "./commands/settings";
 import type { Settings } from "./commands/settings";
 import { ExerciseScreen } from "./exercise/ExerciseScreen";
+import { JobsProvider } from "./jobs/JobsProvider";
 import { HomeScreen } from "./home/HomeScreen";
 import { LessonsScreen } from "./lessons/LessonsScreen";
 import { OnboardingScreen } from "./onboarding/OnboardingScreen";
+import { ToastProvider } from "./notifications/Toasts";
 import { NavigationContext } from "./router";
 import type { Route } from "./router";
 import { SettingsScreen } from "./settings/SettingsScreen";
@@ -74,12 +76,16 @@ function MainApp() {
   const navigation = useMemo(() => ({ route, navigate: setRoute }), [route]);
   return (
     <NavigationContext value={navigation}>
-      <div
-        className={`app ${isFixedHeight(route) ? "app-window" : "app-page"}`}
-      >
-        <AppHeader />
-        <Screen route={route} />
-      </div>
+      <ToastProvider>
+        <JobsProvider>
+          <div
+            className={`app ${isFixedHeight(route) ? "app-window" : "app-page"}`}
+          >
+            <AppHeader />
+            <Screen route={route} />
+          </div>
+        </JobsProvider>
+      </ToastProvider>
     </NavigationContext>
   );
 }
