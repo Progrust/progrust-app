@@ -61,6 +61,9 @@ impl FakeClaude {
     }
 
     /// これまでの呼び出しで受け取ったもの。呼び出した順に並ぶ。
+    ///
+    /// 記録を書いている途中の呼び出し（ディレクトリはあるが `args` か `env` がまだ無いもの）は、
+    /// まだ記録されていないものとして、そこで数えるのをやめる。
     pub fn calls(&self) -> Vec<RecordedCall> {
         let mut calls = Vec::new();
         for number in 1.. {
@@ -68,7 +71,10 @@ impl FakeClaude {
             if !dir.is_dir() {
                 break;
             }
-            calls.push(RecordedCall::read(&dir));
+            match RecordedCall::read(&dir) {
+                Some(call) => calls.push(call),
+                None => break,
+            }
         }
         calls
     }
@@ -84,7 +90,9 @@ pub struct RecordedCall {
 }
 
 impl RecordedCall {
-    fn read(dir: &Path) -> Self {
+    /// 呼び出しの記録のディレクトリ `dir` を読む。`args` と `env` の両方が揃っていないとき
+    /// （記録を書いている途中のとき）は `None` を返す。`stdin` は、あれば読み、無ければ `None`。
+    fn read(dir: &Path) -> Option<Self> {
         let read = |name: &str| -> Option<String> {
             let path = dir.join(name);
             let bytes = fs::read(&path).ok()?;
@@ -97,18 +105,18 @@ impl RecordedCall {
             assert_eq!(items.pop().as_deref(), Some(""), "記録が NUL で終わらない");
             items
         };
-        let args = split(read("args").expect("引数の記録が無い"));
-        let env = split(read("env").expect("環境変数の記録が無い"))
+        let args = split(read("args")?);
+        let env = split(read("env")?)
             .into_iter()
             .map(|item| {
                 let (name, value) = item.split_once('=').expect("環境変数の記録の形が違う");
                 (name.to_string(), value.to_string())
             })
             .collect();
-        Self {
+        Some(Self {
             args,
             env,
             stdin: read("stdin"),
-        }
+        })
     }
 }
