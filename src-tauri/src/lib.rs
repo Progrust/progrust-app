@@ -1,3 +1,4 @@
+pub mod analysis;
 pub mod attempts;
 pub mod chat;
 pub mod claude;

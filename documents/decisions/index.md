@@ -39,6 +39,7 @@
 * [ADR 0271](0271-do-not-detect-clang-without-command-line-tools.md) - Command Line Tools が入っていない Mac で、導入のダイアログを出さずに clang の有無を確かめる手順は用意せず、clang の検出は作者の Mac（Command Line Tools が入っている）で動けばよいとする
 * [ADR 0296](0296-open-each-unreadable-record-in-os.md) - 設定画面の「読み込めない学習記録」から、記録を 1 件ずつ OS の既定アプリで開けるように、open_in_os に開く対象 record を足し、records/ の直下にある .md のファイルの名前だけを受け付ける
 * [ADR 0300](0300-stage-record-templates-in-build-script.md) - 同梱する学習記録・分析のテンプレートを、ビルドスクリプトが documents/spec/learning-record-and-analysis/templates/ の 2 つの .md.tmpl だけを .tmpl を取った名前で src-tauri/gen/bundled/templates/ に写し、Tauri がそれを {app_resources}/templates/ に入れる
+* [ADR 0305](0305-name-and-prune-analysis-history-files.md) - 分析ファイルの旧版は、analysis.md を動かさずに中身を写して history/ に作り、同じ名前があるときは .md の前に -2、-3… を付け、直近 20 件を残すときは名前の日時と番号で新しさを比べ、形に合わない名前のファイルは数えず消さない
 
 # 教材データ形式
 

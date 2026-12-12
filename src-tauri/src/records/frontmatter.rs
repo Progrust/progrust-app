@@ -120,8 +120,45 @@ fn fence_of(line: &str) -> Option<(char, usize)> {
 /// 本文の見出しの行（`## {name}`）を、コードブロックの外から集める。
 pub fn headings(body: &str, level: usize) -> Vec<String> {
     let marker = format!("{} ", "#".repeat(level));
+    marked_lines(body)
+        .into_iter()
+        .filter(|(_, outside)| *outside)
+        .filter_map(|(line, _)| line.strip_prefix(&marker))
+        .map(|text| text.trim().to_string())
+        .collect()
+}
+
+/// 本文の、見出しの行 `## {name}`（コードブロックの外のもの）の次の行から、次の `#` か `##` の見出しの行
+/// （コードブロックの外のもの）の前までを返す。`###` 以下の見出しは、セクションに含める。前後の空の行は除く。
+/// その見出しが無いときは `None` を返す。
+pub fn section(body: &str, name: &str) -> Option<String> {
+    let lines = marked_lines(body);
+    let is_top_heading = |line: &str| line.starts_with("# ") || line.starts_with("## ");
+    let start = lines.iter().position(|(line, outside)| {
+        *outside
+            && line
+                .strip_prefix("## ")
+                .is_some_and(|text| text.trim() == name)
+    })?;
+    let rest = &lines[start + 1..];
+    let end = rest
+        .iter()
+        .position(|(line, outside)| *outside && is_top_heading(line))
+        .unwrap_or(rest.len());
+    let content: Vec<&str> = rest[..end].iter().map(|(line, _)| *line).collect();
+    let first = content.iter().position(|line| !line.trim().is_empty());
+    let last = content.iter().rposition(|line| !line.trim().is_empty());
+    Some(match (first, last) {
+        (Some(first), Some(last)) => content[first..=last].join("\n"),
+        _ => String::new(),
+    })
+}
+
+/// 本文の行ごとに、行（改行を除く）と、その行がコードブロックの外の行かどうかを返す。フェンスの行は、
+/// コードブロックの中の行とする。
+fn marked_lines(body: &str) -> Vec<(&str, bool)> {
     let mut fence: Option<(char, usize)> = None;
-    let mut found = Vec::new();
+    let mut marked = Vec::new();
     for line in body.lines() {
         let trimmed = line.trim();
         if let Some((c, length)) = fence {
@@ -131,17 +168,28 @@ pub fn headings(body: &str, level: usize) -> Vec<String> {
             {
                 fence = None;
             }
+            marked.push((line, false));
             continue;
         }
         if let Some(opening) = fence_of(trimmed) {
             fence = Some(opening);
+            marked.push((line, false));
             continue;
         }
-        if let Some(text) = line.strip_prefix(&marker) {
-            found.push(text.trim().to_string());
-        }
+        marked.push((line, true));
     }
-    found
+    marked
+}
+
+/// YAML の二重引用符の文字列。JSON の文字列の書き方は、YAML の二重引用符の文字列としても同じ値に読める。
+pub fn quoted(value: &str) -> String {
+    serde_json::to_string(value).expect("文字列は JSON にできる")
+}
+
+/// 文字列の、YAML のフロー形式の配列（`["a", "b"]`。空なら `[]`）。
+pub fn quoted_list(values: &[String]) -> String {
+    let items: Vec<String> = values.iter().map(|value| quoted(value)).collect();
+    format!("[{}]", items.join(", "))
 }
 
 /// frontmatter を YAML として読み、項目の表（マッピング）を返す。`first_line` は frontmatter の 1 行目が

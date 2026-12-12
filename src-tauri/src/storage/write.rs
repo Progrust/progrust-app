@@ -18,10 +18,20 @@ impl AppDataDir {
         relative: impl AsRef<Path>,
         contents: &str,
     ) -> Result<(), StorageError> {
+        self.write_bytes(relative, contents.as_bytes())
+    }
+
+    /// `{app_data_dir}` からの相対パス `relative` のファイルに、バイト列をそのまま書く（UTF-8 でないかもしれない
+    /// ファイルの写しなど）。
+    pub fn write_bytes(
+        &self,
+        relative: impl AsRef<Path>,
+        contents: &[u8],
+    ) -> Result<(), StorageError> {
         let path = self.path(relative)?;
         let lock = self.lock_file(&path);
         let _guard = lock.hold();
-        write_atomic(&path, contents.as_bytes())
+        write_atomic(&path, contents)
     }
 
     /// `{app_data_dir}` からの相対パス `relative` のファイルに、`value` を JSON で書く。
