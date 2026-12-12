@@ -1,16 +1,19 @@
 //! 学習記録・分析のコマンド（spec/architecture/commands/learning-record.md）。
 
+use chrono::Local;
 use serde::Serialize;
 use tauri::State;
 
 use super::error::CommandError;
+use crate::analysis::{LoadedAnalysis, read_analysis};
 use crate::content::ContentDir;
-use crate::dashboard::Dashboard;
+use crate::dashboard::{Analysis, Dashboard};
 use crate::records::{UnreadableRecord, list_records};
 use crate::storage::AppDataDir;
 
-/// トップページの、次にやるべきレッスンと、完了数と、章ごとの完了率を返す。
-/// 分析に関する項目は M6 で作る。それまでは、学習記録がない状態（`none`）を返す。
+/// トップページの、次にやるべきレッスンと、完了数と、章ごとの完了率と、分析に関する項目を返す。
+/// 分析に関する項目は、分析ファイルと学習記録から、呼んだ日の日付（現地時刻）で作る。学習記録がまだ分析に入って
+/// いないとき（`none`）と、`analysis.md` を解析できないとき（`unreadable`）は、学習記録と要素マスタを読まない。
 #[tauri::command(rename_all = "snake_case")]
 pub fn get_dashboard(
     data_dir: State<'_, AppDataDir>,
@@ -18,7 +21,18 @@ pub fn get_dashboard(
 ) -> Result<Dashboard, CommandError> {
     let chapters = content.list_chapters()?;
     let progress = data_dir.read_progress()?;
-    Ok(Dashboard::new(&chapters, &progress))
+    let analysis = match read_analysis(&data_dir)? {
+        LoadedAnalysis::Missing => Analysis::none(),
+        LoadedAnalysis::Unreadable(_) => Analysis::unreadable(),
+        LoadedAnalysis::Readable(file) if file.app.based_on_records == 0 => Analysis::none(),
+        LoadedAnalysis::Readable(file) => {
+            let elements = content.elements()?;
+            let list = list_records(&data_dir, &elements)?;
+            let records = list.records.iter().map(|listed| &listed.record);
+            Analysis::ok(&file, records, &elements, Local::now().date_naive())
+        }
+    };
+    Ok(Dashboard::new(&chapters, &progress, analysis))
 }
 
 /// `list_unreadable_records` の戻り値。

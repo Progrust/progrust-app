@@ -391,3 +391,200 @@ fn unreadable_records_are_returned_with_reasons() {
         );
     }
 }
+
+// --- get_dashboard の分析に関する項目 ---
+
+fn empty_analysis() -> Value {
+    json!({
+        "state": "none", "weak_elements": [], "review_due_elements": [], "regressed_elements": [],
+        "last_4_weeks": [], "summary_md": null,
+    })
+}
+
+/// 分析ファイル。要素は `ownership.move` だけ。`level` 2・`last_practiced` 2020-01-01 で、保存した `review_due` は
+/// わざと `false` にする（トップページは保存した値を使わず、呼んだ日で計算し直す）。
+fn analysis_file(based_on_records: u64, body: &str) -> String {
+    format!(
+        "---
+schema_version: 1
+updated_at: \"2020-01-02T10:00:00+09:00\"
+based_on_records: {based_on_records}
+last_record_id: \"2020-01-01_ch04-04_01\"
+last_job_id:
+activity:
+  total_records: 1
+  total_active_minutes: 18
+  last_4_weeks: [0, 0, 0, 7]
+  last_studied: 2020-01-01
+elements:
+  ownership.move:
+    level: 2
+    level_reason: \"\"
+    base_level: 2
+    provisional: false
+    previous_level: null
+    regressed: false
+    trend: stable
+    practice_count: 1
+    stumble_count: 1
+    last_practiced: 2020-01-01
+    last_stumbled: 2020-01-01
+    recurring_patterns: []
+    review_due: false
+focus_recommendation: []
+recommended_difficulty: 1
+---
+{body}"
+    )
+}
+
+const ANALYSIS_BODY: &str = "
+# 学習分析
+
+## 総評
+
+所有権でよく間違えます。
+
+## 苦手分野
+";
+
+/// 2020 年の学習記録（`ownership.move` が主要素）。
+fn old_record() -> String {
+    READABLE_RECORD
+        .replace("2026-10-31T13:02:00+09:00", "2020-01-01T13:02:00+09:00")
+        .replace("2026-10-31T13:25:00+09:00", "2020-01-01T13:25:00+09:00")
+}
+
+#[test]
+fn a_c_lesson_attempt_without_a_learning_record_leaves_the_analysis_none() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    // C のレッスンに正解した試行ログ。学習記録（`records/`）と `analysis.md` は、まだ無い。
+    write(
+        data.path(),
+        "attempts/20261031T130000_c01-1.json",
+        &json!({
+            "schema_version": 1, "session_id": "20261031T130000_c01-1", "lesson_id": "c01-1",
+            "kind": "lesson", "difficulty": null,
+            "started_at": "2026-10-31T13:00:00+09:00", "passed_at": "2026-10-31T13:10:00+09:00",
+            "ended_at": null,
+            "events": [{ "type": "submit", "at": "2026-10-31T13:10:00+09:00",
+                "files": { "main.c": "int main(void) { return 0; }\n" },
+                "result": { "status": "passed", "error_codes": [], "passed": 1, "total": 1,
+                            "failed_cases": [], "stderr": "" } }],
+        })
+        .to_string(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    assert_eq!(get_dashboard(&window)["analysis"], empty_analysis());
+}
+
+#[test]
+fn an_analysis_based_on_no_records_is_none() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    write(
+        data.path(),
+        "analysis/analysis.md",
+        &analysis_file(0, ANALYSIS_BODY),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    assert_eq!(get_dashboard(&window)["analysis"], empty_analysis());
+}
+
+#[test]
+fn an_unreadable_analysis_file_gives_the_unreadable_state_with_empty_values() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    write(
+        data.path(),
+        "analysis/analysis.md",
+        &analysis_file(1, ANALYSIS_BODY).replace("based_on_records: 1", "based_on_records: 1: 2"),
+    );
+    write(
+        data.path(),
+        "records/2020-01-01_ch04-04_01.md",
+        &old_record(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    let mut expected = empty_analysis();
+    expected["state"] = json!("unreadable");
+    assert_eq!(get_dashboard(&window)["analysis"], expected);
+}
+
+#[test]
+fn a_readable_analysis_is_shown_with_the_review_due_and_pace_of_the_day() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    // 保存したのは 2020 年。今日までに日がたっているので、保存した `review_due: false` ではなく、`true` になる。
+    // 保存した `last_4_weeks` の `[0, 0, 0, 7]` ではなく、記録から数え直した値（今日の週に記録は無い）になる。
+    write(
+        data.path(),
+        "analysis/analysis.md",
+        &analysis_file(1, ANALYSIS_BODY),
+    );
+    write(
+        data.path(),
+        "records/2020-01-01_ch04-04_01.md",
+        &old_record(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    let element = json!({
+        "id": "ownership.move", "name": "所有権のムーブ", "chapter_id": "ch01",
+        "level": 2, "provisional": false,
+    });
+    assert_eq!(
+        get_dashboard(&window)["analysis"],
+        json!({
+            "state": "ok",
+            "weak_elements": [element],
+            "review_due_elements": [element],
+            "regressed_elements": [],
+            "last_4_weeks": [0, 0, 0, 0],
+            "summary_md": "所有権でよく間違えます。",
+        })
+    );
+}
+
+#[test]
+fn the_pace_counts_the_records_of_this_week() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    write(
+        data.path(),
+        "analysis/analysis.md",
+        &analysis_file(1, ANALYSIS_BODY),
+    );
+    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    write(
+        data.path(),
+        "records/now.md",
+        &READABLE_RECORD
+            .replace("2026-10-31T13:02:00+09:00", &now)
+            .replace("2026-10-31T13:25:00+09:00", &now),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    let analysis = get_dashboard(&window)["analysis"].clone();
+    assert_eq!(analysis["last_4_weeks"], json!([0, 0, 0, 1]));
+}
+
+#[test]
+fn an_element_missing_from_the_master_is_not_listed() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    write(
+        data.path(),
+        "analysis/analysis.md",
+        &analysis_file(1, ANALYSIS_BODY).replace("  ownership.move:", "  ownership.gone:"),
+    );
+    write(
+        data.path(),
+        "records/2020-01-01_ch04-04_01.md",
+        &old_record(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    let analysis = get_dashboard(&window)["analysis"].clone();
+    assert_eq!(analysis["state"], "ok");
+    assert_eq!(analysis["weak_elements"], json!([]));
+    assert_eq!(analysis["review_due_elements"], json!([]));
+}
