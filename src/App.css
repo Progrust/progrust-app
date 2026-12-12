@@ -57,3 +57,32 @@ body,
   margin: 0;
   font-size: 13px;
 }
+
+/* ヘッダー右端のジョブ数と、その下に開くポップオーバー（ボタンの右端に揃える）。 */
+.app-jobs {
+  position: relative;
+}
+
+.app-jobs-pop {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + var(--space-8));
+  right: 0;
+}
+
+/* 画面右下に積むトースト。下から上へ 10px 間隔で並べる。 */
+.app-toasts {
+  position: fixed;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-10);
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.app-toasts > * {
+  pointer-events: auto;
+}
