@@ -5,8 +5,8 @@ mod claude;
 mod common;
 
 use std::fs;
-use std::path::Path;
-
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use claude::FakeClaude;
@@ -14,7 +14,7 @@ use common::{LOCAL_URL, TEST_APP_VERSION, app, invoke};
 use progrust_lib::claude::{ClaudeEnv, ENV_VAR_NAMES};
 use progrust_lib::commands::error::ErrorCode;
 use progrust_lib::commands::settings::{
-    CONNECTION_TEST_PROMPT, CONNECTION_TEST_SYSTEM_PROMPT, CONNECTION_TEST_TIME_LIMIT,
+    CONNECTION_TEST_PROMPT, CONNECTION_TEST_SYSTEM_PROMPT, CONNECTION_TEST_TIME_LIMIT, PathOpener,
     run_connection_test,
 };
 use progrust_lib::environment::{ClaudeTool, DetectedTools, Environment};
@@ -534,4 +534,257 @@ fn the_command_without_claude_is_claude_unavailable() {
     app.manage(Environment::detected(DetectedTools::default()));
     let error = invoke(&window, LOCAL_URL, "test_claude_connection", json!({})).unwrap_err();
     assert_eq!(error["code"], json!("claude_unavailable"));
+}
+
+// ---- open_in_os ----
+
+/// `open_in_os` が開こうとしたパスを記録する。実際には開かない。
+#[derive(Clone, Default)]
+struct OpenedPaths(Arc<Mutex<Vec<PathBuf>>>);
+
+impl OpenedPaths {
+    fn get(&self) -> Vec<PathBuf> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+/// 開く処理を、開こうとしたパスを記録するだけの処理に差し替えたアプリ。`failure` を渡すと、開くのに失敗する。
+fn app_with_opener(
+    root: &Path,
+    failure: Option<&'static str>,
+) -> (App<MockRuntime>, WebviewWindow<MockRuntime>, OpenedPaths) {
+    let (app, window) = app_with_data_dir(root);
+    let opened = OpenedPaths::default();
+    let recorded = opened.clone();
+    app.manage(PathOpener::new(move |path| {
+        recorded.0.lock().unwrap().push(path.to_path_buf());
+        match failure {
+            Some(message) => Err(message.to_string()),
+            None => Ok(()),
+        }
+    }));
+    (app, window, opened)
+}
+
+fn open(
+    window: &WebviewWindow<MockRuntime>,
+    target: &str,
+    file_name: Value,
+) -> Result<Value, Value> {
+    invoke(
+        window,
+        LOCAL_URL,
+        "open_in_os",
+        json!({ "target": target, "file_name": file_name }),
+    )
+}
+
+/// 開く対象を、すべて作る（`records/` に学習記録 1 件、`analysis/analysis.md`、`logs/`）。
+fn create_open_targets(root: &Path) {
+    fs::create_dir_all(root.join("records")).unwrap();
+    fs::write(root.join("records/rec-1.md"), "記録").unwrap();
+    fs::create_dir_all(root.join("analysis")).unwrap();
+    fs::write(root.join("analysis/analysis.md"), "分析").unwrap();
+    fs::create_dir_all(root.join("logs")).unwrap();
+}
+
+#[test]
+fn open_in_os_opens_each_target_path() {
+    let temp = tempfile::tempdir().unwrap();
+    create_open_targets(temp.path());
+    let (_app, window, opened) = app_with_opener(temp.path(), None);
+
+    assert_eq!(open(&window, "records", json!(null)), Ok(json!(null)));
+    assert_eq!(open(&window, "record", json!("rec-1.md")), Ok(json!(null)));
+    assert_eq!(open(&window, "analysis", json!(null)), Ok(json!(null)));
+    assert_eq!(open(&window, "logs", json!(null)), Ok(json!(null)));
+    // `file_name` を省いても `null` と同じ。
+    assert_eq!(
+        invoke(
+            &window,
+            LOCAL_URL,
+            "open_in_os",
+            json!({ "target": "logs" })
+        ),
+        Ok(json!(null))
+    );
+
+    let root = temp.path();
+    assert_eq!(
+        opened.get(),
+        [
+            root.join("records"),
+            root.join("records/rec-1.md"),
+            root.join("analysis/analysis.md"),
+            root.join("logs"),
+            root.join("logs"),
+        ]
+    );
+}
+
+/// `record` の `file_name` に、パスの区切りを含む名前、`.` で始まる名前、`.md` で終わらない名前を渡すと
+/// `invalid_argument` になり、開かない。`records/` に同じ名前のファイルがあっても、`records/` が無くても同じ。
+#[test]
+fn open_in_os_rejects_record_file_names_that_break_the_rules() {
+    let invalid_names = [
+        "../x.md",
+        "a/b.md",
+        "/etc/x.md",
+        "..\\x.md",
+        ".hidden.md",
+        ".md",
+        "..md",
+        "rec-1.txt",
+        "rec-1.md.bak",
+        "rec-1",
+        "",
+    ];
+    for with_files in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        if with_files {
+            create_open_targets(temp.path());
+            fs::write(temp.path().join("records/.hidden.md"), "").unwrap();
+            fs::write(temp.path().join("records/rec-1.txt"), "").unwrap();
+            fs::write(temp.path().join("x.md"), "").unwrap();
+        }
+        let (_app, window, opened) = app_with_opener(temp.path(), None);
+        for name in invalid_names {
+            let error = open(&window, "record", json!(name)).unwrap_err();
+            assert_eq!(error["code"], json!("invalid_argument"), "{name:?}");
+        }
+        // `record` で `file_name` が無いときも `invalid_argument`。
+        let error = open(&window, "record", json!(null)).unwrap_err();
+        assert_eq!(error["code"], json!("invalid_argument"));
+        assert_eq!(opened.get(), Vec::<PathBuf>::new());
+    }
+}
+
+/// `records/` の直下に無い名前は `not_found` になり、開かない。同じ名前のディレクトリ、ほかの場所のファイル、
+/// 大文字・小文字だけが違う名前も、直下のファイルの名前と一致しないので `not_found`。
+#[test]
+fn open_in_os_record_not_in_records_is_not_found() {
+    let temp = tempfile::tempdir().unwrap();
+    create_open_targets(temp.path());
+    fs::create_dir(temp.path().join("records/dir.md")).unwrap();
+    fs::create_dir_all(temp.path().join("records/sub")).unwrap();
+    fs::write(temp.path().join("records/sub/nested.md"), "").unwrap();
+    fs::write(temp.path().join("outside.md"), "").unwrap();
+    let (_app, window, opened) = app_with_opener(temp.path(), None);
+    for name in [
+        "missing.md",
+        "dir.md",
+        "nested.md",
+        "outside.md",
+        "REC-1.md",
+    ] {
+        let error = open(&window, "record", json!(name)).unwrap_err();
+        assert_eq!(error["code"], json!("not_found"), "{name:?}");
+    }
+    assert_eq!(opened.get(), Vec::<PathBuf>::new());
+
+    // `records/` が無いときも `not_found`。
+    let empty = tempfile::tempdir().unwrap();
+    let (_app, window, opened) = app_with_opener(empty.path(), None);
+    let error = open(&window, "record", json!("rec-1.md")).unwrap_err();
+    assert_eq!(error["code"], json!("not_found"));
+    assert_eq!(opened.get(), Vec::<PathBuf>::new());
+}
+
+/// `records/` の中の、ほかの場所を指すシンボリックリンクは、直下のファイルではないので開かない。
+#[cfg(unix)]
+#[test]
+fn open_in_os_record_does_not_follow_symlinks() {
+    let temp = tempfile::tempdir().unwrap();
+    create_open_targets(temp.path());
+    fs::write(temp.path().join("outside.md"), "").unwrap();
+    std::os::unix::fs::symlink(
+        temp.path().join("outside.md"),
+        temp.path().join("records/link.md"),
+    )
+    .unwrap();
+    let (_app, window, opened) = app_with_opener(temp.path(), None);
+    let error = open(&window, "record", json!("link.md")).unwrap_err();
+    assert_eq!(error["code"], json!("not_found"));
+    assert_eq!(opened.get(), Vec::<PathBuf>::new());
+}
+
+/// `record` 以外の `target` で `file_name` を渡すと `invalid_argument` になり、開かない。
+/// 開く対象が無くても、`not_found` より先に `invalid_argument` になる。
+#[test]
+fn open_in_os_rejects_file_name_for_other_targets() {
+    for with_files in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        if with_files {
+            create_open_targets(temp.path());
+        }
+        let (_app, window, opened) = app_with_opener(temp.path(), None);
+        for target in ["records", "analysis", "logs"] {
+            for name in ["rec-1.md", ""] {
+                let error = open(&window, target, json!(name)).unwrap_err();
+                assert_eq!(
+                    error["code"],
+                    json!("invalid_argument"),
+                    "{target} {name:?}"
+                );
+            }
+        }
+        assert_eq!(opened.get(), Vec::<PathBuf>::new());
+    }
+}
+
+/// 決まった対象でない `target` は `invalid_argument` になり、開かない。
+#[test]
+fn open_in_os_rejects_unknown_targets() {
+    let temp = tempfile::tempdir().unwrap();
+    create_open_targets(temp.path());
+    let (_app, window, opened) = app_with_opener(temp.path(), None);
+    for target in [
+        "",
+        "Records",
+        "settings",
+        "../records",
+        "/etc",
+        "analysis/analysis.md",
+    ] {
+        let error = open(&window, target, json!(null)).unwrap_err();
+        assert_eq!(error["code"], json!("invalid_argument"), "{target:?}");
+    }
+    assert_eq!(opened.get(), Vec::<PathBuf>::new());
+}
+
+/// 開く対象（`records/`・`analysis.md`・`logs/`）が無いときは `not_found` になり、開かない。
+/// 種類が違うもの（`records` という名前のファイル、`analysis.md` という名前のディレクトリなど）も、無いものとする。
+#[test]
+fn open_in_os_missing_targets_are_not_found() {
+    let temp = tempfile::tempdir().unwrap();
+    let (_app, window, opened) = app_with_opener(temp.path(), None);
+    for target in ["records", "analysis", "logs"] {
+        let error = open(&window, target, json!(null)).unwrap_err();
+        assert_eq!(error["code"], json!("not_found"), "{target}");
+    }
+
+    let wrong_kinds = tempfile::tempdir().unwrap();
+    fs::write(wrong_kinds.path().join("records"), "").unwrap();
+    fs::create_dir_all(wrong_kinds.path().join("analysis/analysis.md")).unwrap();
+    fs::write(wrong_kinds.path().join("logs"), "").unwrap();
+    let (_app, wrong_window, wrong_opened) = app_with_opener(wrong_kinds.path(), None);
+    for target in ["records", "analysis", "logs"] {
+        let error = open(&wrong_window, target, json!(null)).unwrap_err();
+        assert_eq!(error["code"], json!("not_found"), "{target}");
+    }
+
+    assert_eq!(opened.get(), Vec::<PathBuf>::new());
+    assert_eq!(wrong_opened.get(), Vec::<PathBuf>::new());
+}
+
+/// OS が開けなかったときは `io_error` になり、原因を `detail` に入れる。
+#[test]
+fn open_in_os_failure_to_open_is_io_error() {
+    let temp = tempfile::tempdir().unwrap();
+    create_open_targets(temp.path());
+    let (_app, window, opened) = app_with_opener(temp.path(), Some("開くアプリが無い"));
+    let error = open(&window, "analysis", json!(null)).unwrap_err();
+    assert_eq!(error["code"], json!("io_error"));
+    assert_eq!(error["detail"], json!("開くアプリが無い"));
+    assert_eq!(opened.get(), [temp.path().join("analysis/analysis.md")]);
 }

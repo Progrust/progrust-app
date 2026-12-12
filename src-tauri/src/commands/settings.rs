@@ -1,6 +1,6 @@
 //! 設定のコマンド（spec/architecture/commands/settings.md）。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -8,8 +8,10 @@ use serde_json::Value;
 use tauri::{AppHandle, PackageInfo, Runtime, State};
 
 use super::error::{CommandError, ErrorCode};
+use crate::analysis::ANALYSIS_FILE;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeError, ClaudeOutcome, ClaudeRequest};
 use crate::environment::{ClaudeTool, Environment};
+use crate::records::RECORDS_DIR;
 use crate::settings::Settings;
 use crate::storage::AppDataDir;
 
@@ -143,6 +145,180 @@ pub fn update_settings(
     let settings = Settings::from_argument(settings)?;
     data_dir.write_settings(&settings)?;
     Ok(settings)
+}
+
+/// アプリのログのディレクトリ（`{app_data_dir}` からの相対パス。spec/architecture/data-locations.md）。
+pub const LOGS_DIR: &str = "logs";
+
+/// パスを OS の既定アプリで開く処理。アプリでは [`PathOpener::system`] を Tauri の状態に置き、テストでは、実際には
+/// 開かない処理に差し替える。
+///
+/// `app_builder` では置かない（`manage` は、既に置いた型を置き換えないので、テストで差し替えられなくなる）。
+pub struct PathOpener {
+    open: Box<OpenPath>,
+}
+
+/// パスを開き、失敗したときは原因の説明を返す処理。
+type OpenPath = dyn Fn(&Path) -> Result<(), String> + Send + Sync;
+
+impl PathOpener {
+    /// `open` でパスを開く。失敗したときは、原因の説明を返す。
+    pub fn new(open: impl Fn(&Path) -> Result<(), String> + Send + Sync + 'static) -> Self {
+        Self {
+            open: Box::new(open),
+        }
+    }
+
+    /// `tauri-plugin-opener` で、OS の既定アプリで開く。
+    pub fn system() -> Self {
+        Self::new(|path| {
+            tauri_plugin_opener::open_path(path, None::<&str>).map_err(|error| error.to_string())
+        })
+    }
+
+    fn open(&self, path: &Path) -> Result<(), String> {
+        (self.open)(path)
+    }
+}
+
+/// `open_in_os` で開く対象（spec/architecture/commands/settings.md「open_in_os」）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OpenTarget {
+    Records,
+    Record,
+    Analysis,
+    Logs,
+}
+
+impl OpenTarget {
+    fn parse(target: &str) -> Result<Self, CommandError> {
+        match target {
+            "records" => Ok(Self::Records),
+            "record" => Ok(Self::Record),
+            "analysis" => Ok(Self::Analysis),
+            "logs" => Ok(Self::Logs),
+            _ => Err(open_invalid_argument(format!(
+                "target が records・record・analysis・logs のどれでもない: {target:?}"
+            ))),
+        }
+    }
+}
+
+/// `target` と `file_name` を検査し、開くパスを返す。任意のパスは受け付けない。
+///
+/// 確かめる順は、引数の形（`invalid_argument`）→ 開く対象があるか（`not_found`）。`record` の `file_name` は、
+/// パスの区切りを含まず、`.` で始まらず、`.md` で終わり、`records/` の直下にあるファイルの名前と一致するものだけを
+/// 受け付ける（ADR 0296）。一致は、`records/` の一覧（`.` で始まる名前、ディレクトリ、シンボリックリンクを含まない）
+/// の名前と比べて確かめる。
+fn resolve_open_target(
+    data_dir: &AppDataDir,
+    target: &str,
+    file_name: Option<&str>,
+) -> Result<PathBuf, CommandError> {
+    let target = OpenTarget::parse(target)?;
+    if target != OpenTarget::Record
+        && let Some(file_name) = file_name
+    {
+        return Err(open_invalid_argument(format!(
+            "target が record でないのに file_name がある: {file_name:?}"
+        )));
+    }
+    match target {
+        OpenTarget::Record => {
+            let Some(file_name) = file_name else {
+                return Err(open_invalid_argument(
+                    "target が record なのに file_name が null",
+                ));
+            };
+            if !is_record_file_name(file_name) {
+                return Err(open_invalid_argument(format!(
+                    "学習記録のファイル名にできない名前: {file_name:?}"
+                )));
+            }
+            let listed = data_dir.list_file_names(RECORDS_DIR, ".md")?;
+            if !listed.iter().any(|name| name == file_name) {
+                return Err(open_not_found(
+                    "この学習記録はありません。",
+                    format!("{RECORDS_DIR}/{file_name} が無い"),
+                ));
+            }
+            Ok(data_dir.path(format!("{RECORDS_DIR}/{file_name}"))?)
+        }
+        OpenTarget::Records => existing(
+            data_dir.path(RECORDS_DIR)?,
+            Kind::Dir,
+            "学習記録のフォルダがありません。",
+        ),
+        OpenTarget::Analysis => existing(
+            data_dir.path(ANALYSIS_FILE)?,
+            Kind::File,
+            "分析ファイルがありません。",
+        ),
+        OpenTarget::Logs => existing(
+            data_dir.path(LOGS_DIR)?,
+            Kind::Dir,
+            "ログのフォルダがありません。",
+        ),
+    }
+}
+
+/// `file_name` が、学習記録のファイル名の条件（パスの区切りを含まない、`.` で始まらない、`.md` で終わる）を満たすか。
+fn is_record_file_name(file_name: &str) -> bool {
+    !file_name.contains(['/', '\\']) && !file_name.starts_with('.') && file_name.ends_with(".md")
+}
+
+/// 開く対象の種類。
+enum Kind {
+    File,
+    Dir,
+}
+
+/// `path` が `kind` の種類であれば、そのまま返す。無いとき（種類が違うときを含む）は `not_found`。
+fn existing(path: PathBuf, kind: Kind, message: &str) -> Result<PathBuf, CommandError> {
+    let found = match kind {
+        Kind::File => path.is_file(),
+        Kind::Dir => path.is_dir(),
+    };
+    if found {
+        Ok(path)
+    } else {
+        let detail = format!("{} が無い", path.display());
+        Err(open_not_found(message, detail))
+    }
+}
+
+fn open_invalid_argument(detail: impl Into<String>) -> CommandError {
+    CommandError {
+        code: ErrorCode::InvalidArgument,
+        message: "開く対象の指定が正しくありません。".into(),
+        detail: Some(detail.into()),
+    }
+}
+
+fn open_not_found(message: &str, detail: String) -> CommandError {
+    CommandError {
+        code: ErrorCode::NotFound,
+        message: message.into(),
+        detail: Some(detail),
+    }
+}
+
+/// 決まった対象（`records/`、`records/` の中の学習記録 1 件、`analysis/analysis.md`、`logs/`）を、OS の既定アプリで
+/// 開く。任意のパスは受け付けない。開くのはバックエンドで、フロントエンドにはパスを開く権限を与えない
+/// （spec/architecture/tauri-permissions.md）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn open_in_os(
+    data_dir: State<'_, AppDataDir>,
+    opener: State<'_, PathOpener>,
+    target: String,
+    file_name: Option<String>,
+) -> Result<(), CommandError> {
+    let path = resolve_open_target(&data_dir, &target, file_name.as_deref())?;
+    opener.open(&path).map_err(|detail| CommandError {
+        code: ErrorCode::IoError,
+        message: "開けませんでした。".into(),
+        detail: Some(detail),
+    })
 }
 
 #[cfg(test)]

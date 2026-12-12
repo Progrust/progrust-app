@@ -50,6 +50,21 @@ export function updateSettings(settings: Settings): Promise<Settings> {
   return invoke<Settings>("update_settings", { settings });
 }
 
+// open_in_os で開く対象（documents/spec/architecture/commands/settings.md「open_in_os」）。
+// records は records/ ディレクトリ、record は records/ の中の学習記録 1 件、analysis は analysis/analysis.md、
+// logs は logs/ ディレクトリ。
+export type OpenTarget = "records" | "record" | "analysis" | "logs";
+
+// 決まった対象を、OS の既定アプリで開く。fileName は、target が record のときの学習記録のファイル名
+// （list_unreadable_records の file_name）で、ほかの target では null。条件に合わない指定は invalid_argument、
+// 開く対象が無いときは not_found、OS が開けなかったときは io_error で拒否される。
+export function openInOs(
+  target: OpenTarget,
+  fileName: string | null = null,
+): Promise<null> {
+  return invoke<null>("open_in_os", { target, file_name: fileName });
+}
+
 // 接続テストの結果（documents/spec/architecture/commands/settings.md「test_claude_connection」）。
 export type ConnectionTestResult = {
   ok: boolean;
