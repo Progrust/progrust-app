@@ -7,6 +7,7 @@ pub mod content;
 pub mod dashboard;
 pub mod drafts;
 pub mod environment;
+pub mod jobs;
 pub mod progress;
 pub mod runner;
 pub mod settings;
