@@ -1,9 +1,9 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Settings } from "../commands/settings";
 import { resetTheme } from "../theme";
-import { SettingsScreen } from "./SettingsScreen";
+import { renderSettings } from "./renderSettings";
 
 let stored: Settings;
 let saved: Settings[];
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 it("バージョンと、現在の設定の値を表示する", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   expect(await screen.findByText("Progrust 0.1.0")).toBeInTheDocument();
   expect(
     screen.getByRole("radio", { name: "システムに合わせる" }),
@@ -59,7 +59,7 @@ it("バージョンと、現在の設定の値を表示する", async () => {
 });
 
 it("設定を変えると update_settings で保存され、開き直しても変えた値が表示される", async () => {
-  const first = render(<SettingsScreen />);
+  const first = renderSettings();
   fireEvent.click(await screen.findByRole("radio", { name: "ダーク" }));
   fireEvent.change(
     screen.getByRole("combobox", { name: "エディタの文字サイズ" }),
@@ -86,7 +86,7 @@ it("設定を変えると update_settings で保存され、開き直しても�
   });
 
   first.unmount();
-  render(<SettingsScreen />);
+  renderSettings();
   expect(await screen.findByRole("radio", { name: "ダーク" })).toBeChecked();
   expect(
     screen.getByRole("combobox", { name: "エディタの文字サイズ" }),
@@ -104,7 +104,7 @@ it("設定を変えると update_settings で保存され、開き直しても�
 });
 
 it("テーマを変えると、保存を待たずに、ルート要素の data-theme がすぐ切り替わる", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   fireEvent.click(await screen.findByRole("radio", { name: "ダーク" }));
   expect(document.documentElement.dataset.theme).toBe("dark");
   fireEvent.click(screen.getByRole("radio", { name: "ライト" }));
@@ -124,7 +124,7 @@ it("保存に失敗したら、そのことを表示する", async () => {
     }
     throw new Error("失敗");
   });
-  render(<SettingsScreen />);
+  renderSettings();
   fireEvent.click(await screen.findByRole("switch", { name: "表示する" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "設定を保存できませんでした。",

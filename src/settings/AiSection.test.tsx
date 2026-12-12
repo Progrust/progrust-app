@@ -1,9 +1,9 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Settings } from "../commands/settings";
 import { resetTheme } from "../theme";
-import { SettingsScreen } from "./SettingsScreen";
+import { renderSettings } from "./renderSettings";
 
 let stored: Settings;
 // update_settings に渡された設定。
@@ -78,7 +78,7 @@ const background = () =>
   screen.findByRole("combobox", { name: "記録・分析・問題生成のモデル" });
 
 it("「AI」の区分が、「動画」と「環境」の間にある", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   await chat();
   const headings = screen
     .getAllByRole("heading", { level: 2 })
@@ -88,7 +88,7 @@ it("「AI」の区分が、「動画」と「環境」の間にある", async ()
 });
 
 it("選択欄に、保存したモデルが出る。選択肢は 3 つのエイリアスと「その他」", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   const select = await chat();
   expect(select).toHaveValue("sonnet");
   expect(await background()).toHaveValue("opus");
@@ -98,7 +98,7 @@ it("選択欄に、保存したモデルが出る。選択肢は 3 つのエイ�
 });
 
 it("選ぶと、変えた後の設定が update_settings に渡る", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   fireEvent.change(await chat(), { target: { value: "haiku" } });
   await waitFor(() => {
     expect(saved).toHaveLength(1);
@@ -112,7 +112,7 @@ it("選ぶと、変えた後の設定が update_settings に渡る", async () =>
 });
 
 it("「その他」では入力欄が出て、入れたモデル ID が保存される", async () => {
-  render(<SettingsScreen />);
+  renderSettings();
   const select = await chat();
   expect(screen.queryByRole("textbox", { name: /モデル ID/ })).toBeNull();
   fireEvent.change(select, { target: { value: "other" } });
@@ -131,7 +131,7 @@ it("「その他」では入力欄が出て、入れたモデル ID が保存さ
 
 it("保存済みの値がエイリアスでないときは、「その他」と、入力欄にその値が出る", async () => {
   stored.models.background = "claude-haiku-5-5";
-  render(<SettingsScreen />);
+  renderSettings();
   expect(await background()).toHaveValue("other");
   expect(
     screen.getByRole("textbox", {
@@ -142,7 +142,7 @@ it("保存済みの値がエイリアスでないときは、「その他」と�
 
 it("保存できなかったとき（invalid_argument）は、理由を出し、保存した値に戻す", async () => {
   rejectReason = "models.chat は、`-` で始まらないものにしてください";
-  render(<SettingsScreen />);
+  renderSettings();
   const select = await chat();
   fireEvent.change(select, { target: { value: "other" } });
   const input = screen.getByRole("textbox", {
@@ -169,7 +169,7 @@ it("接続テストが成功すると、使ったモデルを出す。テスト�
     new Promise((resolve) => {
       finish = resolve;
     });
-  render(<SettingsScreen />);
+  renderSettings();
   await chat();
   const button = screen.getByRole("button", { name: "接続テスト" });
   fireEvent.click(button);
@@ -203,7 +203,7 @@ it.each([
       model: "sonnet",
       error: { category, detail },
     });
-    render(<SettingsScreen />);
+    renderSettings();
     await chat();
     fireEvent.click(screen.getByRole("button", { name: "接続テスト" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
@@ -217,7 +217,7 @@ it("接続テストの失敗（その他）は、固定の文と、折りたた�
     model: "no-such-model",
     error: { category: "other", detail: "There's an issue with the model" },
   });
-  render(<SettingsScreen />);
+  renderSettings();
   await chat();
   fireEvent.click(screen.getByRole("button", { name: "接続テスト" }));
   expect(
@@ -237,7 +237,7 @@ it("claude が見つからないときは、「Claude Code が見つかりませ
       message: "Claude Code が見つかりません。",
       detail: null,
     });
-  render(<SettingsScreen />);
+  renderSettings();
   await chat();
   fireEvent.click(screen.getByRole("button", { name: "接続テスト" }));
   expect(

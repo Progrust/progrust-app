@@ -1,6 +1,5 @@
 // 設定画面。画面の配置は design-system/ui-design/Settings.dc.html、
 // 決まりは documents/spec/screens/settings-screen.md。
-// 作ってある区分は「表示」「動画」「AI」「環境」「アプリ」。「学習データ」の区分は、学習データを扱う処理と一緒に作る。
 import { ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
@@ -14,6 +13,7 @@ import type { PlaybackRate, Settings, Theme } from "../commands/settings";
 import { applyTheme } from "../theme";
 import { AiSection } from "./AiSection";
 import { EnvironmentSection } from "./EnvironmentSection";
+import { LearningDataSection } from "./LearningDataSection";
 import { Row, Section } from "./SettingsParts";
 import "./settings.css";
 
@@ -164,7 +164,9 @@ export function SettingsView({
       <div className="settings-head">
         <div>
           <h1>設定</h1>
-          <p>表示・動画・AI・環境の設定です。変更はすぐに保存されます。</p>
+          <p>
+            表示・動画・AI・環境と、学習データの管理です。変更はすぐに保存されます。
+          </p>
         </div>
       </div>
       {saveFailed && <p role="alert">設定を保存できませんでした。</p>}
@@ -299,6 +301,8 @@ export function SettingsView({
         toolPaths={settings.tool_paths}
         onSavePath={saveToolPath}
       />
+
+      <LearningDataSection />
 
       <Section id="s-app" title="アプリ">
         <Row title="バージョン" help={`Progrust ${version}`}>
