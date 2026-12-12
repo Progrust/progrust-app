@@ -19,7 +19,7 @@ use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
 use environment::ToolSearch;
-use jobs::executor::{Clock, JobHandlers, SystemClock};
+use jobs::executor::{JobHandlers, SystemClock};
 use runner::RunnerDir;
 use runner::runs::Runs;
 use storage::AppDataDir;
@@ -78,11 +78,6 @@ pub fn run() {
             // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。画面がレッスンを開く前に
             // 終えるように、ここで待って行う。終えられなくても、起動は止めない。
             report_session_errors("起動時", data_dir.end_all_passed_sessions());
-            // 前回の終了で `running` のまま残ったジョブを `pending` に戻し、保持期間を過ぎた `done` のジョブを消す。
-            // ジョブの実行を始める前に行う。整えられなくても、起動は止めない。
-            if let Err(error) = data_dir.prepare_jobs_on_startup(SystemClock.now()) {
-                eprintln!("起動時にジョブキューを整えられなかった: {error}");
-            }
             app.manage(data_dir);
             // 教材のディレクトリは、アプリでは `resource_dir()` の下の `content/` にする。同じく、テストでは差し替える。
             app.manage(ContentDir::from_app(app.handle())?);
@@ -100,7 +95,9 @@ pub fn run() {
                 app.handle(),
                 ToolSearch::from_process(configured_cargo, configured_claude, configured_clang),
             );
-            // ジョブを、別のスレッドで 1 件ずつ実行する。claude が見つかるまでは待つ（上の Environment を使う）。
+            // ジョブを、別のスレッドで 1 件ずつ実行する。そのスレッドは、まず起動時の整え（前回の終了で running の
+            // まま残ったジョブを pending に戻し、保持期間を過ぎた done のジョブを消す）を、書けるまでやり直してから、
+            // ジョブを選ぶ。claude が見つかるまでは待つ（上の Environment を使う）。
             // 種類ごとの処理は、まだ無い（記録・分析・再構築は M6 の別のタスクで、生成は M7 で差し込む）。
             jobs::executor::start_executor(
                 app.handle(),

@@ -12,6 +12,10 @@
 //! - アプリの終了では、[`stop_jobs_on_exit`] で、実行中の `claude` を止める。ジョブは `running` のまま残す（次の起動の
 //!   整えで `pending` に戻る）。
 //! - 時刻は [`Clock`] から得る。テストでは、時刻を差し替える。
+//! - 実行のスレッドは、ジョブを選ぶ前に、起動時の整え（[`AppDataDir::prepare_jobs_on_startup`]）を行う。
+//! - `jobs.json` を読み書きできないときは、[`STORAGE_RETRY_WAIT`] の後か、起こされたときに、やり直す。処理の結果を
+//!   書けなかったときは、書けるまで、次のジョブを選ばない（`jobs.json` に `running` のジョブが残ると、どのジョブも
+//!   選べなくなるため）。
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -300,7 +304,7 @@ impl JobContext {
 /// 時刻は `clock` から得る。
 ///
 /// 実行のスレッドは、アプリの状態に置いた [`AppDataDir`] と [`Environment`] を使う。この関数より先に置いておく。
-/// 起動時の整え（[`AppDataDir::prepare_jobs_on_startup`]）は、この関数より先に行う。
+/// 実行のスレッドは、ジョブを選ぶ前に、起動時の整え（[`AppDataDir::prepare_jobs_on_startup`]）を行う。
 pub fn start_executor<R: Runtime>(
     app: &AppHandle<R>,
     handlers: JobHandlers<R>,
@@ -383,8 +387,69 @@ enum Round {
     Exit,
 }
 
+/// 起こされるか、アプリを終了するか、`timeout`（`None` なら起こされるまで）がたつまで待つ。起こす求めは、
+/// 呼ぶ側が、待つ理由を調べる前に `false` に戻しておく。
+fn wait_for_wake(executor: &JobExecutor, timeout: Option<Duration>) {
+    let deadline = timeout.map(|timeout| Instant::now() + timeout);
+    let mut state = executor.lock();
+    while !state.woken && !state.exiting {
+        match deadline {
+            None => {
+                state = executor
+                    .shared
+                    .changed
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+            Some(deadline) => {
+                let now = Instant::now();
+                if now >= deadline {
+                    break;
+                }
+                state = executor.wait(state, deadline - now);
+            }
+        }
+    }
+}
+
+/// 起動時の整え。前回の終了で `running` のまま残ったジョブを `pending` に戻し（`job_updated` を送る）、保持期間を
+/// 過ぎた `done` のジョブを消す。`jobs.json` を書けないときは、書けるまでやり直す（`running` のジョブが残ると、
+/// どのジョブも選べないため）。アプリを終了するときは `false` を返す。
+fn prepare_on_startup<R: Runtime>(app: &AppHandle<R>, executor: &JobExecutor) -> bool {
+    loop {
+        {
+            let mut state = executor.lock();
+            if state.exiting {
+                return false;
+            }
+            state.woken = false;
+        }
+        let Some(data_dir) = app.try_state::<AppDataDir>() else {
+            // 学習者データのディレクトリが無いときは、整えるものが無い（ジョブを選ぶときも、選ばない）。
+            return true;
+        };
+        let prepared = in_order(|| {
+            let requeued = data_dir.prepare_jobs_on_startup(executor.now())?;
+            for job in requeued {
+                emit_job_updated(app, job);
+            }
+            Ok::<_, StorageError>(())
+        });
+        match prepared {
+            Ok(()) => return true,
+            Err(error) => {
+                eprintln!("起動時にジョブキューを整えられない: {error}");
+                wait_for_wake(executor, Some(STORAGE_RETRY_WAIT));
+            }
+        }
+    }
+}
+
 /// 実行のスレッドの本体。
 fn run_loop<R: Runtime>(app: &AppHandle<R>, executor: &JobExecutor, handlers: &JobHandlers<R>) {
+    if !prepare_on_startup(app, executor) {
+        return;
+    }
     let runnable = handlers.runnable();
     loop {
         {
@@ -400,26 +465,7 @@ fn run_loop<R: Runtime>(app: &AppHandle<R>, executor: &JobExecutor, handlers: &J
             Round::Exit => return,
             Round::Wait(wait) => wait,
         };
-        let deadline = wait.map(|wait| Instant::now() + wait);
-        let mut state = executor.lock();
-        while !state.woken && !state.exiting {
-            match deadline {
-                None => {
-                    state = executor
-                        .shared
-                        .changed
-                        .wait(state)
-                        .unwrap_or_else(PoisonError::into_inner);
-                }
-                Some(deadline) => {
-                    let now = Instant::now();
-                    if now >= deadline {
-                        break;
-                    }
-                    state = executor.wait(state, deadline - now);
-                }
-            }
-        }
+        wait_for_wake(executor, wait);
     }
 }
 
@@ -499,24 +545,39 @@ fn round<R: Runtime>(
         .unwrap_or_else(|_| {
             JobOutcome::Failed(JobFailure::other("ジョブの処理が途中で異常終了しました。"))
         });
-    let now = executor.now();
-    // 止めると決めた理由を読み、結果を書き、実行中のジョブを外すまでを、1 回のロックの間に行う（ロックの順は、
-    // ジョブを選ぶときと同じく、`in_order` の後に状態のロック）。処理が終わった後に届いた止める操作は、ロックを
-    // 待ってから、実行中のジョブが無いものとして扱う。
-    let stop = in_order(|| {
-        let mut state = executor.lock();
-        let stop = state.running.as_ref().and_then(|running| running.stop);
-        if stop != Some(StopRequest::AppExit) {
-            finish(app, &data_dir, &job, outcome, stop, now);
+    loop {
+        // 止めると決めた理由を読み、結果を書き、実行中のジョブを外すまでを、1 回のロックの間に行う（ロックの順は、
+        // ジョブを選ぶときと同じく、`in_order` の後に状態のロック）。処理が終わった後に届いた止める操作は、ロックを
+        // 待ってから、実行中のジョブが無いものとして扱う。
+        let written = in_order(|| {
+            let mut state = executor.lock();
+            let stop = state.running.as_ref().and_then(|running| running.stop);
+            if stop != Some(StopRequest::AppExit) {
+                finish(app, &data_dir, &job, &outcome, stop, executor.now())?;
+            }
+            state.running = None;
+            Ok::<_, StorageError>(stop)
+        });
+        match written {
+            Ok(stop) => {
+                executor.shared.changed.notify_all();
+                return if stop == Some(StopRequest::AppExit) {
+                    Round::Exit
+                } else {
+                    Round::Ran
+                };
+            }
+            Err(error) => {
+                // 書けなかった結果は覚えておき、しばらく待ってから書き直す。その間は、実行中のジョブとして持ち続ける
+                // （止める操作とアプリの終了は、書き直すときに扱う）。
+                eprintln!(
+                    "ジョブ {} の結果を jobs.json に書けない: {error}",
+                    job.job_id
+                );
+                executor.lock().woken = false;
+                wait_for_wake(executor, Some(STORAGE_RETRY_WAIT));
+            }
         }
-        state.running = None;
-        stop
-    });
-    executor.shared.changed.notify_all();
-    if stop == Some(StopRequest::AppExit) {
-        Round::Exit
-    } else {
-        Round::Ran
     }
 }
 
@@ -526,39 +587,34 @@ fn finish<R: Runtime>(
     app: &AppHandle<R>,
     data_dir: &AppDataDir,
     job: &Job,
-    outcome: JobOutcome,
+    outcome: &JobOutcome,
     stop: Option<StopRequest>,
     now: DateTime<FixedOffset>,
-) {
+) -> Result<(), StorageError> {
     let job_id = job.job_id.as_str();
-    let result = (|| {
-        let changed = match (stop, outcome) {
-            // 止めて消すときは、処理の結果によらず消す。消したジョブのイベントは送らない。
-            (Some(StopRequest::Stop(StopDisposition::Discard)), _) => {
-                data_dir.remove_job(job_id)?;
-                None
-            }
-            (_, JobOutcome::Done) => data_dir.complete_job(job_id, now)?,
-            // 止めて戻すときは、失敗しても `attempts` を増やさない（止めたことで失敗したかもしれない）。
-            (Some(StopRequest::Stop(StopDisposition::Requeue)), _) => {
-                data_dir.requeue_stopped_job(job_id, now)?
-            }
-            (_, JobOutcome::Failed(failure)) => data_dir.fail_job(job_id, failure, now)?,
-            // 止めていないのに止まったときは、失敗として扱う（再実行の回数を使う）。
-            (_, JobOutcome::Stopped) => data_dir.fail_job(
-                job_id,
-                JobFailure::other("ジョブの処理が、止めていないのに止まりました。"),
-                now,
-            )?,
-        };
-        if let Some(changed) = changed {
-            emit_job_updated(app, changed);
+    let changed = match (stop, outcome) {
+        // 止めて消すときは、処理の結果によらず消す。消したジョブのイベントは送らない。
+        (Some(StopRequest::Stop(StopDisposition::Discard)), _) => {
+            data_dir.remove_job(job_id)?;
+            None
         }
-        Ok::<_, StorageError>(())
-    })();
-    if let Err(error) = result {
-        eprintln!("ジョブ {job_id} の結果を jobs.json に書けない: {error}");
+        (_, JobOutcome::Done) => data_dir.complete_job(job_id, now)?,
+        // 止めて戻すときは、失敗しても `attempts` を増やさない（止めたことで失敗したかもしれない）。
+        (Some(StopRequest::Stop(StopDisposition::Requeue)), _) => {
+            data_dir.requeue_stopped_job(job_id, now)?
+        }
+        (_, JobOutcome::Failed(failure)) => data_dir.fail_job(job_id, failure.clone(), now)?,
+        // 止めていないのに止まったときは、失敗として扱う（再実行の回数を使う）。
+        (_, JobOutcome::Stopped) => data_dir.fail_job(
+            job_id,
+            JobFailure::other("ジョブの処理が、止めていないのに止まりました。"),
+            now,
+        )?,
+    };
+    if let Some(changed) = changed {
+        emit_job_updated(app, changed);
     }
+    Ok(())
 }
 
 /// 実行できるジョブが無いときに、次に起きるまでの時間。再実行を待つジョブ（種類が `runnable` にある `pending` の

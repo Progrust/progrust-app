@@ -10,6 +10,7 @@ mod common;
 
 use std::{
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -456,21 +457,22 @@ fn failed_jobs_are_retried_while_others_run() {
     // 時刻になるまでは、再実行しない。
     fixture.assert_no_update();
 
-    for (attempts, delay) in [(2, 30), (3, 2 * 60)] {
-        clock.advance(TimeDelta::seconds(delay));
+    // 再実行の時刻（30 秒・2 分・10 分の後）になると、起こされなくても、その時刻に起きて再実行する。時刻の 1 秒前に
+    // 起こして待つ時間を 1 秒にしてから、起こさずに時計を時刻まで進める。
+    let mut last = Value::Null;
+    for (attempts, delay) in [(2, 30), (3, 2 * 60), (4, 10 * 60)] {
+        clock.advance(TimeDelta::seconds(delay - 1));
         executor.wake();
-        fixture.expect_update(&failing.job_id, "running");
-        let waiting = fixture.expect_update(&failing.job_id, "pending");
-        assert_eq!(waiting["attempts"], attempts);
         fixture.assert_no_update();
+        clock.advance(TimeDelta::seconds(1));
+        fixture.expect_update(&failing.job_id, "running");
+        last = fixture.next_update();
+        assert_eq!(last["attempts"], attempts);
+        // 3 回目の再実行（4 回目の実行）が失敗したら failed になる。それまでは、再実行を待つ。
+        let status = if attempts < 4 { "pending" } else { "failed" };
+        assert_eq!(last["status"], status, "{last}");
     }
-    clock.advance(TimeDelta::seconds(10 * 60 - 1));
-    executor.wake();
-    fixture.assert_no_update();
-    clock.advance(TimeDelta::seconds(1));
-    executor.wake();
-    fixture.expect_update(&failing.job_id, "running");
-    let failed = fixture.expect_update(&failing.job_id, "failed");
+    let failed = last;
     assert_eq!(failed["attempts"], 4);
     assert_eq!(failed["next_attempt_at"], json!(null));
     fixture.assert_no_update();
@@ -493,6 +495,84 @@ fn failed_jobs_are_retried_while_others_run() {
         (unhandled.status, unhandled.attempts),
         (JobStatus::Pending, 0)
     );
+}
+
+/// 学習者データのディレクトリを、書き込めるか（`writable`）、読むだけにする。
+fn set_writable(dir: &Path, writable: bool) {
+    let mode = if writable { 0o755 } else { 0o555 };
+    fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// 処理の結果を `jobs.json` に書けないときは、書けるまで次のジョブを選ばず、書けるようになったら（ここでは
+/// 起こしたときに）結果を書いてから、次のジョブを実行する。
+#[test]
+fn a_result_that_cannot_be_written_is_written_before_the_next_job() {
+    let fixture = Fixture::with_claude(Some(Path::new("/usr/local/bin/claude")));
+    let (release, released) = mpsc::channel::<()>();
+    let released = Mutex::new(released);
+    let handlers = JobHandlers::new().with(
+        JobType::Record,
+        handler(move |_job, _context| {
+            released.lock().unwrap().recv_timeout(WAIT).unwrap();
+            JobOutcome::Done
+        }),
+    );
+    let first = fixture.register(NewJob::Record {
+        session_id: &session(1, LESSON),
+    });
+    let second = fixture.register(NewJob::Record {
+        session_id: &session(2, LESSON),
+    });
+    fixture.expect_update(&first.job_id, "pending");
+    fixture.expect_update(&second.job_id, "pending");
+    let executor = fixture.start(handlers, ManualClock::new());
+    fixture.expect_update(&first.job_id, "running");
+
+    // 処理が終わったときに、jobs.json を書けない。
+    set_writable(fixture.data.path(), false);
+    release.send(()).unwrap();
+    fixture.assert_no_update();
+    let statuses: Vec<JobStatus> = fixture.jobs().iter().map(|job| job.status).collect();
+    assert_eq!(statuses, [JobStatus::Running, JobStatus::Pending]);
+
+    // 書けるようになると、結果を書いてから、次のジョブを実行する。
+    set_writable(fixture.data.path(), true);
+    executor.wake();
+    fixture.expect_update(&first.job_id, "done");
+    fixture.expect_update(&second.job_id, "running");
+    release.send(()).unwrap();
+    fixture.expect_update(&second.job_id, "done");
+}
+
+/// 起動時の整えで `jobs.json` を書けないときは、書けるまでジョブを選ばない。書けるようになったら（ここでは
+/// 起こしたときに）、`running` のまま残っていたジョブを `pending` に戻して（`job_updated` を送る）、実行する。
+#[test]
+fn startup_preparation_is_retried_until_jobs_json_can_be_written() {
+    let fixture = Fixture::with_claude(Some(Path::new("/usr/local/bin/claude")));
+    let data_dir = fixture.data_dir();
+    let job = data_dir
+        .register_record_job(&session(1, LESSON), at(START))
+        .unwrap()
+        .job;
+    // 前回の終了で running のまま残ったジョブ。
+    data_dir
+        .pick_next_job(at(START), &[JobType::Record])
+        .unwrap()
+        .unwrap();
+    let handlers =
+        JobHandlers::new().with(JobType::Record, handler(|_job, _context| JobOutcome::Done));
+
+    set_writable(fixture.data.path(), false);
+    let executor = fixture.start(handlers, ManualClock::new());
+    fixture.assert_no_update();
+    assert_eq!(fixture.job(&job.job_id).status, JobStatus::Running);
+
+    set_writable(fixture.data.path(), true);
+    executor.wake();
+    let requeued = fixture.expect_update(&job.job_id, "pending");
+    assert_eq!(requeued["attempts"], 0);
+    fixture.expect_update(&job.job_id, "running");
+    fixture.expect_update(&job.job_id, "done");
 }
 
 /// `claude` が見つからない間は、ジョブが `pending` のまま残り、`attempts` が増えない。再検出で `claude` が見つかると
