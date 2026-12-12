@@ -1,12 +1,19 @@
 //! トップページ（spec/screens/top-page.md）に渡す値 `get_dashboard`
 //! （spec/architecture/commands/learning-record.md）の計算。
 //!
-//! 分析に関する項目（`analysis`）は M6 で作る。それまでは、学習記録がない状態（`none`）を返す。
+//! 分析に関する項目（`analysis`）は、分析ファイルと学習記録から、今日の日付で作る（[`Analysis`]）。
 
+use std::cmp::Reverse;
+
+use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::content::{Chapter, ChapterList, Language, LessonSummary};
+use crate::analysis::Analysis as AnalysisFile;
+use crate::analysis::aggregate::{last_4_weeks, review_due};
+use crate::analysis::summary_section;
+use crate::content::{Chapter, ChapterList, Element, Language, LessonSummary};
 use crate::progress::{LessonStatus, Progress, recommended_lesson_id};
+use crate::records::Record;
 
 /// 章ごとの完了率に表示する章の数。
 const CHAPTER_TILES: usize = 9;
@@ -52,21 +59,44 @@ pub struct ChapterCount {
     pub total: usize,
 }
 
-/// 分析に関する項目。M6 で作るまでは、常に `state` が `none` で、ほかは空にする。
+/// 苦手分野に出す要素の数。
+const WEAK_ELEMENTS: usize = 3;
+
+/// 分析に関する項目。`state` が `ok` でないときは、ほかは空（`summary_md` は `None`）にする。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Analysis {
     pub state: &'static str,
-    pub weak_elements: Vec<serde_json::Value>,
-    pub review_due_elements: Vec<serde_json::Value>,
-    pub regressed_elements: Vec<serde_json::Value>,
+    pub weak_elements: Vec<ElementSummary>,
+    pub review_due_elements: Vec<ElementSummary>,
+    pub regressed_elements: Vec<ElementSummary>,
     pub last_4_weeks: Vec<u64>,
     pub summary_md: Option<String>,
 }
 
+/// 要素の要約。`id`・`name`・`chapter_id` は要素マスタ、`level`・`provisional` は分析ファイルの値。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ElementSummary {
+    pub id: String,
+    pub name: String,
+    pub chapter_id: String,
+    pub level: u8,
+    pub provisional: bool,
+}
+
 impl Analysis {
-    fn none() -> Self {
+    /// 学習記録がまだ分析に入っていない（`analysis.md` が無いか、`based_on_records` が `0`）。
+    pub fn none() -> Self {
+        Self::empty("none")
+    }
+
+    /// `analysis.md` を解析できない。
+    pub fn unreadable() -> Self {
+        Self::empty("unreadable")
+    }
+
+    fn empty(state: &'static str) -> Self {
         Self {
-            state: "none",
+            state,
             weak_elements: Vec::new(),
             review_due_elements: Vec::new(),
             regressed_elements: Vec::new(),
@@ -74,10 +104,75 @@ impl Analysis {
             summary_md: None,
         }
     }
+
+    /// 解析できた分析ファイル（`based_on_records` が `1` 以上）から作る。`records` は解析できた学習記録、`elements` は
+    /// 要素マスタ、`today` は表示する日の日付（現地時刻）。復習推奨と学習ペースは、分析ファイルに保存した値ではなく、
+    /// `today` で計算し直す。要素マスタに無い要素 ID は、どの配列にも入れない。
+    pub fn ok<'a>(
+        analysis: &AnalysisFile,
+        records: impl IntoIterator<Item = &'a Record>,
+        elements: &[Element],
+        today: NaiveDate,
+    ) -> Self {
+        // マスタにある要素だけを、要素 ID の順に。
+        let known: Vec<(&Element, &crate::analysis::ElementState)> = analysis
+            .elements
+            .iter()
+            .filter_map(|(id, state)| {
+                let element = elements.iter().find(|element| &element.id == id)?;
+                Some((element, state))
+            })
+            .collect();
+        let summarize =
+            |(element, state): &(&Element, &crate::analysis::ElementState)| ElementSummary {
+                id: element.id.clone(),
+                name: element.name.clone(),
+                chapter_id: element.chapter.clone(),
+                level: state.level,
+                provisional: state.provisional,
+            };
+        let date = |text: &str| NaiveDate::parse_from_str(text, "%Y-%m-%d").ok();
+
+        // 苦手分野: level の低い順、同じ level では last_stumbled の新しい順（無いものは最後）。
+        let mut weak: Vec<_> = known
+            .iter()
+            .filter(|(_, state)| (1..=2).contains(&state.level) && !state.provisional)
+            .collect();
+        weak.sort_by_key(|(_, state)| {
+            (
+                state.level,
+                Reverse(state.last_stumbled.as_deref().and_then(date)),
+            )
+        });
+        weak.truncate(WEAK_ELEMENTS);
+
+        // 復習推奨: last_practiced の古い順。
+        let mut due: Vec<_> = known
+            .iter()
+            .filter_map(|entry| {
+                let practiced = date(&entry.1.last_practiced)?;
+                review_due(entry.1.level, practiced, today).then_some((practiced, entry))
+            })
+            .collect();
+        due.sort_by_key(|(practiced, _)| *practiced);
+
+        // 定着度が低下した要素: level の低い順、同じ level では last_practiced の新しい順。
+        let mut regressed: Vec<_> = known.iter().filter(|(_, state)| state.regressed).collect();
+        regressed.sort_by_key(|(_, state)| (state.level, Reverse(date(&state.last_practiced))));
+
+        Self {
+            state: "ok",
+            weak_elements: weak.into_iter().map(summarize).collect(),
+            review_due_elements: due.into_iter().map(|(_, entry)| summarize(entry)).collect(),
+            regressed_elements: regressed.into_iter().map(summarize).collect(),
+            last_4_weeks: last_4_weeks(records, today).to_vec(),
+            summary_md: summary_section(&analysis.body),
+        }
+    }
 }
 
 impl Dashboard {
-    pub fn new(chapters: &ChapterList, progress: &Progress) -> Self {
+    pub fn new(chapters: &ChapterList, progress: &Progress, analysis: Analysis) -> Self {
         let counts: Vec<ChapterCount> = chapters
             .chapters
             .iter()
@@ -105,7 +200,7 @@ impl Dashboard {
             next_lesson: next.map(|(_, lesson)| lesson),
             lesson_counts,
             chapters: counts[start..end].to_vec(),
-            analysis: Analysis::none(),
+            analysis,
         }
     }
 }
@@ -164,6 +259,10 @@ fn visible_chapters(count: usize, next_chapter_index: Option<usize>) -> (usize, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn new_dashboard(chapters: &ChapterList, progress: &Progress) -> Dashboard {
+        Dashboard::new(chapters, progress, Analysis::none())
+    }
     use crate::progress::LessonProgress;
 
     fn lesson(id: &str, in_preparation: bool) -> LessonSummary {
@@ -238,7 +337,7 @@ mod tests {
             ("l02", LessonStatus::Completed),
             ("l03", LessonStatus::Completed),
         ]);
-        let dashboard = Dashboard::new(&chapters, &progress);
+        let dashboard = new_dashboard(&chapters, &progress);
         assert_eq!(dashboard.next_lesson.as_ref().unwrap().chapter_id, "ch04");
         assert_eq!(chapter_ids(&dashboard), ids(2, 10));
     }
@@ -247,10 +346,10 @@ mod tests {
     fn chapters_that_overflow_are_shifted_to_the_other_side() {
         let chapters = many_chapters(23);
         // 第1章が次: 第1〜9章。
-        let dashboard = Dashboard::new(&chapters, &Progress::default());
+        let dashboard = new_dashboard(&chapters, &Progress::default());
         assert_eq!(chapter_ids(&dashboard), ids(1, 9));
         // 第2章が次: 第1〜9章（2 つ前は存在しないので、前にずらす）。
-        let dashboard = Dashboard::new(&chapters, &progress(&[("l01", LessonStatus::Completed)]));
+        let dashboard = new_dashboard(&chapters, &progress(&[("l01", LessonStatus::Completed)]));
         assert_eq!(chapter_ids(&dashboard), ids(1, 9));
         // 第23章が次: 第15〜23章。
         let all_but_last: Vec<(String, LessonStatus)> = (1..=22)
@@ -260,7 +359,7 @@ mod tests {
             .iter()
             .map(|(id, s)| (id.as_str(), *s))
             .collect();
-        let dashboard = Dashboard::new(&chapters, &progress(&refs));
+        let dashboard = new_dashboard(&chapters, &progress(&refs));
         assert_eq!(dashboard.next_lesson.as_ref().unwrap().chapter_id, "ch23");
         assert_eq!(chapter_ids(&dashboard), ids(15, 23));
     }
@@ -273,18 +372,18 @@ mod tests {
             .collect();
         let refs: Vec<(&str, LessonStatus)> =
             done.iter().map(|(id, s)| (id.as_str(), *s)).collect();
-        let dashboard = Dashboard::new(&chapters, &progress(&refs));
+        let dashboard = new_dashboard(&chapters, &progress(&refs));
         assert_eq!(dashboard.next_lesson, None);
         assert_eq!(chapter_ids(&dashboard), ids(15, 23));
     }
 
     #[test]
     fn nine_or_fewer_chapters_are_all_shown() {
-        let dashboard = Dashboard::new(&many_chapters(9), &Progress::default());
+        let dashboard = new_dashboard(&many_chapters(9), &Progress::default());
         assert_eq!(chapter_ids(&dashboard), ids(1, 9));
-        let dashboard = Dashboard::new(&many_chapters(3), &Progress::default());
+        let dashboard = new_dashboard(&many_chapters(3), &Progress::default());
         assert_eq!(chapter_ids(&dashboard), ids(1, 3));
-        let dashboard = Dashboard::new(&many_chapters(0), &Progress::default());
+        let dashboard = new_dashboard(&many_chapters(0), &Progress::default());
         assert!(dashboard.chapters.is_empty());
         assert_eq!(dashboard.next_lesson, None);
     }
@@ -311,7 +410,7 @@ mod tests {
             ("b", LessonStatus::Completed),
             ("c", LessonStatus::Completed),
         ]);
-        let dashboard = Dashboard::new(&chapters, &progress);
+        let dashboard = new_dashboard(&chapters, &progress);
         assert_eq!(dashboard.chapters[0].completed, 3);
         assert_eq!(dashboard.chapters[0].total, 5);
         assert_eq!(
@@ -328,7 +427,7 @@ mod tests {
         let chapters = ChapterList {
             chapters: vec![chapter(1, &[("p", true)]), chapter(2, &[("a", false)])],
         };
-        let dashboard = Dashboard::new(&chapters, &Progress::default());
+        let dashboard = new_dashboard(&chapters, &Progress::default());
         assert_eq!(dashboard.chapters[0].total, 0);
         assert_eq!(dashboard.chapters[0].completed, 0);
         assert_eq!(dashboard.lesson_counts.total, 1);
@@ -337,7 +436,7 @@ mod tests {
     #[test]
     fn the_next_lesson_carries_its_chapter_and_whether_it_was_started() {
         let chapters = many_chapters(3);
-        let dashboard = Dashboard::new(&chapters, &Progress::default());
+        let dashboard = new_dashboard(&chapters, &Progress::default());
         assert_eq!(
             dashboard.next_lesson,
             Some(NextLesson {
@@ -351,7 +450,7 @@ mod tests {
                 started: false,
             })
         );
-        let dashboard = Dashboard::new(&chapters, &progress(&[("l01", LessonStatus::InProgress)]));
+        let dashboard = new_dashboard(&chapters, &progress(&[("l01", LessonStatus::InProgress)]));
         assert!(dashboard.next_lesson.unwrap().started);
     }
 
@@ -384,7 +483,7 @@ mod tests {
 
     #[test]
     fn when_the_next_lesson_is_in_c_chapter_1_three_c_and_six_rust_chapters_are_shown() {
-        let dashboard = Dashboard::new(&c_and_rust_chapters(23), &Progress::default());
+        let dashboard = new_dashboard(&c_and_rust_chapters(23), &Progress::default());
         let next = dashboard.next_lesson.as_ref().unwrap();
         assert_eq!(next.lesson_id, "c01-1");
         assert_eq!((next.language, next.chapter_number), (Language::C, 1));
@@ -406,7 +505,7 @@ mod tests {
             ("c02-1", LessonStatus::Completed),
             ("c03-1", LessonStatus::Completed),
         ]);
-        let dashboard = Dashboard::new(&c_and_rust_chapters(23), &progress);
+        let dashboard = new_dashboard(&c_and_rust_chapters(23), &progress);
         let next = dashboard.next_lesson.as_ref().unwrap();
         assert_eq!((next.language, next.chapter_number), (Language::Rust, 1));
         let shown = tiles(&dashboard);
@@ -424,7 +523,7 @@ mod tests {
             .drain(..)
             .map(|id| (id, LessonStatus::Completed))
             .collect();
-        let dashboard = Dashboard::new(&c_and_rust_chapters(23), &progress(&entries));
+        let dashboard = new_dashboard(&c_and_rust_chapters(23), &progress(&entries));
         let shown = tiles(&dashboard);
         assert_eq!(shown[0], ("ch02", Language::Rust, 2));
         assert_eq!(shown[8], ("ch10", Language::Rust, 10));
@@ -433,7 +532,7 @@ mod tests {
     #[test]
     fn completing_a_c_lesson_counts_in_the_totals_and_in_its_chapter() {
         let chapters = c_and_rust_chapters(2);
-        let dashboard = Dashboard::new(&chapters, &progress(&[("c01-1", LessonStatus::Completed)]));
+        let dashboard = new_dashboard(&chapters, &progress(&[("c01-1", LessonStatus::Completed)]));
         assert_eq!(
             dashboard.lesson_counts,
             LessonCounts {
@@ -446,19 +545,191 @@ mod tests {
         assert_eq!(dashboard.next_lesson.unwrap().lesson_id, "c02-1");
     }
 
-    #[test]
-    fn analysis_is_always_none_until_m5() {
-        let dashboard = Dashboard::new(&many_chapters(1), &Progress::default());
-        assert_eq!(
-            serde_json::to_value(&dashboard.analysis).unwrap(),
-            serde_json::json!({
-                "state": "none",
-                "weak_elements": [],
-                "review_due_elements": [],
-                "regressed_elements": [],
-                "last_4_weeks": [],
-                "summary_md": null
+    // --- 分析に関する項目 ---
+
+    use crate::analysis::{Activity, AiFields, AppFields, ElementState, Trend};
+
+    fn day(text: &str) -> NaiveDate {
+        NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    }
+
+    fn master(ids: &[&str]) -> Vec<Element> {
+        ids.iter()
+            .map(|id| Element {
+                id: id.to_string(),
+                chapter: "ch04".into(),
+                name: format!("{id} の名前"),
+                description: String::new(),
+                related_errors: Vec::new(),
+                deprecated: false,
             })
+            .collect()
+    }
+
+    fn state(level: u8, last_practiced: &str, last_stumbled: Option<&str>) -> ElementState {
+        ElementState {
+            level,
+            level_reason: String::new(),
+            base_level: level,
+            provisional: false,
+            previous_level: None,
+            regressed: false,
+            trend: Trend::Stable,
+            practice_count: 2,
+            stumble_count: 1,
+            last_practiced: last_practiced.into(),
+            last_stumbled: last_stumbled.map(str::to_string),
+            recurring_patterns: Vec::new(),
+            // 保存した値は使わない。わざと食い違う値にしておく。
+            review_due: false,
+        }
+    }
+
+    fn analysis_file(elements: Vec<(&str, ElementState)>, body: &str) -> AnalysisFile {
+        AnalysisFile {
+            app: AppFields {
+                updated_at: None,
+                based_on_records: 1,
+                last_record_id: None,
+                last_job_id: None,
+                activity: Activity {
+                    total_records: 1,
+                    total_active_minutes: 0,
+                    last_4_weeks: [9, 9, 9, 9],
+                    last_studied: None,
+                },
+            },
+            elements: elements
+                .into_iter()
+                .map(|(id, state)| (id.to_string(), state))
+                .collect(),
+            ai: AiFields {
+                focus_recommendation: Vec::new(),
+                recommended_difficulty: 3,
+            },
+            body: body.into(),
+        }
+    }
+
+    fn summary_ids(elements: &[ElementSummary]) -> Vec<&str> {
+        elements.iter().map(|e| e.id.as_str()).collect()
+    }
+
+    #[test]
+    fn weak_elements_are_the_top_three_of_level_1_or_2_without_provisional() {
+        let mut provisional = state(1, "2026-11-01", Some("2026-11-01"));
+        provisional.provisional = true;
+        let file = analysis_file(
+            vec![
+                ("a", state(2, "2026-11-01", Some("2026-11-01"))),
+                ("b", state(1, "2026-11-01", Some("2026-10-01"))),
+                ("c", state(1, "2026-11-01", Some("2026-10-20"))),
+                ("d", state(2, "2026-11-01", Some("2026-11-05"))),
+                ("e", state(3, "2026-11-01", Some("2026-11-06"))),
+                ("f", provisional),
+                ("g", state(0, "2026-11-01", Some("2026-11-06"))),
+            ],
+            "",
         );
+        let ids_in_master = ["a", "b", "c", "d", "e", "f", "g"];
+        let analysis = Analysis::ok(&file, [], &master(&ids_in_master), day("2026-11-07"));
+        // level の低い順、同じ level では last_stumbled の新しい順。上位 3 件。
+        assert_eq!(summary_ids(&analysis.weak_elements), ["c", "b", "d"]);
+        assert_eq!(
+            analysis.weak_elements[0],
+            ElementSummary {
+                id: "c".into(),
+                name: "c の名前".into(),
+                chapter_id: "ch04".into(),
+                level: 1,
+                provisional: false,
+            }
+        );
+    }
+
+    #[test]
+    fn review_due_is_recomputed_for_today_and_the_oldest_practice_comes_first() {
+        let file = analysis_file(
+            vec![
+                ("a", state(3, "2026-10-20", None)),
+                ("b", state(2, "2026-10-30", None)),
+                ("c", state(4, "2026-10-01", None)),
+                ("d", state(0, "2026-01-01", None)),
+            ],
+            "",
+        );
+        let master = master(&["a", "b", "c", "d"]);
+        // 11/06: b は 7 日たった。a は 17 日、c は 36 日で、まだ。
+        let analysis = Analysis::ok(&file, [], &master, day("2026-11-06"));
+        assert_eq!(summary_ids(&analysis.review_due_elements), ["b"]);
+        // 11/10: a は 21 日たった。c は 40 日で、まだ。古い順。
+        let analysis = Analysis::ok(&file, [], &master, day("2026-11-10"));
+        assert_eq!(summary_ids(&analysis.review_due_elements), ["a", "b"]);
+        // 11/16: c は 46 日たった。level 0 は復習推奨にならない。
+        let analysis = Analysis::ok(&file, [], &master, day("2026-11-16"));
+        assert_eq!(summary_ids(&analysis.review_due_elements), ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn regressed_elements_are_sorted_by_level_then_newest_practice() {
+        let regressed = |level, practiced| {
+            let mut state = state(level, practiced, None);
+            state.previous_level = Some(3);
+            state.regressed = true;
+            state
+        };
+        let file = analysis_file(
+            vec![
+                ("a", regressed(2, "2026-11-01")),
+                ("b", regressed(1, "2026-10-01")),
+                ("c", regressed(2, "2026-11-03")),
+                ("d", state(2, "2026-11-04", None)),
+            ],
+            "",
+        );
+        let analysis = Analysis::ok(&file, [], &master(&["a", "b", "c", "d"]), day("2026-11-05"));
+        assert_eq!(summary_ids(&analysis.regressed_elements), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn elements_missing_from_the_master_are_left_out_of_every_list() {
+        let mut regressed = state(1, "2026-10-01", Some("2026-10-01"));
+        regressed.regressed = true;
+        let file = analysis_file(
+            vec![("known", regressed.clone()), ("unknown", regressed)],
+            "",
+        );
+        let analysis = Analysis::ok(&file, [], &master(&["known"]), day("2026-11-05"));
+        assert_eq!(summary_ids(&analysis.weak_elements), ["known"]);
+        assert_eq!(summary_ids(&analysis.review_due_elements), ["known"]);
+        assert_eq!(summary_ids(&analysis.regressed_elements), ["known"]);
+    }
+
+    #[test]
+    fn the_summary_is_the_body_of_the_summary_section() {
+        let file = analysis_file(
+            vec![],
+            "# 分析\n\n## 総評\n\nよく進んでいます。\n\n## 次\n\n別。\n",
+        );
+        let analysis = Analysis::ok(&file, [], &[], day("2026-11-05"));
+        assert_eq!(analysis.state, "ok");
+        assert_eq!(analysis.summary_md.as_deref(), Some("よく進んでいます。"));
+        assert_eq!(analysis.last_4_weeks, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn none_and_unreadable_are_empty() {
+        for (analysis, state) in [
+            (Analysis::none(), "none"),
+            (Analysis::unreadable(), "unreadable"),
+        ] {
+            assert_eq!(
+                serde_json::to_value(&analysis).unwrap(),
+                serde_json::json!({
+                    "state": state, "weak_elements": [], "review_due_elements": [],
+                    "regressed_elements": [], "last_4_weeks": [], "summary_md": null
+                })
+            );
+        }
     }
 }

@@ -30,6 +30,8 @@ export type AnalysisState = "none" | "ok" | "unreadable";
 export type ElementSummary = {
   id: string;
   name: string;
+  // 要素マスタの chapter。
+  chapter_id: string;
   level: number;
   provisional: boolean;
 };
@@ -50,7 +52,7 @@ export type Dashboard = {
   lesson_counts: { completed: number; total: number };
   // 章ごとの完了率に表示する章（9 章まで）。学習順。
   chapters: ChapterCount[];
-  // 分析に関する項目。M5 までは、state が none で、ほかは空。
+  // 分析に関する項目。state が ok でないときは、要素の配列と last_4_weeks が空で、summary_md が null。
   analysis: DashboardAnalysis;
 };
 
