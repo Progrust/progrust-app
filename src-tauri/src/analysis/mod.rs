@@ -8,7 +8,9 @@
 //!   つなげる（[`render_analysis`]）。YAML の crate の整形には頼らない（ADR 0299）。
 //! - 初期の分析ファイル: 同梱したテンプレートを解析したもの（[`initial_analysis`]）。
 //! - 保存: 現在の `analysis.md` を `history/` に退避してから書く（[`history`]）。
+//! - 集計: 学習記録から、要素ごとのアプリ管理フィールドと `activity` などを計算する（[`aggregate`]）。
 
+pub mod aggregate;
 pub mod history;
 
 use std::collections::BTreeMap;
