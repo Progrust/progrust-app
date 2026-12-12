@@ -1,0 +1,1054 @@
+//! 試行セッションを終えるときの記録ジョブの登録（spec/learning-record-and-analysis/attempt-log.md「試行セッションの
+//! ライフサイクル」、ADR 0291）と、記録ジョブの処理（spec/learning-record-and-analysis/ai-jobs.md「記録セッション」、
+//! flow.md）を、モックの実行環境と偽の `claude` で確かめる（spec/learning-record-and-analysis/acceptance.md）。
+
+#[path = "fake_tools/claude.rs"]
+mod claude;
+#[path = "fake_tools/claude_job.rs"]
+mod claude_job;
+mod common;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{Arc, mpsc},
+    thread,
+    time::{Duration, Instant},
+};
+
+use claude::FakeClaude;
+use claude_job::job_result;
+use common::{LOCAL_URL, app, invoke};
+use progrust_lib::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatus};
+use progrust_lib::chat::PromptDir;
+use progrust_lib::chat::answering::{CHAT_FINISHED, Chats};
+use progrust_lib::claude::{ClaudeEnv, ENV_VAR_NAMES};
+use progrust_lib::completion::end_all_passed_sessions_of_app;
+use progrust_lib::content::ContentDir;
+use progrust_lib::environment::{
+    CargoSearch, ClangSearch, ClaudeSearch, ClaudeTool, DetectedTools, ENVIRONMENT_UPDATED,
+    Environment, ToolSearch, VERSION_TIMEOUT, start_detection,
+};
+use progrust_lib::job_handlers;
+use progrust_lib::jobs::events::JOB_UPDATED;
+use progrust_lib::jobs::executor::{
+    JobExecutor, NewJob, StopDisposition, SystemClock, register_job, start_executor,
+};
+use progrust_lib::jobs::{FailureCategory, JobStatus, JobType};
+use progrust_lib::records::job::RECORD_SYSTEM_PROMPT;
+use progrust_lib::records::parse_record;
+use progrust_lib::records::templates::TemplateDir;
+use progrust_lib::runner::runs::Runs;
+use progrust_lib::storage::AppDataDir;
+use serde_json::{Value, json};
+use tauri::test::MockRuntime;
+use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
+use tempfile::TempDir;
+
+/// イベントを待つ最長の時間。
+const WAIT: Duration = Duration::from_secs(30);
+
+/// イベントが届かないことを確かめるときに待つ時間。
+const QUIET: Duration = Duration::from_millis(500);
+
+/// Rust の章の、演習のあるレッスン。
+const RUST: &str = "ch01-01";
+const RUST_TITLE: &str = "所有権のムーブ";
+/// Rust の章の、動画のみのレッスン。
+const VIDEO_ONLY: &str = "ch01-02";
+/// C の章の、演習のあるレッスン。
+const C_LESSON: &str = "c01-02";
+
+/// Rust のレッスンの、正解したが終わっていない試行セッション。
+const SESSION: &str = "20261031T130000_ch01-01";
+/// その学習記録の `record_id`（`passed_at` の日付、レッスン、連番 01）。
+const RECORD_ID: &str = "2026-10-31_ch01-01_01";
+
+fn write(root: &Path, relative: &str, content: &str) {
+    let path = root.join(relative);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, content).unwrap();
+}
+
+fn write_json(root: &Path, relative: &str, value: Value) {
+    write(root, relative, &value.to_string());
+}
+
+/// 教材: C の章 c01 に演習のあるレッスン、Rust の章 ch01 に演習のあるレッスンと動画のみのレッスン。
+fn make_content() -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write_json(
+        root,
+        "chapters.json",
+        json!([
+            { "id": "c01", "title": "C の基本", "description": "", "language": "c",
+              "lessons": [C_LESSON] },
+            { "id": "ch01", "title": "第1章", "description": "", "lessons": [RUST, VIDEO_ONLY] }
+        ]),
+    );
+    write_json(
+        root,
+        "elements.json",
+        json!([
+            { "id": "own.move", "chapter": "ch01", "name": "ムーブ", "description": "所有権のムーブ",
+              "related_errors": ["E0382"] },
+            { "id": "fn.basic", "chapter": "ch01", "name": "関数", "description": "関数の定義",
+              "related_errors": [] }
+        ]),
+    );
+    write_json(
+        root,
+        &format!("lessons/{RUST}/lesson.json"),
+        json!({
+            "id": RUST, "chapter": "ch01", "kind": "lesson", "title": RUST_TITLE,
+            "summary": "概要", "primary_elements": ["own.move"], "secondary_elements": ["fn.basic"],
+            "estimated_minutes": 10, "exercise": { "judge": { "mode": "stdout" } }
+        }),
+    );
+    let exercise = format!("lessons/{RUST}/exercise");
+    write(
+        root,
+        &format!("{exercise}/problem.md"),
+        "# 問題\n\nPROBLEM_MARKER\n",
+    );
+    write(root, &format!("{exercise}/explanation.md"), "# 解説\n");
+    write(
+        root,
+        &format!("{exercise}/solution/src/main.rs"),
+        "fn main() {\n    println!(\"hello\");\n}\n",
+    );
+    write(
+        root,
+        &format!("{exercise}/starter/src/main.rs"),
+        "fn main() {\n}\n",
+    );
+    write_json(
+        root,
+        &format!("{exercise}/cases.json"),
+        json!([{ "name": "あいさつ", "stdin": "", "expected_stdout": "hello\n" }]),
+    );
+    write_json(
+        root,
+        &format!("lessons/{RUST}/video/script.json"),
+        json!({
+            "code_blocks": [],
+            "scenes": [{ "id": "move", "name": "ムーブ" }],
+            "sentences": [{ "id": "m1", "scene": "move", "text": "ムーブの文です。", "say": "よみ" }]
+        }),
+    );
+    write_json(root, "terms.json", json!([]));
+    write_json(
+        root,
+        &format!("lessons/{VIDEO_ONLY}/lesson.json"),
+        json!({
+            "id": VIDEO_ONLY, "chapter": "ch01", "kind": "video_only", "title": "背景",
+            "summary": "概要", "primary_elements": [], "secondary_elements": [],
+            "estimated_minutes": 5
+        }),
+    );
+    write_json(
+        root,
+        &format!("lessons/{C_LESSON}/lesson.json"),
+        json!({
+            "id": C_LESSON, "chapter": "c01", "kind": "lesson", "title": "C の演習",
+            "summary": "概要", "primary_elements": [], "secondary_elements": [],
+            "estimated_minutes": 10, "exercise": { "judge": { "mode": "stdout" } }
+        }),
+    );
+    let c_exercise = format!("lessons/{C_LESSON}/exercise");
+    write(root, &format!("{c_exercise}/problem.md"), "# 問題\n");
+    write(root, &format!("{c_exercise}/explanation.md"), "# 解説\n");
+    write(
+        root,
+        &format!("{c_exercise}/solution/main.c"),
+        "int main(void) { return 0; }\n",
+    );
+    write(
+        root,
+        &format!("{c_exercise}/starter/main.c"),
+        "int main(void) {\n}\n",
+    );
+    write_json(
+        root,
+        &format!("{c_exercise}/cases.json"),
+        json!([{ "name": "終了", "stdin": "", "expected_stdout": "" }]),
+    );
+    dir
+}
+
+/// 正解したが終わっていない、Rust のレッスンの試行ログ（`SESSION`）。13:00 に始め、13:05 に E0382 で
+/// コンパイルエラーの実行、13:08 に質問、13:10 に正解の提出。
+fn rust_attempt(session_id: &str) -> Value {
+    json!({
+        "schema_version": 1,
+        "session_id": session_id,
+        "lesson_id": RUST,
+        "kind": "lesson",
+        "difficulty": null,
+        "started_at": "2026-10-31T13:00:00+09:00",
+        "passed_at": "2026-10-31T13:10:00+09:00",
+        "ended_at": null,
+        "events": [
+            { "type": "run", "at": "2026-10-31T13:05:00+09:00", "mode": "main",
+              "files": { "src/main.rs": "fn main() { let s = String::new(); let t = s; s; }\n" },
+              "result": { "status": "compile_error", "error_codes": ["E0382"], "stdout": "",
+                          "stderr": "error[E0382]: use of moved value", "exit_code": null,
+                          "stdin": "" } },
+            { "type": "chat", "at": "2026-10-31T13:08:00+09:00", "context": "video:m1",
+              "question": "ムーブとは？", "answer_summary": null },
+            { "type": "submit", "at": "2026-10-31T13:10:00+09:00",
+              "files": { "src/main.rs": "fn main() { println!(\"hello\"); }\n" },
+              "result": { "status": "passed", "error_codes": [], "passed": 1, "total": 1,
+                          "failed_cases": [], "stderr": "" } }
+        ]
+    })
+}
+
+/// 正解したが終わっていない、C のレッスンの試行ログ。
+fn c_attempt(session_id: &str) -> Value {
+    json!({
+        "schema_version": 1,
+        "session_id": session_id,
+        "lesson_id": C_LESSON,
+        "kind": "lesson",
+        "difficulty": null,
+        "started_at": "2026-10-31T13:00:00+09:00",
+        "passed_at": "2026-10-31T13:10:00+09:00",
+        "ended_at": null,
+        "events": [
+            { "type": "submit", "at": "2026-10-31T13:10:00+09:00",
+              "files": { "main.c": "int main(void) { return 0; }\n" },
+              "result": { "status": "passed", "error_codes": [], "passed": 1, "total": 1,
+                          "failed_cases": [], "stderr": "" } }
+        ]
+    })
+}
+
+const BODY: &str = "## 概要\n\nBODY_MARKER\n\n## 解答の流れ\n\n流れ\n\n## 躓いたポイント\n\n躓き\n\n\
+## スムーズに解けた点\n\n点\n\n## 最終コードの所見\n\n所見\n\n## 質問から見える理解度\n\n理解度\n\n\
+## 次の学習への示唆\n\n示唆\n";
+
+/// AI の出力。アプリ管理フィールドには、試行ログと違う値を書く。
+fn ai_output() -> String {
+    format!(
+        "---
+schema_version: 1
+record_id: \"AI_RECORD_ID\"
+session_id: \"AI_SESSION\"
+lesson_id: \"AI_LESSON\"
+kind: generated
+title: \"AI が書いたタイトル\"
+difficulty: 3
+elements:
+  primary: [fn.basic]
+  secondary: []
+started_at: \"2000-01-01T00:00:00+09:00\"
+completed_at: \"2000-01-01T00:00:00+09:00\"
+active_minutes: 999
+run_count: 99
+submit_count: 99
+first_submit_passed: false
+error_codes: [E9999]
+questions_asked: 99
+outcome: struggled_resolved
+stumbles:
+  - element: own.move
+    severity: major
+    pattern: use_after_move
+    resolved: true
+smooth_elements: [fn.basic]
+---
+{BODY}"
+    )
+}
+
+/// 試行セッション `session_id` の、解析できる学習記録のファイルの中身。
+fn record_file(record_id: &str, session_id: &str) -> String {
+    format!(
+        "---
+schema_version: 1
+record_id: \"{record_id}\"
+session_id: \"{session_id}\"
+lesson_id: \"{RUST}\"
+kind: \"lesson\"
+title: \"{RUST_TITLE}\"
+difficulty: null
+elements:
+  primary: [\"own.move\"]
+  secondary: [\"fn.basic\"]
+started_at: \"2026-10-31T13:00:00+09:00\"
+completed_at: \"2026-10-31T13:10:00+09:00\"
+active_minutes: 10
+run_count: 1
+submit_count: 1
+first_submit_passed: true
+error_codes: [\"E0382\"]
+questions_asked: 1
+outcome: smooth
+stumbles: []
+smooth_elements: [\"own.move\"]
+---
+{BODY}"
+    )
+}
+
+struct Fixture {
+    _content: TempDir,
+    data: TempDir,
+    app: App<MockRuntime>,
+    window: WebviewWindow<MockRuntime>,
+    /// 受け取った `job_updated` の `job`。
+    updates: mpsc::Receiver<Value>,
+}
+
+impl Fixture {
+    /// 教材・学習者データ・指示文・テンプレートを置いたアプリ。環境（`Environment`）は置かない。
+    fn bare() -> Self {
+        let content = make_content();
+        let data = tempfile::tempdir().unwrap();
+        let (app, window) = app();
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        app.manage(ContentDir::new(content.path()));
+        app.manage(AppDataDir::new(data.path()));
+        app.manage(PromptDir::new(manifest.join("../prompts")));
+        app.manage(TemplateDir::new(manifest.join("gen/bundled/templates")));
+        app.manage(Runs::default());
+        let (sender, updates) = mpsc::channel();
+        app.listen(JOB_UPDATED, move |event| {
+            let payload: Value = serde_json::from_str(event.payload()).unwrap();
+            let _ = sender.send(payload["job"].clone());
+        });
+        // 記録・分析は `haiku`、質疑応答は `sonnet`（既定の `opus` と違う値にする）。
+        write_json(
+            data.path(),
+            "settings.json",
+            json!({
+                "schema_version": 2,
+                "theme": "system",
+                "editor_font_size": 14,
+                "video": { "volume": 1.0, "muted": false, "playback_rate": 1.0, "captions": false },
+                "models": { "chat": "sonnet", "background": "haiku" },
+                "tool_paths": { "cargo": null, "claude": null, "clang": null },
+                "first_launch_completed": true
+            }),
+        );
+        Self {
+            _content: content,
+            data,
+            app,
+            window,
+            updates,
+        }
+    }
+
+    /// `claude` が `claude` のパスで見つかった（`None` なら見つからない）環境を置いたアプリ。
+    fn with_claude(claude: Option<&Path>) -> Self {
+        let fixture = Self::bare();
+        fixture.app.manage(Environment::detected(DetectedTools {
+            cargo: None,
+            claude: claude.map(|path| ClaudeTool {
+                path: path.to_path_buf(),
+                version: "2.1.329".into(),
+            }),
+            clang: None,
+        }));
+        fixture
+    }
+
+    fn handle(&self) -> &AppHandle<MockRuntime> {
+        self.app.handle()
+    }
+
+    fn data_dir(&self) -> AppDataDir {
+        AppDataDir::new(self.data.path())
+    }
+
+    /// アプリと同じ処理で、ジョブを実行し始める。
+    fn start_jobs(&self) {
+        start_executor(self.handle(), job_handlers(), Arc::new(SystemClock));
+    }
+
+    fn write_attempt(&self, attempt: Value) {
+        let session_id = attempt["session_id"].as_str().unwrap().to_string();
+        write_json(
+            self.data.path(),
+            &format!("attempts/{session_id}.json"),
+            attempt,
+        );
+    }
+
+    fn attempt(&self, session_id: &str) -> Value {
+        let path = self.data.path().join(format!("attempts/{session_id}.json"));
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    fn end_session(&self, lesson_id: &str) -> Result<Value, Value> {
+        invoke(
+            &self.window,
+            LOCAL_URL,
+            "end_session",
+            json!({ "lesson_id": lesson_id }),
+        )
+    }
+
+    fn jobs(&self) -> Vec<progrust_lib::jobs::Job> {
+        self.data_dir().read_jobs().unwrap().jobs
+    }
+
+    /// 次の `job_updated` が、種類 `job_type` の状態 `status` のジョブであることを確かめ、その `job` を返す。
+    fn expect_update(&self, job_type: &str, status: &str) -> Value {
+        let job = self
+            .updates
+            .recv_timeout(WAIT)
+            .expect("job_updated が届かない");
+        assert_eq!(
+            (job["type"].as_str(), job["status"].as_str()),
+            (Some(job_type), Some(status)),
+            "{job}"
+        );
+        job
+    }
+
+    /// しばらく待っても、`job_updated` が届かないことを確かめる。
+    fn assert_no_update(&self) {
+        if let Ok(job) = self.updates.recv_timeout(QUIET) {
+            panic!("job_updated が余分に届いた: {job}");
+        }
+    }
+
+    fn records_dir(&self) -> PathBuf {
+        self.data.path().join("records")
+    }
+
+    /// `records/` のファイルの名前（名前の順）。`records/` が無ければ空。
+    fn record_names(&self) -> Vec<String> {
+        let Ok(entries) = fs::read_dir(self.records_dir()) else {
+            return Vec::new();
+        };
+        let mut names: Vec<String> = entries
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+fn is_rfc3339(value: &Value) -> bool {
+    value
+        .as_str()
+        .is_some_and(|text| chrono::DateTime::parse_from_rfc3339(text).is_ok())
+}
+
+/// Rust のレッスンに正解して「次のレッスンへ」を押すと（`end_session`）、記録ジョブが登録され、`ended_at` が書かれる。
+/// 記録ジョブは、設定の `models.background` のモデルで `claude` を呼び、学習記録を `records/` に保存して、分析ジョブを
+/// 登録する。アプリ管理フィールドは、AI が違う値を出力しても、試行ログから計算した値になる。
+#[test]
+fn ending_a_passed_rust_session_saves_a_record_and_registers_an_analysis_job() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], SESSION);
+    assert_eq!(registered["target_title"], RUST_TITLE);
+    assert!(is_rfc3339(&fixture.attempt(SESSION)["ended_at"]));
+
+    fixture.expect_update("record", "running");
+    let analysis = fixture.expect_update("analysis", "pending");
+    assert_eq!(analysis["record_id"], RECORD_ID);
+    fixture.expect_update("record", "done");
+
+    // 学習記録が 1 つ保存される。
+    assert_eq!(fixture.record_names(), [format!("{RECORD_ID}.md")]);
+    let text = fs::read_to_string(fixture.records_dir().join(format!("{RECORD_ID}.md"))).unwrap();
+    let elements = ContentDir::new(fixture._content.path()).elements().unwrap();
+    let record = parse_record(&text, &elements).unwrap();
+    // アプリ管理フィールドは、試行ログとレッスンの定義から計算した値。
+    let app = &record.app;
+    assert_eq!(app.record_id, RECORD_ID);
+    assert_eq!(app.session_id, SESSION);
+    assert_eq!(app.lesson_id, RUST);
+    assert_eq!(app.kind.as_str(), "lesson");
+    assert_eq!(app.title, RUST_TITLE);
+    assert_eq!(app.difficulty, None);
+    assert_eq!(app.primary_elements, ["own.move"]);
+    assert_eq!(app.secondary_elements, ["fn.basic"]);
+    assert_eq!(app.started_at, "2026-10-31T13:00:00+09:00");
+    assert_eq!(app.completed_at, "2026-10-31T13:10:00+09:00");
+    // 5 分 + 3 分 + 2 分。
+    assert_eq!(app.active_minutes, 10);
+    assert_eq!((app.run_count, app.submit_count), (1, 1));
+    assert!(app.first_submit_passed);
+    assert_eq!(app.error_codes, ["E0382"]);
+    assert_eq!(app.questions_asked, 1);
+    // AI 管理フィールドと本文は、AI の出力のまま。
+    assert_eq!(record.ai.outcome.as_str(), "struggled_resolved");
+    assert_eq!(record.ai.stumbles.len(), 1);
+    assert_eq!(record.ai.stumbles[0].element, "own.move");
+    assert_eq!(record.ai.stumbles[0].pattern, "use_after_move");
+    assert_eq!(record.ai.smooth_elements, ["fn.basic"]);
+    assert_eq!(record.body, BODY);
+
+    // jobs.json には、done の記録ジョブと、pending の分析ジョブ（分析の処理はまだ無いので実行されない）。
+    let jobs = fixture.jobs();
+    assert_eq!(jobs.len(), 2, "{jobs:?}");
+    assert_eq!(
+        (jobs[0].job_type, jobs[0].status, jobs[0].attempts),
+        (JobType::Record, JobStatus::Done, 0)
+    );
+    assert_eq!(
+        (
+            jobs[1].job_type,
+            jobs[1].status,
+            jobs[1].record_id.as_deref()
+        ),
+        (JobType::Analysis, JobStatus::Pending, Some(RECORD_ID))
+    );
+    fixture.assert_no_update();
+
+    // claude は 1 回だけ、記録・分析のモデルと、記録の指示文で呼ばれた。
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let args = &calls[0].args;
+    assert!(
+        args.windows(2).any(|pair| pair == ["--model", "haiku"]),
+        "{args:?}"
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--system-prompt", RECORD_SYSTEM_PROMPT]),
+        "{args:?}"
+    );
+    assert!(
+        args.windows(3)
+            .any(|w| w == ["--output-format", "stream-json", "--verbose"])
+    );
+    assert!(!args.iter().any(|arg| arg == "--include-partial-messages"));
+    assert!(
+        calls[0]
+            .env
+            .keys()
+            .all(|name| ENV_VAR_NAMES.contains(&name.as_str())),
+        "{:?}",
+        calls[0].env
+    );
+    let stdin = calls[0].stdin.as_deref().unwrap();
+    assert!(stdin.contains("学習記録係"));
+    assert!(stdin.contains("PROBLEM_MARKER"));
+    assert!(stdin.contains(&format!("record_id: \"{RECORD_ID}\"")));
+    assert!(stdin.contains("ムーブとは？"));
+}
+
+/// Rust のレッスンの正解後にアプリが止まり、再起動したときの救済で、その試行セッションの記録ジョブが登録され、
+/// `ended_at` が書かれる。
+#[test]
+fn restarting_after_passing_a_rust_lesson_registers_its_record_job() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(rust_attempt(SESSION));
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.errors.is_empty(), "{:?}", ended.errors);
+    assert_eq!(ended.ended, [SESSION]);
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], SESSION);
+    let jobs = fixture.jobs();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(
+        (jobs[0].job_type, jobs[0].session_id.as_deref()),
+        (JobType::Record, Some(SESSION))
+    );
+    assert!(is_rfc3339(&fixture.attempt(SESSION)["ended_at"]));
+
+    // もう一度起動しても、終えたセッションには登録しない。
+    let again = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(again.ended.is_empty() && again.errors.is_empty());
+    assert_eq!(fixture.jobs(), jobs);
+    fixture.assert_no_update();
+}
+
+/// 記録ジョブを登録した後、`ended_at` を書く前にアプリが止まっても、次の起動で、記録ジョブを重ねずにセッションを終える。
+#[test]
+fn a_record_job_registered_before_a_crash_is_not_registered_again() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(rust_attempt(SESSION));
+    // 前の起動で、登録したところで止まった。
+    let now = chrono::DateTime::parse_from_rfc3339("2026-10-31T13:11:00+09:00").unwrap();
+    let before = fixture
+        .data_dir()
+        .register_record_job(SESSION, now)
+        .unwrap();
+    assert!(before.created);
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.errors.is_empty(), "{:?}", ended.errors);
+    assert_eq!(ended.ended, [SESSION]);
+    assert_eq!(fixture.jobs(), [before.job]);
+    assert!(is_rfc3339(&fixture.attempt(SESSION)["ended_at"]));
+    fixture.assert_no_update();
+}
+
+/// 記録ジョブを登録できなかったときは、`ended_at` を書かず、下書きも消さない。次の機会に、もう一度終える。
+#[test]
+fn a_session_is_not_ended_when_its_record_job_cannot_be_registered() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(rust_attempt(SESSION));
+    let draft = json!({
+        "schema_version": 1, "lesson_id": RUST, "updated_at": "2026-10-31T13:09:00+09:00",
+        "files": { "src/main.rs": "// 下書き" }
+    });
+    write_json(fixture.data.path(), &format!("drafts/{RUST}.json"), draft);
+    // jobs.json を読めないようにする（同じ名前のディレクトリを置く）。
+    fs::create_dir(fixture.data.path().join("jobs.json")).unwrap();
+
+    let error = fixture.end_session(RUST).unwrap_err();
+    assert_eq!(error["code"], "io_error", "{error}");
+    assert_eq!(fixture.attempt(SESSION)["ended_at"], Value::Null);
+    assert!(
+        fixture
+            .data
+            .path()
+            .join(format!("drafts/{RUST}.json"))
+            .exists()
+    );
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.ended.is_empty());
+    assert_eq!(ended.errors.len(), 1);
+    assert_eq!(fixture.attempt(SESSION)["ended_at"], Value::Null);
+
+    // 読めるようになれば、次の操作で終える。
+    fs::remove_dir(fixture.data.path().join("jobs.json")).unwrap();
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    assert!(is_rfc3339(&fixture.attempt(SESSION)["ended_at"]));
+    assert!(
+        !fixture
+            .data
+            .path()
+            .join(format!("drafts/{RUST}.json"))
+            .exists()
+    );
+    assert_eq!(fixture.jobs().len(), 1);
+}
+
+/// C のレッスンに正解するとレッスンが完了になり、`progress.json` に記録される。「次のレッスンへ」で `ended_at` が
+/// 記録されるが、記録ジョブは登録されず、学習記録も分析ファイルも作られない。正解後にアプリが止まって再起動しても、
+/// 記録ジョブは登録されない。
+#[test]
+fn c_lessons_complete_and_end_without_record_jobs() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.start_jobs();
+
+    let data_dir = fixture.data_dir();
+    let session_id = data_dir
+        .append_submit(
+            C_LESSON,
+            SessionKind::Lesson,
+            SubmitRecord {
+                at: "2026-11-28T10:00:00+09:00".into(),
+                files: [(
+                    "main.c".to_string(),
+                    "int main(void) { return 0; }\n".to_string(),
+                )]
+                .into(),
+                status: SubmitStatus::Passed,
+                error_codes: Vec::new(),
+                passed: 1,
+                total: 1,
+                failed_cases: Vec::new(),
+                build: BuildOutput::default(),
+                program_stderr: String::new(),
+            },
+        )
+        .unwrap();
+    let progress = data_dir
+        .record_pass(C_LESSON, &session_id, "2026-11-28T10:00:00+09:00")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&progress).unwrap()["status"],
+        "completed"
+    );
+    let saved: Value = serde_json::from_str(
+        &fs::read_to_string(fixture.data.path().join("progress.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["lessons"][C_LESSON]["status"], "completed");
+
+    assert_eq!(fixture.end_session(C_LESSON).unwrap(), Value::Null);
+    assert!(is_rfc3339(&fixture.attempt(&session_id)["ended_at"]));
+
+    // 正解した後に止まった、別の C のセッションを、起動時の救済で終える。
+    fixture.write_attempt(c_attempt("20261031T130000_c01-02"));
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.errors.is_empty(), "{:?}", ended.errors);
+    assert_eq!(ended.ended, ["20261031T130000_c01-02"]);
+    assert!(is_rfc3339(
+        &fixture.attempt("20261031T130000_c01-02")["ended_at"]
+    ));
+
+    fixture.assert_no_update();
+    assert!(fixture.jobs().is_empty());
+    assert!(!fixture.records_dir().exists());
+    assert!(!fixture.data.path().join("analysis").exists());
+    assert!(fake.calls().is_empty());
+}
+
+/// 動画のみのレッスンを開いて完了しても、試行ログと学習記録が作られず、記録ジョブも登録されない。
+#[test]
+fn a_video_only_lesson_leaves_no_attempt_log_record_or_job() {
+    let fixture = Fixture::bare();
+    let opened = invoke(
+        &fixture.window,
+        LOCAL_URL,
+        "open_lesson",
+        json!({ "lesson_id": VIDEO_ONLY }),
+    )
+    .unwrap();
+    assert_eq!(opened["session_id"], Value::Null);
+    let progress = invoke(
+        &fixture.window,
+        LOCAL_URL,
+        "save_video_position",
+        json!({ "lesson_id": VIDEO_ONLY, "last_sentence_id": "m1", "video_watched": true }),
+    )
+    .unwrap();
+    assert_eq!(progress["status"], "completed");
+    assert_eq!(fixture.end_session(VIDEO_ONLY).unwrap(), Value::Null);
+    assert!(
+        end_all_passed_sessions_of_app(fixture.handle())
+            .ended
+            .is_empty()
+    );
+
+    assert!(!fixture.data.path().join("attempts").exists());
+    assert!(!fixture.records_dir().exists());
+    assert!(fixture.jobs().is_empty());
+    fixture.assert_no_update();
+}
+
+/// `claude` が見つからなくても、演習のある Rust のレッスンを終えられ、記録ジョブが登録される。ジョブは実行されずに
+/// `pending` のまま残る。
+#[test]
+fn without_claude_the_record_job_is_registered_and_waits() {
+    let fixture = Fixture::with_claude(None);
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    assert!(is_rfc3339(&fixture.attempt(SESSION)["ended_at"]));
+    fixture.assert_no_update();
+    let jobs = fixture.jobs();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!((jobs[0].status, jobs[0].attempts), (JobStatus::Pending, 0));
+    assert!(!fixture.records_dir().exists());
+}
+
+/// `claude` が無い間に終えた Rust のレッスンの記録ジョブは `pending` のまま残り、`claude` を導入して再検出すると
+/// 実行される。
+#[test]
+fn the_record_job_runs_after_claude_is_installed_and_redetected() {
+    let fixture = Fixture::bare();
+    let path_dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let path_var = std::env::join_paths([path_dir.path()]).unwrap();
+    let (sender, environment_updates) = mpsc::channel();
+    fixture.app.listen(ENVIRONMENT_UPDATED, move |event| {
+        let payload: Value = serde_json::from_str(event.payload()).unwrap();
+        let _ = sender.send(payload);
+    });
+    start_detection(
+        fixture.handle(),
+        ToolSearch {
+            cargo: CargoSearch {
+                configured_cargo: None,
+                path_var: Some(path_var.clone()),
+                home: Some(home.path().to_path_buf()),
+            },
+            claude: ClaudeSearch {
+                configured_claude: None,
+                path_var: Some(path_var.clone()),
+                home: Some(home.path().to_path_buf()),
+                npm_global_dirs: Vec::new(),
+                env: ClaudeEnv::from_process(),
+                timeout: VERSION_TIMEOUT,
+            },
+            clang: ClangSearch {
+                configured_clang: None,
+                path_var: Some(path_var),
+                system_dir: None,
+                timeout: VERSION_TIMEOUT,
+            },
+        },
+    );
+    let first = environment_updates.recv_timeout(WAIT).unwrap();
+    assert_eq!(first["claude"]["status"], "not_found");
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.assert_no_update();
+    assert_eq!(fixture.jobs()[0].attempts, 0);
+
+    // claude を導入して、再検出する。
+    let fake = FakeClaude::place(path_dir.path());
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let status = invoke(&fixture.window, LOCAL_URL, "redetect_tools", json!({})).unwrap();
+    assert_eq!(status["claude"]["status"], "found");
+    fixture.expect_update("record", "running");
+    fixture.expect_update("analysis", "pending");
+    let done = fixture.expect_update("record", "done");
+    assert_eq!(done["attempts"], 0);
+    assert_eq!(fixture.record_names(), [format!("{RECORD_ID}.md")]);
+}
+
+/// AI の出力が検証に通らないときは、記録ジョブが `invalid_output` で失敗し（再実行を待つ）、`records/`・`analysis/` の
+/// ファイルは変わらず、分析ジョブも登録されない。
+#[test]
+fn an_invalid_output_fails_the_job_and_changes_no_files() {
+    let fake = FakeClaude::new();
+    // 必須のセクション「次の学習への示唆」が無い。
+    let output = ai_output().replace("## 次の学習への示唆\n\n示唆\n", "");
+    fake.write_beside("stdout", job_result(&output));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.write_attempt(rust_attempt(SESSION));
+    let memo = "手で書いたメモ\n";
+    write(
+        fixture.data.path(),
+        "records/2026-10-30_ch01-01_01.md",
+        memo,
+    );
+    let analysis = "---\n分析\n---\n";
+    write(fixture.data.path(), "analysis/analysis.md", analysis);
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let failed = fixture.expect_update("record", "pending");
+    assert_eq!(failed["attempts"], 1);
+    assert!(is_rfc3339(&failed["next_attempt_at"]));
+    assert_eq!(failed["last_error"]["category"], "invalid_output");
+    let detail = failed["last_error"]["detail"].as_str().unwrap();
+    assert!(detail.contains("次の学習への示唆"), "{detail}");
+    fixture.assert_no_update();
+
+    assert_eq!(fixture.record_names(), ["2026-10-30_ch01-01_01.md"]);
+    assert_eq!(
+        fs::read_to_string(fixture.records_dir().join("2026-10-30_ch01-01_01.md")).unwrap(),
+        memo
+    );
+    let analysis_entries: Vec<_> = fs::read_dir(fixture.data.path().join("analysis"))
+        .unwrap()
+        .collect();
+    assert_eq!(analysis_entries.len(), 1);
+    assert_eq!(
+        fs::read_to_string(fixture.data.path().join("analysis/analysis.md")).unwrap(),
+        analysis
+    );
+    assert!(
+        fixture
+            .jobs()
+            .iter()
+            .all(|job| job.job_type == JobType::Record)
+    );
+}
+
+/// 試行ログが無いか読めないときは、`claude` を呼ばずに、`other` で失敗する。
+#[test]
+fn a_missing_attempt_log_fails_the_job_as_other() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.start_jobs();
+    let job = register_job(
+        fixture.handle(),
+        NewJob::Record {
+            session_id: "20261031T120000_ch01-01",
+        },
+    )
+    .unwrap()
+    .job;
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let failed = fixture.expect_update("record", "pending");
+    assert_eq!(failed["job_id"], job.job_id);
+    assert_eq!(failed["last_error"]["category"], "other");
+    assert!(fake.calls().is_empty());
+    assert!(!fixture.records_dir().exists());
+    let stored = fixture.jobs();
+    assert_eq!(
+        stored[0].last_error.as_ref().unwrap().category,
+        FailureCategory::Other
+    );
+}
+
+/// 再実行のときに、同じ試行セッションの学習記録が既にあれば（前の実行が保存した後に止まった）、`claude` を呼ばずに、
+/// その学習記録を使う。分析ジョブは、その学習記録のものが無いときだけ登録する。
+#[test]
+fn a_rerun_uses_the_record_already_saved_for_the_session() {
+    let fake = FakeClaude::new();
+    fake.write_beside("stdout", job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    // 学習記録を保存したが、分析ジョブを登録する前に止まったセッション。
+    let first = "20261031T130000_ch01-01";
+    let mut attempt = rust_attempt(first);
+    attempt["ended_at"] = json!("2026-10-31T13:11:00+09:00");
+    fixture.write_attempt(attempt);
+    write(
+        fixture.data.path(),
+        "records/2026-10-31_ch01-01_01.md",
+        &record_file("2026-10-31_ch01-01_01", first),
+    );
+    // 学習記録を保存し、分析ジョブも登録したが、記録ジョブを done にする前に止まったセッション。
+    let second = "20261031T140000_ch01-01";
+    let mut attempt = rust_attempt(second);
+    attempt["ended_at"] = json!("2026-10-31T14:11:00+09:00");
+    fixture.write_attempt(attempt);
+    write(
+        fixture.data.path(),
+        "records/2026-10-31_ch01-01_02.md",
+        &record_file("2026-10-31_ch01-01_02", second),
+    );
+    let now = chrono::DateTime::parse_from_rfc3339("2026-10-31T14:12:00+09:00").unwrap();
+    let data_dir = fixture.data_dir();
+    data_dir.register_record_job(first, now).unwrap();
+    data_dir.register_record_job(second, now).unwrap();
+    data_dir
+        .register_analysis_job("2026-10-31_ch01-01_02", now)
+        .unwrap();
+    fixture.start_jobs();
+
+    fixture.expect_update("record", "running");
+    let analysis = fixture.expect_update("analysis", "pending");
+    assert_eq!(analysis["record_id"], "2026-10-31_ch01-01_01");
+    fixture.expect_update("record", "done");
+    fixture.expect_update("record", "running");
+    fixture.expect_update("record", "done");
+    fixture.assert_no_update();
+
+    assert!(fake.calls().is_empty());
+    assert_eq!(
+        fixture.record_names(),
+        ["2026-10-31_ch01-01_01.md", "2026-10-31_ch01-01_02.md"]
+    );
+    let mut analysis_records: Vec<String> = fixture
+        .jobs()
+        .into_iter()
+        .filter(|job| job.job_type == JobType::Analysis)
+        .filter_map(|job| job.record_id)
+        .collect();
+    analysis_records.sort();
+    assert_eq!(
+        analysis_records,
+        ["2026-10-31_ch01-01_01", "2026-10-31_ch01-01_02"]
+    );
+}
+
+/// 記録ジョブの `claude` の呼び出しが終わらない間にも、質疑応答の回答が返ってくる（質疑応答はジョブキューを通さない）。
+#[test]
+fn a_chat_is_answered_while_the_record_job_is_running() {
+    let fake = FakeClaude::new();
+    // 1 回目（記録ジョブ）は、終わらない。2 回目（質疑応答）は、すぐに答える。
+    fake.set_hang_for_call(1);
+    fake.set_stdout_for_call(2, &job_result("ムーブは、値の持ち主が移ることです。"));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    fixture.app.manage(Chats::default());
+    let (sender, finished) = mpsc::channel();
+    fixture.app.listen(CHAT_FINISHED, move |event| {
+        let payload: Value = serde_json::from_str(event.payload()).unwrap();
+        let _ = sender.send(payload);
+    });
+    fixture.write_attempt(rust_attempt(SESSION));
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    // 記録ジョブの claude が、指示文を受け取るまで待つ。
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !fake
+        .calls()
+        .first()
+        .is_some_and(|call| call.stdin.is_some())
+    {
+        assert!(
+            Instant::now() < deadline,
+            "記録ジョブの claude が起動しない"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    invoke(
+        &fixture.window,
+        LOCAL_URL,
+        "send_chat",
+        json!({
+            "request_id": "r1", "lesson_id": RUST, "context": "video", "sentence_id": "m1",
+            "question": "ムーブとは？", "history": [], "retry": false
+        }),
+    )
+    .unwrap();
+    let answer = finished
+        .recv_timeout(WAIT)
+        .expect("chat_finished が届かない");
+    assert_eq!(answer["request_id"], "r1");
+    assert_eq!(answer["status"], "completed", "{answer}");
+    // 回答が返った時点で、記録ジョブはまだ実行中。
+    assert_eq!(fixture.jobs()[0].status, JobStatus::Running);
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 2);
+    assert!(
+        calls[1]
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--model", "sonnet"])
+    );
+
+    // 後始末: 記録ジョブの claude を止める。
+    fixture
+        .app
+        .state::<JobExecutor>()
+        .stop_running_job(StopDisposition::Discard);
+    assert!(!fixture.records_dir().exists());
+}
+
+/// 教材に無いレッスン（教材の更新で消えたレッスン）の、正解したが終わっていない試行セッションは、記録ジョブを登録せずに
+/// 終える（ADR 0304）。
+#[test]
+fn a_session_of_a_lesson_not_in_the_content_ends_without_a_record_job() {
+    let fixture = Fixture::bare();
+    let mut attempt = rust_attempt("20261031T130000_ch09-09");
+    attempt["lesson_id"] = json!("ch09-09");
+    fixture.write_attempt(attempt);
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.errors.is_empty(), "{:?}", ended.errors);
+    assert_eq!(ended.ended, ["20261031T130000_ch09-09"]);
+    assert!(is_rfc3339(
+        &fixture.attempt("20261031T130000_ch09-09")["ended_at"]
+    ));
+    assert!(fixture.jobs().is_empty());
+    fixture.assert_no_update();
+}
+
+/// 教材を読めず、レッスンの言語を決められないときは、セッションを終えずに残す（次の機会にやり直す）。
+#[test]
+fn a_session_is_not_ended_when_the_content_cannot_be_read() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(rust_attempt(SESSION));
+    write(fixture._content.path(), "chapters.json", "壊れた JSON");
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.ended.is_empty());
+    assert_eq!(ended.errors.len(), 1, "{:?}", ended.errors);
+    assert_eq!(fixture.attempt(SESSION)["ended_at"], Value::Null);
+    assert!(fixture.jobs().is_empty());
+    fixture.assert_no_update();
+}

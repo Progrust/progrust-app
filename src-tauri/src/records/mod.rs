@@ -9,9 +9,11 @@
 //!   要素の候補・事実の値・圧縮した試行ログを埋めたもの）を組み立てる（[`record_input`]）。
 //! - 書き出し: frontmatter の項目をテンプレート（`record.md.tmpl`）と同じ順に、決まった書き方で書き、本文を
 //!   つなげる（[`render_record`]）。YAML の crate の整形には頼らない。
+//! - 記録ジョブ: 上の部品で学習記録を作って保存し、分析ジョブを登録する、ジョブの処理（[`job`]）。
 
 pub mod app_fields;
 pub mod frontmatter;
+pub mod job;
 pub mod output;
 pub mod record_input;
 pub mod templates;

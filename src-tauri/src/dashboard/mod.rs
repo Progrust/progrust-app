@@ -1,7 +1,7 @@
 //! トップページ（spec/screens/top-page.md）に渡す値 `get_dashboard`
 //! （spec/architecture/commands/learning-record.md）の計算。
 //!
-//! 分析に関する項目（`analysis`）は M5 で作る。それまでは、学習記録がない状態（`none`）を返す。
+//! 分析に関する項目（`analysis`）は M6 で作る。それまでは、学習記録がない状態（`none`）を返す。
 
 use serde::Serialize;
 
@@ -52,7 +52,7 @@ pub struct ChapterCount {
     pub total: usize,
 }
 
-/// 分析に関する項目。M5 までは、常に `state` が `none` で、ほかは空にする。
+/// 分析に関する項目。M6 で作るまでは、常に `state` が `none` で、ほかは空にする。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Analysis {
     pub state: &'static str,

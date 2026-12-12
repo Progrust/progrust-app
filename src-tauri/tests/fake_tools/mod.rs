@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 pub mod cargo_behavior;
 pub mod clang;
 pub mod claude;
+pub mod claude_job;
 pub mod claude_print;
 pub mod claude_version;
 pub mod rust;

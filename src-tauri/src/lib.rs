@@ -20,7 +20,10 @@ use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
 use environment::ToolSearch;
+use jobs::JobType;
 use jobs::executor::{JobHandlers, SystemClock};
+use records::job::RecordJobHandler;
+use records::templates::TemplateDir;
 use runner::RunnerDir;
 use runner::runs::Runs;
 use storage::AppDataDir;
@@ -62,6 +65,12 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         ])
 }
 
+/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）だけ。分析・再構築は M6 の別のタスクで、
+/// 生成は M7 で足す。処理の無い種類のジョブは、実行されずに `pending` のまま残る。
+pub fn job_handlers<R: Runtime>() -> JobHandlers<R> {
+    JobHandlers::new().with(JobType::Record, RecordJobHandler::default())
+}
+
 /// `tauri.conf.json` と `capabilities/` から作ったアプリのコンテキスト。
 pub fn app_context<R: Runtime>() -> Context<R> {
     tauri::generate_context!()
@@ -77,16 +86,22 @@ pub fn run() {
             let configured_cargo = environment::configured_cargo(&data_dir);
             let configured_claude = environment::configured_claude(&data_dir);
             let configured_clang = environment::configured_clang(&data_dir);
-            // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。画面がレッスンを開く前に
-            // 終えるように、ここで待って行う。終えられなくても、起動は止めない。
-            report_session_errors("起動時", data_dir.end_all_passed_sessions());
             app.manage(data_dir);
             // 教材のディレクトリは、アプリでは `resource_dir()` の下の `content/` にする。同じく、テストでは差し替える。
             app.manage(ContentDir::from_app(app.handle())?);
+            // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材でレッスンの言語を決め、
+            // Rust のレッスンなら記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。画面が
+            // レッスンを開く前に終えるように、ここで待って行う。終えられなくても、起動は止めない。
+            report_session_errors(
+                "起動時",
+                completion::end_all_passed_sessions_of_app(app.handle()),
+            );
             // 同梱の許可クレートの定義（`runner/`）も、`resource_dir()` の下にある。
             app.manage(RunnerDir::from_app(app.handle())?);
-            // 質疑応答の指示文（`prompts/`）も、`resource_dir()` の下にある。
+            // 質疑応答と記録セッションの指示文（`prompts/`）も、`resource_dir()` の下にある。
             app.manage(PromptDir::from_app(app.handle())?);
+            // 学習記録・分析のテンプレート（`templates/`）も、`resource_dir()` の下にある。
+            app.manage(TemplateDir::from_app(app.handle())?);
             // 回答中の質問を同時に 1 つだけ持つ状態。実行・提出とは別に数える。
             app.manage(Chats::default());
             // 実行・提出を同時に 1 つだけ行う状態。作業領域は `{app_data_dir}/workspace/`（実行のコマンドが使う）。
@@ -100,10 +115,9 @@ pub fn run() {
             // ジョブを、別のスレッドで 1 件ずつ実行する。そのスレッドは、まず起動時の整え（前回の終了で running の
             // まま残ったジョブを pending に戻し、保持期間を過ぎた done のジョブを消す）を、書けるまでやり直してから、
             // ジョブを選ぶ。claude が見つかるまでは待つ（上の Environment を使う）。
-            // 種類ごとの処理は、まだ無い（記録・分析・再構築は M6 の別のタスクで、生成は M7 で差し込む）。
             jobs::executor::start_executor(
                 app.handle(),
-                JobHandlers::new(),
+                job_handlers(),
                 std::sync::Arc::new(SystemClock),
             );
             Ok(())
@@ -126,11 +140,10 @@ pub fn run() {
         });
 }
 
-/// アプリを終了するときに、正解済みで終わっていないセッションを終える。
+/// アプリを終了するときに、正解済みで終わっていないセッションを終える（Rust のレッスンなら記録ジョブを登録する。
+/// 登録したジョブは、次の起動で実行する）。
 fn end_sessions_on_exit<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(data_dir) = app.try_state::<AppDataDir>() {
-        report_session_errors("終了時", data_dir.end_all_passed_sessions());
-    }
+    report_session_errors("終了時", completion::end_all_passed_sessions_of_app(app));
 }
 
 /// セッションを終えられなかったことを、標準エラー出力に書く。
