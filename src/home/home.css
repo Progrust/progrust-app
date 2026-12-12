@@ -67,3 +67,45 @@
   flex-direction: column;
   gap: var(--space-8);
 }
+
+/* 気をつけたい要素と学習ペース（design-system/ui-design/styles/app.css の pgx-panel-head ほか）。 */
+.pgx-panel-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+}
+
+.pgx-panel-head h2 {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.pgx-elements {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 要素は押せない（生成設定画面は M7 で足す）ので、押せる見た目の下線を付けない。 */
+.pgx-elements .pg-element:hover > span:nth-child(2) {
+  text-decoration: none;
+}
+
+.pgx-element-notes {
+  display: inline-flex;
+  gap: var(--space-8);
+  align-items: baseline;
+}
+
+.pgx-pace-note {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.pgx-pace {
+  flex: 1;
+  height: auto;
+  min-height: 96px;
+}
