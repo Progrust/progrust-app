@@ -457,3 +457,152 @@ it("claude が見つからないときは、導入手順とパスの指定を案
   fireEvent.click(within(alert).getByRole("button", { name: "パスを指定" }));
   expect(navigate).toHaveBeenCalledWith({ name: "settings" });
 });
+
+// ---- 分析の項目 ----
+
+function element(
+  id: string,
+  chapterId: string,
+  level: number,
+  provisional = false,
+) {
+  return { id, name: `要素 ${id}`, chapter_id: chapterId, level, provisional };
+}
+
+function okAnalysis(
+  overrides: Partial<Dashboard["analysis"]> = {},
+): Dashboard["analysis"] {
+  return {
+    state: "ok",
+    weak_elements: [],
+    review_due_elements: [],
+    regressed_elements: [],
+    last_4_weeks: [0, 0, 0, 0],
+    summary_md: "基本は **安定** しています。",
+    ...overrides,
+  };
+}
+
+// 2026-12-16（水）。今週の月曜日は 12/14。
+const TODAY = new Date(2026, 11, 16);
+
+function renderWithAnalysis(analysis: Dashboard["analysis"]) {
+  const navigate = vi.fn<(route: Route) => void>();
+  render(
+    <NavigationContext value={{ route: { name: "home" }, navigate }}>
+      <Home
+        dashboard={{ ...dashboard, analysis }}
+        chapters={chapterList}
+        today={TODAY}
+      />
+    </NavigationContext>,
+  );
+  return navigate;
+}
+
+it("分析ファイルを読み込めないときは、案内と設定画面を開くボタンを表示する", () => {
+  const navigate = renderWithAnalysis({ ...noAnalysis, state: "unreadable" });
+  const summary = screen.getByRole("region", { name: "総評" });
+  expect(
+    within(summary).getByText("分析ファイルを読み込めません"),
+  ).toBeInTheDocument();
+  const banner = screen.getByRole("alert");
+  expect(banner).toHaveTextContent("分析ファイルを読み込めません。");
+  expect(banner).toHaveTextContent("「分析を再構築」");
+  expect(screen.queryByRole("region", { name: "学習ペース" })).toBeNull();
+  fireEvent.click(within(banner).getByRole("button", { name: "設定を開く" }));
+  expect(navigate).toHaveBeenLastCalledWith({ name: "settings" });
+});
+
+it("ok のとき、総評を Markdown で表示し、気をつけたい要素と学習ペースを表示する", () => {
+  renderWithAnalysis(
+    okAnalysis({
+      weak_elements: [element("a", "ch4", 1), element("b", "ch5", 2)],
+      regressed_elements: [element("c", "ch3", 3)],
+      review_due_elements: [element("d", "ch1", 3, true)],
+    }),
+  );
+  const summary = screen.getByRole("region", { name: "総評" });
+  expect(within(summary).getByText("安定").tagName).toBe("STRONG");
+  const panel = screen.getByRole("region", { name: "気をつけたい要素" });
+  const rows = within(panel).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "4要素 aよく間違える",
+    "5要素 bたまに間違える",
+    "3要素 c定着度が低下",
+    "1要素 dデータ不足復習推奨",
+  ]);
+  expect(rows[0]?.querySelector(".pg-badge")).toHaveAttribute(
+    "data-chapter",
+    "4",
+  );
+  expect(rows[0]?.querySelector(".pg-element-note--weak")).not.toBeNull();
+  expect(rows[1]?.querySelector(".pg-element-note--unsure")).not.toBeNull();
+  expect(within(rows[0]!).queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("region", { name: "学習の分析" })).toBeNull();
+});
+
+it("同じ要素が 2 つ以上の配列にあるときは、最初に出たところに 1 行だけ表示する", () => {
+  renderWithAnalysis(
+    okAnalysis({
+      weak_elements: [element("a", "ch4", 1)],
+      regressed_elements: [element("a", "ch4", 1), element("b", "ch2", 3)],
+      review_due_elements: [element("b", "ch2", 3), element("a", "ch4", 1)],
+    }),
+  );
+  const rows = within(
+    screen.getByRole("region", { name: "気をつけたい要素" }),
+  ).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "4要素 aよく間違える",
+    "2要素 b定着度が低下",
+  ]);
+});
+
+it("気をつけたい要素が 1 つも無いときは、一覧の代わりに案内を表示する", () => {
+  renderWithAnalysis(okAnalysis());
+  const panel = screen.getByRole("region", { name: "気をつけたい要素" });
+  expect(
+    within(panel).getByText("いまは、気をつけたい要素はありません"),
+  ).toBeInTheDocument();
+  expect(within(panel).queryByRole("listitem")).toBeNull();
+});
+
+it("学習ペースの棒の高さは件数に比例し、週の初日と件数を読み上げるラベルを付ける", () => {
+  renderWithAnalysis(okAnalysis({ last_4_weeks: [5, 9, 3, 7] }));
+  const chart = screen.getByRole("img", {
+    name: "直近4週の記録数。5件、9件、3件、今週7件",
+  });
+  const bars = Array.from(chart.querySelectorAll("div"));
+  expect(bars.map((bar) => bar.querySelector("b")?.textContent)).toEqual([
+    "5",
+    "9",
+    "3",
+    "7",
+  ]);
+  expect(bars.map((bar) => bar.querySelector("small")?.textContent)).toEqual([
+    "11/23",
+    "11/30",
+    "12/7",
+    "今週",
+  ]);
+  const heights = bars.map((bar) =>
+    Number.parseFloat(bar.querySelector("i")?.style.height ?? ""),
+  );
+  expect(heights[1]).toBe(72);
+  expect(heights[0]).toBeCloseTo((5 / 9) * 72);
+  expect(heights[2]).toBeCloseTo((3 / 9) * 72);
+  expect(bars[3]).toHaveClass("is-now");
+});
+
+it("4 週とも 0 件のときも、エラーにならずに 0 の棒を表示する", () => {
+  renderWithAnalysis(okAnalysis({ last_4_weeks: [0, 0, 0, 0] }));
+  const chart = screen.getByRole("img", {
+    name: "直近4週の記録数。0件、0件、0件、今週0件",
+  });
+  const bars = Array.from(chart.querySelectorAll("i"));
+  expect(bars).toHaveLength(4);
+  for (const bar of bars) {
+    expect(bar.style.height).toBe("0px");
+  }
+});

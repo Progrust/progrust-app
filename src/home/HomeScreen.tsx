@@ -1,6 +1,6 @@
 // トップページ。画面の配置は design-system/ui-design/Main.dc.html、
 // 決まりは documents/spec/screens/top-page.md。
-import { Check, ListChecks } from "lucide-react";
+import { CircleAlert, Check, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import {
@@ -12,7 +12,7 @@ import {
 import { listChapters } from "../commands/content";
 import type { ChapterList } from "../commands/content";
 import { getDashboard } from "../commands/learningRecord";
-import type { Dashboard } from "../commands/learningRecord";
+import type { Dashboard, ElementSummary } from "../commands/learningRecord";
 import {
   CargoBanner,
   ClangBanner,
@@ -20,6 +20,7 @@ import {
   CratesBanner,
   useEnvironmentStatus,
 } from "../environment";
+import { Markdown } from "../markdown/Markdown";
 import { useNavigation } from "../router";
 import "./home.css";
 
@@ -67,9 +68,12 @@ export function HomeScreen() {
 export function Home({
   dashboard,
   chapters,
+  today,
 }: {
   dashboard: Dashboard;
   chapters: ChapterList;
+  // 学習ペースの週の初日を求める日。省略すると、いまの日。
+  today?: Date;
 }) {
   const { navigate } = useNavigation();
   const environment = useEnvironmentStatus();
@@ -174,7 +178,9 @@ export function Home({
         <section className="pg-panel" aria-label="総評">
           <h2>総評</h2>
           {hasAnalysis ? (
-            <p>{dashboard.analysis.summary_md}</p>
+            dashboard.analysis.summary_md !== null && (
+              <Markdown source={dashboard.analysis.summary_md} />
+            )
           ) : (
             <div className="pg-panel-empty">
               <p>{analysisMessage}</p>
@@ -206,7 +212,38 @@ export function Home({
         </nav>
       </section>
 
-      {!hasAnalysis && (
+      {hasAnalysis && (
+        <div className="pgx-home-row pgx-home-fill">
+          <AttentionPanel analysis={dashboard.analysis} numbered={numbered} />
+          <PacePanel
+            weeks={dashboard.analysis.last_4_weeks}
+            today={today ?? new Date()}
+          />
+        </div>
+      )}
+      {dashboard.analysis.state === "unreadable" && (
+        <div className="pg-banner pg-banner--ng" role="alert">
+          <CircleAlert
+            className="pg-icon"
+            aria-hidden="true"
+            size={16}
+            strokeWidth={2.2}
+          />
+          <p>
+            <b>分析ファイルを読み込めません。</b>
+            analysis.md
+            の先頭の設定（frontmatter）を解析できませんでした。設定画面の「分析を再構築」で、学習記録から作り直せます。
+          </p>
+          <button
+            type="button"
+            className="pg-btn pg-btn--sm pg-btn--outline"
+            onClick={() => navigate({ name: "settings" })}
+          >
+            設定を開く
+          </button>
+        </div>
+      )}
+      {dashboard.analysis.state === "none" && (
         <section className="pg-panel pgx-home-fill" aria-label="学習の分析">
           <h2>学習の分析</h2>
           <div className="pg-panel-empty">
@@ -214,12 +251,10 @@ export function Home({
               <ListChecks aria-hidden="true" size={18} strokeWidth={2.2} />
             </span>
             <p>{analysisMessage}</p>
-            {dashboard.analysis.state === "none" && (
-              <p className="pgx-muted pgx-home-note">
-                苦手な要素・復習するとよい要素・学習ペースを、AI
-                が学習記録から分析します。
-              </p>
-            )}
+            <p className="pgx-muted pgx-home-note">
+              苦手な要素・復習するとよい要素・学習ペースを、AI
+              が学習記録から分析します。
+            </p>
           </div>
         </section>
       )}
@@ -265,5 +300,157 @@ function ChapterTileView({
         </span>
       </div>
     </a>
+  );
+}
+
+// 気をつけたい要素の行に出す印。
+type Mark = { text: string; className: string };
+
+const LEVEL_MARKS: { [level: number]: Mark } = {
+  1: { text: "よく間違える", className: "pg-element-note--weak" },
+  2: { text: "たまに間違える", className: "pg-element-note--unsure" },
+};
+const REGRESSED_MARK: Mark = { text: "定着度が低下", className: "" };
+const REVIEW_DUE_MARK: Mark = { text: "復習推奨", className: "" };
+
+type AttentionRow = { element: ElementSummary; mark: Mark };
+
+// 苦手分野、定着度が低下した要素、復習推奨の順に並べ、同じ要素は最初に出たところの 1 行にまとめる
+// （documents/spec/screens/top-page.md、ADR 0298）。各配列の中の順は、バックエンドが決めた順のまま。
+function attentionRows(analysis: Dashboard["analysis"]): AttentionRow[] {
+  const rows: AttentionRow[] = [];
+  const seen = new Set<string>();
+  const add = (
+    elements: ElementSummary[],
+    markOf: (e: ElementSummary) => Mark,
+  ) => {
+    for (const element of elements) {
+      if (!seen.has(element.id)) {
+        seen.add(element.id);
+        rows.push({ element, mark: markOf(element) });
+      }
+    }
+  };
+  add(
+    analysis.weak_elements,
+    (e) =>
+      LEVEL_MARKS[e.level] ?? {
+        text: "苦手",
+        className: "pg-element-note--weak",
+      },
+  );
+  add(analysis.regressed_elements, () => REGRESSED_MARK);
+  add(analysis.review_due_elements, () => REVIEW_DUE_MARK);
+  return rows;
+}
+
+function AttentionPanel({
+  analysis,
+  numbered,
+}: {
+  analysis: Dashboard["analysis"];
+  numbered: ReturnType<typeof numberChapters>;
+}) {
+  const rows = attentionRows(analysis);
+  const lastRowStart = Math.floor((rows.length - 1) / 2) * 2;
+  return (
+    <section className="pg-panel" aria-label="気をつけたい要素">
+      <div className="pgx-panel-head">
+        <h2>気をつけたい要素</h2>
+      </div>
+      {rows.length === 0 ? (
+        <div className="pg-panel-empty">
+          <p>いまは、気をつけたい要素はありません</p>
+        </div>
+      ) : (
+        <ul className="pg-elements pgx-elements">
+          {rows.map(({ element, mark }, index) => {
+            const chapter = numbered.find(
+              (item) => item.chapter.id === element.chapter_id,
+            );
+            return (
+              <li
+                key={element.id}
+                className="pg-element"
+                style={index >= lastRowStart ? { borderBottom: 0 } : undefined}
+              >
+                <span
+                  className="pg-badge"
+                  data-chapter={
+                    chapter === undefined ? undefined : chapter.color
+                  }
+                >
+                  {chapter === undefined ? "" : chapter.badge}
+                </span>
+                <span>{element.name}</span>
+                <span className="pgx-element-notes">
+                  {element.provisional && (
+                    <span className="pg-element-note">データ不足</span>
+                  )}
+                  <span className={`pg-element-note ${mark.className}`.trim()}>
+                    {mark.text}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const PACE_BAR_MAX_PX = 72;
+
+// 今日を含む週の月曜日から 1 週ずつさかのぼった 4 週の初日を、古い順に「月/日」で返す。
+function weekStarts(today: Date, count: number): string[] {
+  const monday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return Array.from({ length: count }, (_, index) => {
+    const start = new Date(monday);
+    start.setDate(start.getDate() - 7 * (count - 1 - index));
+    return `${start.getMonth() + 1}/${start.getDate()}`;
+  });
+}
+
+function PacePanel({ weeks, today }: { weeks: number[]; today: Date }) {
+  const starts = weekStarts(today, weeks.length);
+  const max = Math.max(0, ...weeks);
+  const label = weeks
+    .map((count, index) =>
+      index === weeks.length - 1 ? `今週${count}件` : `${count}件`,
+    )
+    .join("、");
+  return (
+    <section className="pg-panel" aria-label="学習ペース">
+      <h2>
+        学習ペース{" "}
+        <span className="pgx-pace-note">直近 {weeks.length} 週の記録数</span>
+      </h2>
+      <div
+        className="pg-pace pgx-pace"
+        role="img"
+        aria-label={`直近${weeks.length}週の記録数。${label}`}
+      >
+        {weeks.map((count, index) => {
+          const now = index === weeks.length - 1;
+          return (
+            <div key={index} className={now ? "is-now" : undefined}>
+              <b>{count}</b>
+              <i
+                style={{
+                  height: `${max === 0 ? 0 : (count / max) * PACE_BAR_MAX_PX}px`,
+                }}
+              />
+              <small>{now ? "今週" : starts[index]}</small>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
