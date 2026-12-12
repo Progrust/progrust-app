@@ -43,6 +43,6 @@ description: "`jobs.json` の項目、ジョブの種類・状態・登録（同
 | `claude` 未検出時 | 実行せず `pending` のまま残す。`attempts` は増やさない |
 | 起動時 | `running` のまま残っているジョブは `pending` に戻す。`attempts` と `next_attempt_at` は変えない |
 | 保持 | `done` のジョブは 7 日後に削除する。`failed` のジョブは、手動で再実行するか、学習履歴をすべてリセットする（[設定画面と settings.json](../screens/settings-screen.md)「設定項目」）まで残す |
-| UI | ジョブを登録したときと、状態が変わるたびに `job_updated` イベントを送る。ヘッダーに実行中のジョブを表示し、`failed` のジョブは設定画面に一覧表示して手動で再実行できる（[画面仕様](../screens/index.md)） |
+| UI | ジョブを登録したときと、状態が変わるたびに `job_updated` イベントを送る。リセットで `jobs.json` からジョブが消えたときは送らず、画面はリセットのコマンドの戻りのあとに `list_jobs` を呼び直す（[ジョブのコマンドとイベント](../architecture/commands/jobs.md)「イベント」）。ヘッダーに実行中のジョブを表示し、`failed` のジョブは設定画面に一覧表示して手動で再実行できる（[画面仕様](../screens/index.md)） |
 
 - 質疑応答はジョブキューを通さず、ジョブの実行中でも並行して呼び出せる。
