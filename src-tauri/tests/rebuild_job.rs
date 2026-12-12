@@ -679,9 +679,11 @@ fn stopping_the_rebuild_job_changes_no_files() {
     fixture.expect_update("pending");
     fixture.start_jobs();
     fixture.expect_update("running");
-    // 2 回目の claude が、指示文を受け取るまで待つ。
+    // 2 回目の claude が、指示文を受け取るまで待つ。偽の claude は、呼び出しの記録のディレクトリを作ってから、
+    // 引数・環境変数・標準入力の順に書くので、書き終える前の記録を読まないように、最後に書く標準入力の記録が
+    // できるのを待つ。
     let deadline = Instant::now() + Duration::from_secs(10);
-    while !fake.calls().get(1).is_some_and(|call| call.stdin.is_some()) {
+    while !fake.call_dir(2).join("stdin").exists() {
         assert!(Instant::now() < deadline, "2 回目の claude が起動しない");
         thread::sleep(Duration::from_millis(20));
     }
