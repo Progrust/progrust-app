@@ -30,6 +30,11 @@ JSON オブジェクト 1 つを出力させる（コードフェンスで囲ま
 
 各フィールドの意味は [レッスン定義の形式（lesson.json）](../content-format/lesson-json.md)・[演習のファイル形式](../content-format/exercise.md) の同名の項目と同じ。`cases` は `stdout` 方式、`judge_tests_rs` は `test` 方式で使う。
 
+- 必須フィールドは、上のすべてのフィールドと、`judge` の `mode`・`target` である。ただし、`cases` は `stdout` 方式でだけ、`judge_tests_rs` は `test` 方式でだけ必須とし、使わない方式では、無くても `null` でもよい。値が `null` の必須フィールドは、無いものとして扱う。
+- `judge` には、`test` 方式のときだけ、`min_learner_tests` を書いてもよい。`stdout` 方式の `min_learner_tests` は使わない。
+- 上に無いフィールドは無視する。
+- 必須フィールドが無いときは、無いフィールドをすべて、検証の結果に挙げる。
+
 ## 検証
 
 1. JSON として解析でき、必須フィールドがそろっている。

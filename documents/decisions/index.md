@@ -250,6 +250,7 @@
 * [ADR 0315](0315-validate-generated-layout-and-judge-target.md) - 生成問題の出力の検証で、layout・judge・readonly_files が lesson.json の決まりに合うこと（judge.target が src/main.rs か src/lib.rs であることを含む）を確かめる
 * [ADR 0316](0316-build-generation-input-at-run-time.md) - 問題生成の入力を generate ジョブの実行のたびに作り、分析ファイルが無いか解析できないときは分析の項目を渡さず、直近の生成問題を ready のものから選び、演習の作成ルールなどの文書をビルドスクリプトで同梱する
 * [ADR 0317](0317-generation-settings-when-analysis-unreadable.md) - 分析ファイルが無いか解析できないとき、生成設定画面では苦手分野を中心にするをオフに固定し、難易度の初期値を 2 にし、解析できないときは習熟レベルを表示せず読み込めないことを案内する
+* [ADR 0318](0318-required-fields-of-generation-output.md) - 問題生成の出力の必須フィールドを、出力形式のすべてのフィールドと judge の mode・target とし、cases と judge_tests_rs は使う判定方式でだけ必須にし、null は無いものとして扱い、知らないフィールドは無視し、無いフィールドをすべて検証の結果に挙げる
 
 # 画面仕様
 
