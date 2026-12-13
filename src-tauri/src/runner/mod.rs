@@ -4,7 +4,7 @@
 //!   [`RunnerDir`]。ディレクトリは [`RunnerDir::new`] に渡す。アプリでは [`RunnerDir::from_app`] で
 //!   Tauri の `resource_dir()` の下の `runner/` にし、テストでは一時ディレクトリを渡す。
 //! - エディタから受け取るファイルパスの検証は [`file_path`]、作業領域のパスは [`workspace`]、
-//!   実行・提出の `project/` の組み立てとビルドの条件は [`project`]。
+//!   実行・提出の `project/` と生成問題の検証の `validate/` の組み立てとビルドの条件は [`project`]。
 //! - 学習者のプログラムなどを新しいプロセスグループで動かし、出力・標準入力・停止・制限を扱う部品は [`process`]。
 //! - `project/` を cargo でビルドし、ビルドの出力・エラーコード・実行ファイルを得る部品は [`build`]。
 //! - C の演習の `c-project/` の組み立て（`main.c` と、メモリリークの検査のライブラリのソースを置く）は [`c_project`]、

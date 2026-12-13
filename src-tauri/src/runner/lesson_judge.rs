@@ -51,7 +51,7 @@ use super::submit::{
     JudgeRequest, Judged, NoHooks, SubmitJudgement, SubmitResultStatus, judge_submission,
     shown_build_output,
 };
-use super::workspace::WorkspaceDir;
+use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::attempts::output::attempt_stderr;
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::content::{
@@ -277,6 +277,7 @@ fn judge_rust_lesson(options: &LessonJudgeOptions) -> Result<LessonJudgement, Le
     let request = JudgeRequest {
         cargo: &options.cargo,
         workspace: &options.workspace,
+        place: ProjectPlace::Learner,
         runner: &options.runner,
         dependencies: &dependencies,
         files: &files,

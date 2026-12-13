@@ -12,7 +12,7 @@ use super::*;
 use crate::runner::{
     RunnerDir,
     project::{assemble_project, build_env},
-    workspace::WorkspaceDir,
+    workspace::{ProjectPlace, WorkspaceDir},
 };
 
 // ---- cargo の JSON を読む ----
@@ -628,7 +628,7 @@ impl Fixture {
             .iter()
             .map(|(path, content)| (path.to_string(), content.to_string()))
             .collect();
-        assemble_project(&self.workspace, &runner, &[], &files).unwrap();
+        assemble_project(&self.workspace, ProjectPlace::Learner, &runner, &[], &files).unwrap();
     }
 
     /// プロジェクトの組み立ての環境変数で、`project/` をビルドする指定。
@@ -637,7 +637,7 @@ impl Fixture {
             env!("CARGO"),
             self.workspace.project(),
             command,
-            build_env(&self.workspace, &[]),
+            build_env(&self.workspace, ProjectPlace::Learner, &[]),
         )
     }
 

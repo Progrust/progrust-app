@@ -23,7 +23,7 @@ use progrust_lib::runner::prepared::{
 };
 use progrust_lib::runner::process::Stopper;
 use progrust_lib::runner::project::{assemble_project, build_env};
-use progrust_lib::runner::workspace::WorkspaceDir;
+use progrust_lib::runner::workspace::{ProjectPlace, WorkspaceDir};
 use tempfile::TempDir;
 
 /// 許可クレートが空の一覧。
@@ -286,7 +286,7 @@ fn prepares_an_empty_list_and_copies_target_for_validation() {
         "src/main.rs".to_string(),
         "fn main() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn ok() {}\n}\n".to_string(),
     )]);
-    assemble_project(&workspace, &runner, &[], &files).unwrap();
+    assemble_project(&workspace, ProjectPlace::Learner, &runner, &[], &files).unwrap();
     let envs = [("CARGO_TARGET_DIR", workspace.target())];
     for args in [&["build"][..], &["test", "--no-run"][..]] {
         assert_eq!(
@@ -458,7 +458,14 @@ fn with_network_prepares_the_bundled_crates_and_builds_exercises_offline_without
     ];
     for (dependencies, main_rs) in &exercises {
         let files = BTreeMap::from([("src/main.rs".to_string(), main_rs.to_string())]);
-        assemble_project(&workspace, &runner, dependencies, &files).unwrap();
+        assemble_project(
+            &workspace,
+            ProjectPlace::Learner,
+            &runner,
+            dependencies,
+            &files,
+        )
+        .unwrap();
         for args in [
             &["build", "--offline"][..],
             &["test", "--offline", "--no-run"][..],
@@ -467,7 +474,7 @@ fn with_network_prepares_the_bundled_crates_and_builds_exercises_offline_without
             assert_eq!(
                 compiled_packages(
                     &workspace.project(),
-                    &build_env(&workspace, dependencies),
+                    &build_env(&workspace, ProjectPlace::Learner, dependencies),
                     args
                 ),
                 ["progrust_exercise"],
