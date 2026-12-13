@@ -9,6 +9,8 @@
 //! - [`judge`]: 模範解答と初期コードを、学習者の作業領域と別の `validate/` で判定して確かめる（「検証」の 7・8）。
 //! - [`input`]: 生成で AI に渡す入力と、修正の依頼の入力を組み立てる（spec/exercise-generation/ai-input.md）。
 //! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
+//! - [`job`]: generate ジョブを始めるときに `meta.json` を読み、生成中でなければ `claude` を呼ばずに終える結果を
+//!   決める部品と、起動時に、ジョブの無い生成中の問題を `failed` にする整え。
 //!
 //! `meta.json` を読んでから書き換える処理と、`generation_id` を決めてディレクトリを作る処理は、[`GENERATION_LOCK`] で
 //! 直列化する。ファイルごとのロック（[`crate::storage`]）だけでは、読んでから書くまでの間に、ほかのスレッドが
@@ -16,6 +18,7 @@
 
 pub mod id;
 pub mod input;
+pub mod job;
 pub mod judge;
 pub mod meta;
 pub mod output;
@@ -29,12 +32,13 @@ pub use input::{
     GenerationInputError, GenerationRulesDir, GenerationSources, LearningState,
     ValidationResultItem, build_fix_input, build_generation_input, learning_state,
 };
+pub use job::{GenerateStart, start_generate_job};
 pub use judge::{
     BuildValidation, BuildValidationFailure, BuildValidationRequest, judge_generation_output,
 };
 pub use meta::{
-    GeneratedLesson, GeneratedLessonExercise, GeneratedProblem, GenerationMeta, GenerationSettings,
-    GenerationStatus, LessonJudge, SCHEMA_VERSION,
+    FailGenerating, GeneratedLesson, GeneratedLessonExercise, GeneratedProblem, GenerationMeta,
+    GenerationSettings, GenerationStatus, LessonJudge, SCHEMA_VERSION,
 };
 pub use output::{
     GeneratedCase, GenerationOutput, JudgeMode, Layout, OutputError, OutputJudge,

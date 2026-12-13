@@ -100,6 +100,17 @@ pub struct LessonJudge {
     pub min_learner_tests: Option<NonZeroU32>,
 }
 
+/// [`AppDataDir::fail_generating`] の結果。
+#[derive(Debug)]
+pub enum FailGenerating {
+    /// 生成中だったので、`failed` にした。値は、書いた内容。
+    Failed(Box<GenerationMeta>),
+    /// 生成中でない（`ready`・`failed`）か、`meta.json` が無いか読み込めない。何も書かなかった。
+    Unchanged,
+    /// `meta.json` をファイルとして読めなかった（読み込みの権限が無いなど）。何も書かなかった。
+    Unreadable(StorageError),
+}
+
 /// 生成問題 1 件（`meta.json` と、あれば `lesson.json`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GeneratedProblem {
@@ -258,6 +269,31 @@ impl AppDataDir {
             meta.status = GenerationStatus::Failed;
             meta.error = Some(error.to_string());
         })
+    }
+
+    /// 生成中（`generating`）の生成問題を `failed` にし、`error` に理由を書く（[`FailGenerating::Failed`]）。生成中で
+    /// ないとき（`ready`・`failed`）と、`meta.json` が無いか読み込めないときは、何も書かない
+    /// （[`FailGenerating::Unchanged`]。前の失敗の理由や、保存した問題を書き換えない）。`meta.json` をファイルとして
+    /// 読めない（読み込みの権限が無いなど）ときも、何も書かない（[`FailGenerating::Unreadable`]）。
+    /// `Err` は、`meta.json` を書けなかったときだけ返す。
+    pub fn fail_generating(
+        &self,
+        generation_id: &str,
+        error: &str,
+    ) -> Result<FailGenerating, StorageError> {
+        let _guard = lock();
+        let mut meta = match self.read_generation_meta(generation_id) {
+            Ok(Some(meta)) => meta,
+            Ok(None) => return Ok(FailGenerating::Unchanged),
+            Err(error) => return Ok(FailGenerating::Unreadable(error)),
+        };
+        if meta.status != GenerationStatus::Generating {
+            return Ok(FailGenerating::Unchanged);
+        }
+        meta.status = GenerationStatus::Failed;
+        meta.error = Some(error.to_string());
+        self.write_json(meta_file(generation_id), &meta)?;
+        Ok(FailGenerating::Failed(Box::new(meta)))
     }
 
     /// 生成問題の完了に関する項目（`completion_count`・`last_completed_at`・`last_passed_session_id`）を
@@ -636,6 +672,75 @@ mod tests {
         assert_eq!(reset.last_completed_at, None);
         assert_eq!(reset.last_passed_session_id, None);
         assert_eq!(dir.read_generation_meta(&id).unwrap(), Some(reset));
+    }
+
+    /// `fail_generating` は、生成中の問題だけを `failed` にする。`ready`・`failed` の問題と、無い問題は変えない。
+    #[test]
+    fn only_generating_problems_are_failed_by_fail_generating() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        let id = dir
+            .create_generation(settings(), at("2026-10-31T14:00:00+09:00"))
+            .unwrap()
+            .generation_id;
+
+        let FailGenerating::Failed(failed) = dir.fail_generating(&id, "最初の理由").unwrap()
+        else {
+            panic!("failed にならない");
+        };
+        assert_eq!(failed.status, GenerationStatus::Failed);
+        assert_eq!(failed.error.as_deref(), Some("最初の理由"));
+        assert_eq!(
+            dir.read_generation_meta(&id).unwrap().as_ref(),
+            Some(&*failed)
+        );
+
+        // 既に失敗した問題の理由は、書き換えない。
+        assert!(matches!(
+            dir.fail_generating(&id, "次の理由").unwrap(),
+            FailGenerating::Unchanged
+        ));
+        assert_eq!(
+            dir.read_generation_meta(&id).unwrap().as_ref(),
+            Some(&*failed)
+        );
+
+        // ready の問題も変えない。
+        let ready = dir
+            .create_generation(settings(), at("2026-10-31T15:00:00+09:00"))
+            .unwrap()
+            .generation_id;
+        let path = temp.path().join(format!("generated/{ready}/meta.json"));
+        let text = fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"generating\"", "\"ready\"");
+        fs::write(&path, &text).unwrap();
+        assert!(matches!(
+            dir.fail_generating(&ready, "理由").unwrap(),
+            FailGenerating::Unchanged
+        ));
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+
+        // 無い問題は、ディレクトリを作らない。
+        assert!(matches!(
+            dir.fail_generating("20261031T160000", "理由").unwrap(),
+            FailGenerating::Unchanged
+        ));
+        assert!(!temp.path().join("generated/20261031T160000").exists());
+
+        // ファイルとして読めない（meta.json の場所にディレクトリがある）ときは、Err にせず、何も書かない。
+        let blocked = dir
+            .create_generation(settings(), at("2026-10-31T17:00:00+09:00"))
+            .unwrap()
+            .generation_id;
+        let blocked_meta = temp.path().join(format!("generated/{blocked}/meta.json"));
+        fs::remove_file(&blocked_meta).unwrap();
+        fs::create_dir(&blocked_meta).unwrap();
+        assert!(matches!(
+            dir.fail_generating(&blocked, "理由").unwrap(),
+            FailGenerating::Unreadable(_)
+        ));
+        assert!(blocked_meta.is_dir());
     }
 
     #[test]

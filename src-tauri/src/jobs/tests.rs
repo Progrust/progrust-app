@@ -487,6 +487,86 @@ fn failures_wait_30_seconds_2_minutes_10_minutes_then_fail() {
     assert_eq!(picked_id(&dir, now + TimeDelta::days(1)), None);
 }
 
+/// 再実行しない失敗は、再実行が残っていても、待たずに `failed` にする（`attempts` は 1 増え、`last_error` が入る）。
+#[test]
+fn a_failure_without_retry_fails_the_job_at_once() {
+    let (_temp, dir) = new_dir();
+    let job_id = dir.register_record_job("s1", t0()).unwrap().job.job_id;
+    let running = dir.pick_next_job(t0(), &ALL_TYPES).unwrap().unwrap();
+    assert!(!running.is_last_attempt());
+
+    let error = JobFailure::invalid_output("修正しても検証に通らない");
+    let failed = dir
+        .fail_job_without_retry(&job_id, error.clone(), t0())
+        .unwrap()
+        .unwrap();
+    assert_eq!(failed.status, JobStatus::Failed);
+    assert_eq!(failed.attempts, 1);
+    assert_eq!(failed.next_attempt_at, None);
+    assert_eq!(failed.last_error, Some(error));
+    assert_eq!(failed.updated_at, timestamp(&t0()));
+    assert_eq!(find(&dir, &job_id), failed);
+    assert_eq!(picked_id(&dir, t0() + TimeDelta::days(1)), None);
+
+    // running でないジョブは変えない。
+    assert_eq!(
+        dir.fail_job_without_retry(&job_id, JobFailure::other("x"), t0())
+            .unwrap(),
+        None
+    );
+}
+
+/// 実行中のジョブが、いま失敗すると再実行を使い切るかは、`attempts`（3 回失敗した後の 4 回目の実行か）で決まる。
+#[test]
+fn the_last_attempt_is_the_fourth_run() {
+    let mut job = seeded(
+        "job-1",
+        JobType::Generate,
+        JobStatus::Running,
+        "2026-10-31T13:00:00+09:00",
+    );
+    for (attempts, last) in [(0, false), (1, false), (2, false), (3, true), (4, true)] {
+        job.attempts = attempts;
+        assert_eq!(job.is_last_attempt(), last, "{attempts}");
+    }
+    job.attempts = u32::MAX;
+    assert!(job.is_last_attempt());
+}
+
+/// 失敗の理由の文は、詳細があれば詳細、無ければ分類ごとの表示の文（spec/claude-integration/errors.md「分類」）。
+#[test]
+fn failure_reasons_use_the_detail_or_the_category_message() {
+    assert_eq!(
+        JobFailure::invalid_output("見出しが足りない").reason(),
+        "見出しが足りない"
+    );
+    assert_eq!(
+        JobFailure::other("  claude を起動できない\n").reason(),
+        "claude を起動できない"
+    );
+    for (category, expected) in [
+        (
+            FailureCategory::NotLoggedIn,
+            "ターミナルで `claude` を起動してログインしてください",
+        ),
+        (
+            FailureCategory::RateLimited,
+            "Claude の利用上限に達しました。時間をおいて再試行してください",
+        ),
+        (FailureCategory::Timeout, "応答がありませんでした"),
+        (FailureCategory::Other, "AI の呼び出しに失敗しました"),
+        (
+            FailureCategory::InvalidOutput,
+            "生成した問題が検証に通りませんでした",
+        ),
+    ] {
+        for detail in [None, Some(" ".to_string())] {
+            let failure = JobFailure { category, detail };
+            assert_eq!(failure.reason(), expected, "{category:?}");
+        }
+    }
+}
+
 #[test]
 fn other_pending_jobs_run_while_a_job_waits_to_retry() {
     let (_temp, dir) = new_dir();

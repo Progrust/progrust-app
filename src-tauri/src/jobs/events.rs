@@ -34,7 +34,8 @@ pub struct JobView {
     #[serde(flatten)]
     pub job: Job,
     /// ジョブの対象の表示名。`record` は試行セッションのレッスンのタイトル（レッスンが見つからなければ `None`）。
-    /// `analysis` は学習記録の `title`（学習記録が無いか、`title` を読めなければ `None`）。`rebuild` は `None`。
+    /// `analysis` は学習記録の `title`（学習記録が無いか、`title` を読めなければ `None`）。`generate` は生成問題の
+    /// `title`（`ready` になる前と、`meta.json` が無いか読み込めなければ `None`）。`rebuild` は `None`。
     pub target_title: Option<String>,
 }
 
@@ -48,7 +49,8 @@ impl JobView {
 }
 
 /// ジョブの対象の表示名。決められないとき（レッスンが無い、`lesson.json` を読めない、学習記録が無いなど）は `None`。
-/// `analysis` では、学習記録のファイルを 1 つだけ読む（`job_updated` は、`jobs.json` のロックの中で送るため）。
+/// `analysis` では学習記録のファイルを、`generate` では生成問題の `meta.json` を、1 つだけ読む（`job_updated` は、
+/// `jobs.json` のロックの中で送るため）。
 fn target_title(
     job: &Job,
     content: Option<&ContentDir>,
@@ -61,8 +63,14 @@ fn target_title(
             lesson.get("title")?.as_str().map(String::from)
         }
         JobType::Analysis => read_record_title(data_dir?, job.record_id.as_deref()?),
-        // `generate` の生成問題の `title` は、M7 で足す。
-        JobType::Rebuild | JobType::Generate => None,
+        // 生成問題の `title` は、`ready` になるまで `null`。
+        JobType::Generate => {
+            data_dir?
+                .read_generation_meta(job.generation_id.as_deref()?)
+                .ok()??
+                .title
+        }
+        JobType::Rebuild => None,
     }
 }
 

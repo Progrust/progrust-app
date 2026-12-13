@@ -14,7 +14,10 @@
 //! - アプリの終了では、[`stop_jobs_on_exit`] で、実行中の `claude` を止める。ジョブは `running` のまま残す（次の起動の
 //!   整えで `pending` に戻る）。
 //! - 時刻は [`Clock`] から得る。テストでは、時刻を差し替える。
-//! - 実行のスレッドは、ジョブを選ぶ前に、起動時の整え（[`AppDataDir::prepare_jobs_on_startup`]）を行う。
+//! - 実行のスレッドは、ジョブを選ぶ前に、起動時の整え（[`AppDataDir::prepare_jobs_on_startup`] と、
+//!   [`AppDataDir::fail_interrupted_generations`]）を行う。
+//! - generate ジョブが `failed` になるときは、その生成問題の `meta.json` を、`jobs.json` を書く前に `failed` に
+//!   する（ADR 0322）。
 //! - `jobs.json` を読み書きできないときは、[`STORAGE_RETRY_WAIT`] の後か、起こされたときに、やり直す。処理の結果を
 //!   書けなかったときは、書けるまで、次のジョブを選ばない（`jobs.json` に `running` のジョブが残ると、どのジョブも
 //!   選べなくなるため）。
@@ -32,6 +35,7 @@ use super::events::{emit_job_updated, in_order};
 use super::{Job, JobFailure, JobStatus, JobType, JobsFile, Registered, is_due, parse_timestamp};
 use crate::claude::{Canceller, ClaudeCall, ClaudeOutcome};
 use crate::environment::{ClaudeTool, Environment};
+use crate::generation::FailGenerating;
 use crate::storage::{AppDataDir, StorageError};
 
 /// アプリを終了するときに、止めた `claude` が終わるのを待つ最長の時間。SIGTERM から SIGKILL までの 3 秒に、
@@ -64,6 +68,9 @@ pub enum JobOutcome {
     Done,
     /// 失敗した（再実行を待つか、`failed` にする）。値は `last_error` に書く。
     Failed(JobFailure),
+    /// 失敗したが、再実行しない（再実行が残っていても、すぐに `failed` にする）。値は `last_error` に書く。
+    /// 何度やり直しても同じ結果になる失敗（検証に通らないまま修正を使い切ったなど）に使う。
+    FailedWithoutRetry(JobFailure),
     /// [`JobExecutor::stop_running_job`] などで止められた。
     Stopped,
 }
@@ -475,7 +482,8 @@ fn wait_for_wake(executor: &JobExecutor, timeout: Option<Duration>) {
 
 /// 起動時の整え。前回の終了で `running` のまま残ったジョブを `pending` に戻し（`job_updated` を送る）、保持期間を
 /// 過ぎた `done` のジョブを消す。`jobs.json` を書けないときは、書けるまでやり直す（`running` のジョブが残ると、
-/// どのジョブも選べないため）。アプリを終了するときは `false` を返す。
+/// どのジョブも選べないため）。その後に、generate ジョブが `jobs.json` に無い生成中の問題を `failed` にする
+/// （[`AppDataDir::fail_interrupted_generations`]）。アプリを終了するときは `false` を返す。
 fn prepare_on_startup<R: Runtime>(app: &AppHandle<R>, executor: &JobExecutor) -> bool {
     loop {
         {
@@ -489,15 +497,23 @@ fn prepare_on_startup<R: Runtime>(app: &AppHandle<R>, executor: &JobExecutor) ->
             // 学習者データのディレクトリが無いときは、整えるものが無い（ジョブを選ぶときも、選ばない）。
             return true;
         };
+        let now = executor.now();
         let prepared = in_order(|| {
-            let requeued = data_dir.prepare_jobs_on_startup(executor.now())?;
+            let requeued = data_dir.prepare_jobs_on_startup(now)?;
             for job in requeued {
                 emit_job_updated(app, job);
             }
             Ok::<_, StorageError>(())
         });
         match prepared {
-            Ok(()) => return true,
+            Ok(()) => {
+                // generate ジョブの無い生成中の問題を、失敗にする。できなくても、ジョブの実行は止めない（`jobs.json` と
+                // 違い、書けないまま進めても、ほかのジョブを選べなくなることはない）。
+                if let Err(error) = data_dir.fail_interrupted_generations(now) {
+                    eprintln!("起動時に、中断された生成問題を失敗にできない: {error}");
+                }
+                return true;
+            }
             Err(error) => {
                 eprintln!("起動時にジョブキューを整えられない: {error}");
                 wait_for_wake(executor, Some(STORAGE_RETRY_WAIT));
@@ -672,11 +688,16 @@ fn finish<R: Runtime>(
         (Some(StopRequest::Stop(StopDisposition::Requeue)), _) => {
             data_dir.requeue_stopped_job(job_id, now)?
         }
-        (_, JobOutcome::Failed(failure)) => data_dir.fail_job(job_id, failure.clone(), now)?,
+        (_, JobOutcome::Failed(failure)) => fail(data_dir, job, failure.clone(), true, now)?,
+        (_, JobOutcome::FailedWithoutRetry(failure)) => {
+            fail(data_dir, job, failure.clone(), false, now)?
+        }
         // 止めていないのに止まったときは、失敗として扱う（再実行の回数を使う）。
-        (_, JobOutcome::Stopped) => data_dir.fail_job(
-            job_id,
+        (_, JobOutcome::Stopped) => fail(
+            data_dir,
+            job,
             JobFailure::other("ジョブの処理が、止めていないのに止まりました。"),
+            true,
             now,
         )?,
     };
@@ -684,6 +705,41 @@ fn finish<R: Runtime>(
         emit_job_updated(app, changed);
     }
     Ok(())
+}
+
+/// 実行中のジョブ `job` の失敗 `failure` を `jobs.json` に書き、変わった後のジョブを返す。`retry` が `false` なら、
+/// 再実行を待たずに `failed` にする。
+///
+/// ジョブが `failed` になるとき（再実行を使い切ったときと、再実行しないとき）は、generate ジョブなら、`jobs.json` を
+/// 書く前に、その生成問題の `meta.json` を `failed` にし、`error` に失敗の理由を書く（生成中のときだけ。
+/// spec/exercise-generation/storage.md）。再実行を待つ間は、`generating` のままにする。`jobs.json` を先に書いて
+/// 止まると、ジョブがあるので起動時の整えでも直らず、生成中のまま残るので、`meta.json` を先に書く（ADR 0322）。
+/// `meta.json` を書けないときは、書けるまでジョブの失敗も書かない（呼ぶ側が、書き直しを続ける）。`meta.json` を
+/// ファイルとして読めない（読み込みの権限が無いなど）ときは、`meta.json` を変えずに、ジョブの失敗を書く。
+fn fail(
+    data_dir: &AppDataDir,
+    job: &Job,
+    failure: JobFailure,
+    retry: bool,
+    now: DateTime<FixedOffset>,
+) -> Result<Option<Job>, StorageError> {
+    if job.job_type == JobType::Generate
+        && (!retry || job.is_last_attempt())
+        && let Some(generation_id) = job.generation_id.as_deref()
+        && let FailGenerating::Unreadable(error) =
+            data_dir.fail_generating(generation_id, &failure.reason())?
+    {
+        // 読めない `meta.json` は、書き換えられない。読めるまで待つと、ジョブが `running` のまま残り、ほかのジョブも
+        // 選べなくなるので、`meta.json` を変えずに、ジョブの失敗を書く（ADR 0322）。
+        eprintln!(
+            "生成問題 {generation_id} の meta.json を読めないので、failed にできない: {error}"
+        );
+    }
+    if retry {
+        data_dir.fail_job(&job.job_id, failure, now)
+    } else {
+        data_dir.fail_job_without_retry(&job.job_id, failure, now)
+    }
 }
 
 /// 実行できるジョブが無いときに、次に起きるまでの時間。再実行を待つジョブ（種類が `runnable` にある `pending` の
