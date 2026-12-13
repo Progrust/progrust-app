@@ -180,7 +180,9 @@ fn cargo_toml(runner: &RunnerDir, dependencies: &[String]) -> Result<String, Ass
 }
 
 /// `allowed-crates.toml` の `[dependencies]` を、クレートの名前から、指定（TOML のインラインの値）への対応にする。
-fn read_allowed_crates(runner: &RunnerDir) -> Result<BTreeMap<String, String>, AssemblyError> {
+pub(crate) fn read_allowed_crates(
+    runner: &RunnerDir,
+) -> Result<BTreeMap<String, String>, AssemblyError> {
     let path = runner.allowed_crates();
     let invalid = |reason: String| AssemblyError::InvalidAllowedCrates {
         path: path.clone(),

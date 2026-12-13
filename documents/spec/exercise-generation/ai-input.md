@@ -1,14 +1,14 @@
 ---
 type: Specification
 title: "演習問題生成で AI に渡す入力"
-description: "生成時に AI に渡す入力の内容と順序（入力をジョブの実行のたびに作ること、分析ファイルが無いか解析できないときに分析の項目を渡さないこと、直近の生成問題の選び方、演習の作成ルールなどを同梱した文書から渡すこと、実務での書き方の決まりと訳語の表を渡すこと、C の章の教材の作成ルールを渡さないこと、既習の要素に C のレッスンが関わらないことを含む）、指示文（`prompts/generate.md`）で AI に指示する事項を定める。"
+description: "生成時に AI に渡す入力の内容と順序（入力をジョブの実行のたびに作ること、要素を要素 ID とともに渡すこと、ch10-04 を完了しているかを渡すこと、分析ファイルが無いか解析できないときに分析の項目を渡さないこと、直近の生成問題の選び方、演習の作成ルールなどを同梱した文書から渡すこと、実務での書き方の決まりと訳語の表を渡すこと、C の章の教材の作成ルールを渡さないこと、既習の要素に C のレッスンが関わらないことを含む）、指示文（`prompts/generate.md`）で AI に指示する事項を定める。"
 ---
 
 入力は、generate ジョブを実行するたびに（ジョブの再実行のときも）、そのときの分析ファイルと学習の状態から作る。
 
 1. 指示文（`prompts/generate.md`）
-2. 生成設定（選択した要素の `name`・`description`、難易度とその目安、AI へのメッセージ）
-3. 既習の要素の一覧（完了済みレッスンの `primary_elements` に含まれる要素）。C のレッスンは要素を持たない（[レッスン定義の形式（lesson.json）](../content-format/lesson-json.md)「C のレッスン」）。C のレッスンの完了は、この一覧に関わらない
+2. 生成設定（選択した要素の要素 ID・`name`・`description`、難易度とその目安、AI へのメッセージ）
+3. 既習の要素の一覧（完了済みレッスンの `primary_elements` に含まれる要素。要素 ID・`name`・`description` と、要素マスタの `chapter`）と、ch10-04（モジュールをファイルに分ける）を完了しているか。C のレッスンは要素を持たない（[レッスン定義の形式（lesson.json）](../content-format/lesson-json.md)「C のレッスン」）。C のレッスンの完了は、この一覧に関わらない
 4. 「苦手分野を中心にする」がオンの場合: 分析ファイルの本文のうち「苦手分野」「全体に共通する傾向」「演習問題生成への推奨」セクションと、選択した要素の `level`・`recurring_patterns`。分析ファイルが無いか、解析できない（[学習記録・分析ファイルの手動編集への対応](../learning-record-and-analysis/manual-edit.md)）ときは、オンでも渡さない
 5. 直近 20 件の生成問題のタイトルと概要。`status` が `ready` の生成問題を、`created_at` の新しい順に 20 件まで選ぶ
 6. 演習の作成ルール（[演習の作成ルール](../content-guidelines/exercise.md)）と、実務での書き方の決まり（[実務での書き方を伝える](../content-guidelines/practice.md)）と、判定方式から来る制約（[レッスンの演習を作るときの注意](../curriculum/exercise-constraints.md)）。C の章の教材の作成ルール（[C の章の教材の作成ルール](../content-guidelines/c-lessons.md)）は渡さない。3 つの文書は、アプリに同梱したもの（[データの保存場所](../architecture/data-locations.md)「アプリ同梱データ（`{app_resources}`）」の `generation-rules/`）から、frontmatter を除いた本文を渡す

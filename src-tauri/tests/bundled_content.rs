@@ -1,4 +1,4 @@
-//! アプリに同梱する教材・許可クレートの定義・指示文（spec/architecture/data-locations.md
+//! アプリに同梱する教材・許可クレートの定義・指示文・テンプレート・問題生成の文書（spec/architecture/data-locations.md
 //! 「アプリ同梱データ（`{app_resources}`）」）を確かめる。
 //! 同梱するファイルは、ビルドスクリプトが `build/bundled_content.rs` で選んで写す。
 
@@ -167,8 +167,8 @@ fn tauri_conf() -> Value {
     serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json を読めない")
 }
 
-/// `bundle.resources` は、写したディレクトリだけを `{app_resources}/content/`・`runner/`・`prompts/`・`templates/`
-/// に入れる。
+/// `bundle.resources` は、写したディレクトリだけを `{app_resources}/content/`・`runner/`・`prompts/`・`templates/`・
+/// `generation-rules/` に入れる。
 #[test]
 fn bundle_resources_point_to_staging_dir() {
     assert_eq!(
@@ -178,6 +178,7 @@ fn bundle_resources_point_to_staging_dir() {
             (bundled_content::RUNNER_STAGING_DIR): "runner/",
             (bundled_content::PROMPTS_STAGING_DIR): "prompts/",
             (bundled_content::TEMPLATES_STAGING_DIR): "templates/",
+            (bundled_content::GENERATION_RULES_STAGING_DIR): "generation-rules/",
         })
     );
 }
@@ -244,7 +245,13 @@ fn runner_files_are_staged_and_copied_next_to_executable() {
 }
 
 /// 同梱する指示文（spec/claude-integration/prompts.md）。
-const PROMPTS: [&str; 3] = ["chat-video.md", "chat-explanation.md", "record.md"];
+const PROMPTS: [&str; 5] = [
+    "chat-video.md",
+    "chat-explanation.md",
+    "record.md",
+    "generate.md",
+    "generate-fix.md",
+];
 
 /// `prompts/` からは、直下の `.md` のファイルだけを写す。サブディレクトリの中と、`.md` 以外のファイルと、
 /// `.` で始まる名前のファイルは写さない。前に写した、いまは無いファイルは消す。
@@ -281,7 +288,7 @@ fn stages_prompt_markdown_files_only() {
 
 /// 写したディレクトリと、開発時の起動で実行ファイルの隣に写されたもの（本番ビルドで
 /// `{app_resources}/prompts/` に入るものと同じ）に、リポジトリの `prompts/` の
-/// `chat-video.md`・`chat-explanation.md`・`record.md` が入っている。
+/// `chat-video.md`・`chat-explanation.md`・`record.md`・`generate.md`・`generate-fix.md` が入っている。
 #[test]
 fn prompt_files_are_staged_and_copied_next_to_executable() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -369,6 +376,73 @@ fn templates_are_staged_and_copied_next_to_executable() {
                 fs::read(repository.join(format!("{file}.tmpl"))).unwrap(),
                 "{}",
                 dir.join(file).display()
+            );
+        }
+    }
+}
+
+/// 同梱する問題生成の文書（spec/architecture/data-locations.md「アプリ同梱データ（`{app_resources}`）」）。
+const GENERATION_RULES: [&str; 3] = ["exercise.md", "practice.md", "exercise-constraints.md"];
+
+/// 問題生成の文書は、`documents/spec/` の 3 つの文書だけを、ファイル名だけにして写す。同じディレクトリのほかの文書
+/// （C の章の教材の作成ルールなど）は写さず、前に写した、いまは無いファイルは消す。
+#[test]
+fn stages_generation_rules_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("spec");
+    let dest = temp.path().join("staged");
+    write_files(
+        &source,
+        &[
+            "content-guidelines/exercise.md",
+            "content-guidelines/practice.md",
+            "content-guidelines/c-lessons.md",
+            "content-guidelines/.DS_Store",
+            "curriculum/exercise-constraints.md",
+            "curriculum/index.md",
+        ],
+    );
+    write_files(&dest, &["old.md", "content-guidelines/exercise.md"]);
+
+    bundled_content::stage_generation_rules(&source, &dest).unwrap();
+
+    assert_eq!(list_files(&dest), strings(&GENERATION_RULES));
+    assert_eq!(
+        fs::read_to_string(dest.join("exercise-constraints.md")).unwrap(),
+        "curriculum/exercise-constraints.md の中身"
+    );
+    assert_eq!(
+        fs::read_to_string(dest.join("practice.md")).unwrap(),
+        "content-guidelines/practice.md の中身"
+    );
+}
+
+/// 写したディレクトリと、開発時の起動で実行ファイルの隣に写されたもの（本番ビルドで
+/// `{app_resources}/generation-rules/` に入るものと同じ）に、リポジトリの 3 つの文書が入っている。
+#[test]
+fn generation_rules_are_staged_and_copied_next_to_executable() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let spec = manifest_dir.join("../documents/spec");
+    let profile_dir = Path::new(env!("CARGO_BIN_EXE_progrust"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    for dir in [
+        manifest_dir.join(bundled_content::GENERATION_RULES_STAGING_DIR),
+        profile_dir.join("generation-rules"),
+    ] {
+        assert_eq!(
+            list_files(&dir),
+            strings(&GENERATION_RULES),
+            "{}",
+            dir.display()
+        );
+        for (original, bundled) in bundled_content::GENERATION_RULE_FILES {
+            assert_eq!(
+                fs::read(dir.join(bundled)).unwrap(),
+                fs::read(spec.join(original)).unwrap(),
+                "{}",
+                dir.join(bundled).display()
             );
         }
     }

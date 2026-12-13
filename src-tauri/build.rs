@@ -4,7 +4,7 @@ mod bundled_content;
 use std::path::Path;
 
 fn main() {
-    // 同梱する教材と許可クレートの定義と指示文とテンプレートを、`tauri.conf.json` の `bundle.resources` が指すディレクトリに写す。
+    // 同梱する教材と許可クレートの定義と指示文とテンプレートと問題生成の文書を、`tauri.conf.json` の `bundle.resources` が指すディレクトリに写す。
     // `tauri_build::build()` が、開発時の起動のために、そのディレクトリを実行ファイルの隣へ写すので、先に行う。
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let content = manifest_dir.join("../content");
@@ -38,6 +38,18 @@ fn main() {
         &manifest_dir.join(bundled_content::TEMPLATES_STAGING_DIR),
     )
     .expect("同梱するテンプレートを写せない");
+
+    // 問題生成の入力に使う 3 つの文書も、同じように写す。`documents/spec/` のほかの文書を変えたときに
+    // ビルドスクリプトを実行し直さないように、写す文書だけを見張る。
+    let spec = manifest_dir.join("../documents/spec");
+    for (original, _) in bundled_content::GENERATION_RULE_FILES {
+        println!("cargo:rerun-if-changed={}", spec.join(original).display());
+    }
+    bundled_content::stage_generation_rules(
+        &spec,
+        &manifest_dir.join(bundled_content::GENERATION_RULES_STAGING_DIR),
+    )
+    .expect("同梱する問題生成の文書を写せない");
 
     tauri_build::build()
 }

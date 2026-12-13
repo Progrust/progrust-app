@@ -7,6 +7,7 @@
 //! - [`output`]: AI の出力（spec/exercise-generation/output-and-validation.md「出力形式」）の型と解析（「検証」の 1）。
 //! - [`validate`]: 解析した出力が、判定でビルドする前に確かめられる条件（「検証」の 2〜6 と 9）を満たすかの検証。
 //! - [`judge`]: 模範解答と初期コードを、学習者の作業領域と別の `validate/` で判定して確かめる（「検証」の 7・8）。
+//! - [`input`]: 生成で AI に渡す入力と、修正の依頼の入力を組み立てる（spec/exercise-generation/ai-input.md）。
 //! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
 //!
 //! `meta.json` を読んでから書き換える処理と、`generation_id` を決めてディレクトリを作る処理は、[`GENERATION_LOCK`] で
@@ -14,6 +15,7 @@
 //! 書き換えるのを防げないからである。
 
 pub mod id;
+pub mod input;
 pub mod judge;
 pub mod meta;
 pub mod output;
@@ -23,6 +25,10 @@ pub mod write;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 pub use id::{generation_id_of, is_generation_id, lesson_id};
+pub use input::{
+    GenerationInputError, GenerationRulesDir, GenerationSources, LearningState,
+    ValidationResultItem, build_fix_input, build_generation_input, learning_state,
+};
 pub use judge::{
     BuildValidation, BuildValidationFailure, BuildValidationRequest, judge_generation_output,
 };
