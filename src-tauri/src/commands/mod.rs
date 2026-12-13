@@ -7,6 +7,7 @@ pub mod chat;
 pub mod content;
 pub mod environment;
 pub mod error;
+pub mod generation;
 pub mod jobs;
 pub mod learning_record;
 pub mod progress;
