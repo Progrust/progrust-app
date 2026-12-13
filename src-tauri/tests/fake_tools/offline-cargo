@@ -8,6 +8,9 @@
 # - 引数に `--offline` がある呼び出し（演習のビルドと、テスト実行・判定の cargo test）は、real-cargo に
 #   書いたパスの実物の cargo を、cargo-home に書いたディレクトリを CARGO_HOME にして動かす。ネットワークは
 #   使わない（CARGO_NET_OFFLINE）。rustc は、実物の cargo と同じディレクトリのものを使う。
+#   - lost-offline-builds があれば、そこに書いた回数だけ、実物の cargo を動かさずに、レジストリの索引が無い
+#     ときの cargo の文を標準エラー出力に書いて、終了コード 101 で失敗する（初回準備のやり直しが要る失敗。
+#     spec/exercise-runner/crates-and-workspace.md）。失敗するたびに、回数を 1 つ減らす。
 # - ほかの呼び出し（初回準備の cargo build・cargo test --no-run、--version）は、other-cargo に書いた
 #   パスの cargo（ふつうは偽の cargo）に、そのまま渡す。
 
@@ -23,6 +26,16 @@ read_path() {
 
 case " $* " in
   *" --offline "*)
+    if [ -f "$dir/lost-offline-builds" ]; then
+      IFS= read -r lost < "$dir/lost-offline-builds" || [ -n "$lost" ]
+      if [ "${lost:-0}" -gt 0 ]; then
+        echo $((lost - 1)) > "$dir/lost-offline-builds"
+        echo "error: no matching package named \`rand\` found" >&2
+        echo "location searched: crates.io index" >&2
+        echo "note: offline mode (via \`--offline\`) can sometimes cause surprising resolution failures" >&2
+        exit 101
+      fi
+    fi
     real=$(read_path real-cargo) || exit 1
     home=$(read_path cargo-home) || exit 1
     CARGO_HOME=$home RUSTC=${real%/*}/rustc CARGO_NET_OFFLINE=true exec "$real" "$@"
