@@ -210,6 +210,30 @@ fn analysis_and_rebuild_jobs_have_their_targets() {
     assert_eq!(rebuild.job.status, JobStatus::Pending);
 }
 
+/// generate ジョブは、生成問題の `generation_id` を持つ `pending` のジョブとして登録し、同じ秒のほかのジョブと
+/// 連番を分ける。
+#[test]
+fn generate_jobs_have_their_generation_id() {
+    let (_temp, dir) = new_dir();
+    let record = dir.register_record_job("s1", t0()).unwrap().job;
+    let generate = dir.register_generate_job("20261031T133100", t0()).unwrap();
+    assert!(generate.created);
+    assert_eq!(generate.job.job_id, "job_20261031T133100_002");
+    assert_eq!(generate.job.job_type, JobType::Generate);
+    assert_eq!(
+        generate.job.generation_id.as_deref(),
+        Some("20261031T133100")
+    );
+    assert_eq!(generate.job.session_id, None);
+    assert_eq!(generate.job.record_id, None);
+    assert_eq!(generate.job.status, JobStatus::Pending);
+    assert_eq!(generate.job.attempts, 0);
+    assert_eq!(
+        dir.read_jobs().unwrap().jobs,
+        vec![record, generate.job.clone()]
+    );
+}
+
 /// `pending` の再構築のジョブがあるときは（再実行を待っているものを含む）、登録せずに、そのジョブを返す。
 /// `running`・`done`・`failed` の再構築のジョブしか無いときは、新しく登録する。
 #[test]

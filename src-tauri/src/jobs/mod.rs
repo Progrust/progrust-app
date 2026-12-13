@@ -320,6 +320,7 @@ impl JobsFile {
         job_type: JobType,
         session_id: Option<String>,
         record_id: Option<String>,
+        generation_id: Option<String>,
         now: &DateTime<FixedOffset>,
     ) -> Job {
         let at = timestamp(now);
@@ -328,7 +329,7 @@ impl JobsFile {
             job_type,
             session_id,
             record_id,
-            generation_id: None,
+            generation_id,
             status: JobStatus::Pending,
             attempts: 0,
             next_attempt_at: None,
@@ -421,7 +422,13 @@ impl AppDataDir {
                 };
             }
             Registered {
-                job: file.push_new(JobType::Record, Some(session_id.to_string()), None, &now),
+                job: file.push_new(
+                    JobType::Record,
+                    Some(session_id.to_string()),
+                    None,
+                    None,
+                    &now,
+                ),
                 created: true,
             }
         })
@@ -434,7 +441,13 @@ impl AppDataDir {
         now: DateTime<FixedOffset>,
     ) -> Result<Registered, StorageError> {
         self.update_jobs(|file| Registered {
-            job: file.push_new(JobType::Analysis, None, Some(record_id.to_string()), &now),
+            job: file.push_new(
+                JobType::Analysis,
+                None,
+                Some(record_id.to_string()),
+                None,
+                &now,
+            ),
             created: true,
         })
     }
@@ -458,9 +471,28 @@ impl AppDataDir {
                 };
             }
             Registered {
-                job: file.push_new(JobType::Rebuild, None, None, &now),
+                job: file.push_new(JobType::Rebuild, None, None, None, &now),
                 created: true,
             }
+        })
+    }
+
+    /// 生成問題 `generation_id` の generate ジョブを登録し、登録したジョブを返す。生成問題の `meta.json` は、
+    /// 呼ぶ側が先に作っておく（spec/exercise-generation/flow.md）。
+    pub fn register_generate_job(
+        &self,
+        generation_id: &str,
+        now: DateTime<FixedOffset>,
+    ) -> Result<Registered, StorageError> {
+        self.update_jobs(|file| Registered {
+            job: file.push_new(
+                JobType::Generate,
+                None,
+                None,
+                Some(generation_id.to_string()),
+                &now,
+            ),
+            created: true,
         })
     }
 

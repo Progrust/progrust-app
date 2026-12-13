@@ -418,6 +418,8 @@ pub enum NewJob<'a> {
     Analysis { record_id: &'a str },
     /// 分析ファイルの再構築のジョブ。
     Rebuild,
+    /// 生成問題 `generation_id` の generate ジョブ。
+    Generate { generation_id: &'a str },
 }
 
 /// ジョブを登録する。新しく登録したときは、`job_updated` を送り、実行のスレッドを起こす。登録しなかったとき
@@ -433,6 +435,9 @@ pub fn register_job<R: Runtime>(
             NewJob::Record { session_id } => data_dir.register_record_job(session_id, now),
             NewJob::Analysis { record_id } => data_dir.register_analysis_job(record_id, now),
             NewJob::Rebuild => data_dir.register_rebuild_job(now),
+            NewJob::Generate { generation_id } => {
+                data_dir.register_generate_job(generation_id, now)
+            }
         }?;
         if registered.created {
             emit_job_updated(app, registered.job.clone());
