@@ -5,6 +5,7 @@
 //!   読み込めない `meta.json` は、退避も作り直しもせず、その生成問題を無いものとして扱う
 //!   （spec/architecture/data-locations.md「書き込みの規則」、ADR 0314）。
 //! - [`output`]: AI の出力（spec/exercise-generation/output-and-validation.md「出力形式」）の型と解析（「検証」の 1）。
+//! - [`validate`]: 解析した出力が、判定でビルドする前に確かめられる条件（「検証」の 2〜6 と 9）を満たすかの検証。
 //! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
 //!
 //! `meta.json` を読んでから書き換える処理と、`generation_id` を決めてディレクトリを作る処理は、[`GENERATION_LOCK`] で
@@ -14,6 +15,7 @@
 pub mod id;
 pub mod meta;
 pub mod output;
+pub mod validate;
 pub mod write;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -26,6 +28,9 @@ pub use meta::{
 pub use output::{
     GeneratedCase, GenerationOutput, JudgeMode, Layout, OutputError, OutputJudge,
     parse_generation_output,
+};
+pub use validate::{
+    Document, FileSet, ValidationContext, ValidationFailure, validate_generation_output,
 };
 
 /// 生成問題を置くディレクトリ（`{app_data_dir}` からの相対パス）。

@@ -251,6 +251,7 @@
 * [ADR 0316](0316-build-generation-input-at-run-time.md) - 問題生成の入力を generate ジョブの実行のたびに作り、分析ファイルが無いか解析できないときは分析の項目を渡さず、直近の生成問題を ready のものから選び、演習の作成ルールなどの文書をビルドスクリプトで同梱する
 * [ADR 0317](0317-generation-settings-when-analysis-unreadable.md) - 分析ファイルが無いか解析できないとき、生成設定画面では苦手分野を中心にするをオフに固定し、難易度の初期値を 2 にし、解析できないときは習熟レベルを表示せず読み込めないことを案内する
 * [ADR 0318](0318-required-fields-of-generation-output.md) - 問題生成の出力の必須フィールドを、出力形式のすべてのフィールドと judge の mode・target とし、cases と judge_tests_rs は使う判定方式でだけ必須にし、null は無いものとして扱い、知らないフィールドは無視し、無いフィールドをすべて検証の結果に挙げる
+* [ADR 0319](0319-generated-output-validation-details.md) - 生成問題の出力の検証で、廃止した要素 ID をマスタにあるものとし、test 方式の judge.target のファイルを初期コードと模範解答の両方に求め、問題文の「## 入力」を stdout 方式で入力のあるときだけ求め、test 方式のテストケースを judge_tests_rs の #[test] の関数の数で数え、外れた条件をすべて検証の結果に挙げる
 
 # 画面仕様
 
