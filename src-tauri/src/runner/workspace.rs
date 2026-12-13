@@ -10,6 +10,16 @@ use crate::storage::AppDataDir;
 /// `{app_data_dir}` の下の、作業領域のディレクトリの名前。
 pub const WORKSPACE_DIR: &str = "workspace";
 
+/// 演習のプロジェクトを組み立てる場所。学習者の実行・提出は `project/`、生成問題の検証は `validate/` に組み立て、
+/// ビルド先も分ける（spec/exercise-runner/project-assembly.md「生成問題の検証（validate/）」、ADR 0098）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProjectPlace {
+    /// 学習者の実行・提出の `project/`。ビルド先は `target/` か `target-std/`。
+    Learner,
+    /// 生成問題の検証の `validate/`。ビルド先は `target-validate/` か `target-std-validate/`。
+    Validation,
+}
+
 /// 作業領域のディレクトリ。作るときにはディレクトリを作らない。
 #[derive(Debug, Clone)]
 pub struct WorkspaceDir {
@@ -52,6 +62,19 @@ impl WorkspaceDir {
         self.root.join("project")
     }
 
+    /// 生成問題の検証のたびに組み立てるプロジェクト（`validate/`）。
+    pub fn validate(&self) -> PathBuf {
+        self.root.join("validate")
+    }
+
+    /// 演習のプロジェクトを組み立てるディレクトリ。`project/` か `validate/`。
+    pub fn project_dir(&self, place: ProjectPlace) -> PathBuf {
+        match place {
+            ProjectPlace::Learner => self.project(),
+            ProjectPlace::Validation => self.validate(),
+        }
+    }
+
     /// C の演習の実行・提出のたびに組み立てる作業領域（`c-project/`。[`super::c_project`]）。
     pub fn c_project(&self) -> PathBuf {
         self.root.join("c-project")
@@ -72,12 +95,24 @@ impl WorkspaceDir {
         self.root.join("target-std")
     }
 
+    /// `validate/` の、許可クレートを使わない問題のビルド先（`target-std-validate/`）。
+    pub fn target_std_validate(&self) -> PathBuf {
+        self.root.join("target-std-validate")
+    }
+
     /// `project/` のビルド先。許可クレートを使う演習は `target/`、使わない演習は `target-std/`。
     pub fn project_target(&self, uses_allowed_crates: bool) -> PathBuf {
-        if uses_allowed_crates {
-            self.target()
-        } else {
-            self.target_std()
+        self.build_target(ProjectPlace::Learner, uses_allowed_crates)
+    }
+
+    /// `place` のプロジェクトのビルド先。`project/` は `target/` か `target-std/`、`validate/` は `target-validate/` か
+    /// `target-std-validate/`（許可クレートを使う演習が前、使わない演習が後）。
+    pub fn build_target(&self, place: ProjectPlace, uses_allowed_crates: bool) -> PathBuf {
+        match (place, uses_allowed_crates) {
+            (ProjectPlace::Learner, true) => self.target(),
+            (ProjectPlace::Learner, false) => self.target_std(),
+            (ProjectPlace::Validation, true) => self.target_validate(),
+            (ProjectPlace::Validation, false) => self.target_std_validate(),
         }
     }
 }
@@ -97,6 +132,7 @@ mod tests {
         assert_eq!(workspace.allcrates(), Path::new("/tmp/workspace/allcrates"));
         assert_eq!(workspace.warmup(), Path::new("/tmp/workspace/warmup"));
         assert_eq!(workspace.project(), Path::new("/tmp/workspace/project"));
+        assert_eq!(workspace.validate(), Path::new("/tmp/workspace/validate"));
         assert_eq!(workspace.c_project(), Path::new("/tmp/workspace/c-project"));
         assert_eq!(workspace.target(), Path::new("/tmp/workspace/target"));
         assert_eq!(
@@ -106,6 +142,10 @@ mod tests {
         assert_eq!(
             workspace.target_std(),
             Path::new("/tmp/workspace/target-std")
+        );
+        assert_eq!(
+            workspace.target_std_validate(),
+            Path::new("/tmp/workspace/target-std-validate")
         );
     }
 
@@ -120,5 +160,34 @@ mod tests {
         let workspace = WorkspaceDir::new("/w");
         assert_eq!(workspace.project_target(true), Path::new("/w/target"));
         assert_eq!(workspace.project_target(false), Path::new("/w/target-std"));
+    }
+
+    #[test]
+    fn validation_uses_its_own_project_and_build_targets() {
+        let workspace = WorkspaceDir::new("/w");
+        assert_eq!(
+            workspace.project_dir(ProjectPlace::Learner),
+            Path::new("/w/project")
+        );
+        assert_eq!(
+            workspace.project_dir(ProjectPlace::Validation),
+            Path::new("/w/validate")
+        );
+        assert_eq!(
+            workspace.build_target(ProjectPlace::Learner, true),
+            Path::new("/w/target")
+        );
+        assert_eq!(
+            workspace.build_target(ProjectPlace::Learner, false),
+            Path::new("/w/target-std")
+        );
+        assert_eq!(
+            workspace.build_target(ProjectPlace::Validation, true),
+            Path::new("/w/target-validate")
+        );
+        assert_eq!(
+            workspace.build_target(ProjectPlace::Validation, false),
+            Path::new("/w/target-std-validate")
+        );
     }
 }

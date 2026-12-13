@@ -34,7 +34,7 @@ use super::process::{
 use super::project::{assemble_project, build_env, uses_allowed_crates};
 use super::runs::{ActiveRun, RunLimits, Runs, StdinState};
 use super::submit::{SubmitJudgement, SubmitProgress};
-use super::workspace::WorkspaceDir;
+use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::attempts::{BuildOutput, RunMode, RunRecord, RunStatus, SessionKind, SubmitRecord};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::progress::{LessonProgress, now_string};
@@ -390,9 +390,15 @@ fn cargo_run_steps(
     events: &Arc<dyn RunEvents>,
 ) -> Result<Outcome, CommandError> {
     let limits = job.runs.limits();
-    assemble_project(&job.workspace, runner, dependencies, &job.files)?;
+    assemble_project(
+        &job.workspace,
+        ProjectPlace::Learner,
+        runner,
+        dependencies,
+        &job.files,
+    )?;
 
-    let envs = build_env(&job.workspace, dependencies);
+    let envs = build_env(&job.workspace, ProjectPlace::Learner, dependencies);
     let project_dir = job.workspace.project();
     let mut build_spec = BuildSpec::new(
         cargo,

@@ -8,7 +8,7 @@ use crate::runner::{
     RunnerDir,
     build::{BuildCommand, BuildSpec, BuildStatus, build},
     project::{assemble_project, build_env},
-    workspace::WorkspaceDir,
+    workspace::{ProjectPlace, WorkspaceDir},
 };
 
 fn case(name: &str, stdin: &str, expected_stdout: &str) -> StdoutCase {
@@ -331,12 +331,12 @@ fn build_program() -> Built {
     let workspace = WorkspaceDir::new(temp.path().join("workspace"));
     let runner = RunnerDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../runner"));
     let files = BTreeMap::from([("src/main.rs".to_string(), PROGRAM.to_string())]);
-    assemble_project(&workspace, &runner, &[], &files).unwrap();
+    assemble_project(&workspace, ProjectPlace::Learner, &runner, &[], &files).unwrap();
     let built = build(BuildSpec::new(
         env!("CARGO"),
         workspace.project(),
         BuildCommand::Build,
-        build_env(&workspace, &[]),
+        build_env(&workspace, ProjectPlace::Learner, &[]),
     ))
     .unwrap();
     assert_eq!(built.status, BuildStatus::Succeeded, "{:?}", built.output);
@@ -353,7 +353,7 @@ impl Built {
         StdoutJudgeSpec {
             executable: self.executable.clone(),
             project_dir: self.workspace.project(),
-            envs: build_env(&self.workspace, &[])
+            envs: build_env(&self.workspace, ProjectPlace::Learner, &[])
                 .into_iter()
                 .map(|(key, value)| (OsString::from(key), value))
                 .collect(),

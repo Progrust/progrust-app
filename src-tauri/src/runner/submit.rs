@@ -52,7 +52,7 @@ use super::run::{
     handle_lost_crates, send_output,
 };
 use super::runs::{ActiveRun, Runs};
-use super::workspace::WorkspaceDir;
+use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatus};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::content::ExerciseJudge;
@@ -301,6 +301,7 @@ fn cargo_submit_steps(
     let request = JudgeRequest {
         cargo,
         workspace: &job.workspace,
+        place: ProjectPlace::Learner,
         runner,
         dependencies,
         files: &job.files,
@@ -450,6 +451,9 @@ pub struct JudgeRequest<'a> {
     /// `cargo` の絶対パス。
     pub cargo: &'a Path,
     pub workspace: &'a WorkspaceDir,
+    /// 組み立てる先とビルド先。学習者の提出と教材チェックツールは `project/`、生成問題の検証は `validate/`
+    /// （spec/exercise-runner/project-assembly.md「生成問題の検証（validate/）」）。
+    pub place: ProjectPlace,
     pub runner: &'a RunnerDir,
     /// 演習の `dependencies`。
     pub dependencies: &'a [String],
@@ -504,9 +508,10 @@ pub enum Judged {
     },
 }
 
-/// 提出の判定の手順（spec/exercise-runner/submit.md）。`project/` を組み立て（`test` 方式では隠しテストを組み込み）、
-/// ビルドし、`judge.mode` に従って `stdout` 方式か `test` 方式で判定する。アプリの提出と、判定だけを行うコマンドラインの
-/// プログラム（ADR 0208）が、同じ手順・制限値で判定するために使う。アプリの側の失敗は `Err` で返す。
+/// 提出の判定の手順（spec/exercise-runner/submit.md）。`request.place` のプロジェクト（`project/` か `validate/`）を
+/// 組み立て（`test` 方式では隠しテストを組み込み）、その場所のビルド先にビルドし、`judge.mode` に従って `stdout` 方式か
+/// `test` 方式で判定する。アプリの提出と、判定だけを行うコマンドラインのプログラム（ADR 0208）と、生成問題の検証
+/// （[`crate::generation::judge`]）が、同じ手順・制限値で判定するために使う。アプリの側の失敗は `Err` で返す。
 pub fn judge_submission(
     request: &JudgeRequest<'_>,
     hooks: &dyn JudgeHooks,
@@ -517,11 +522,12 @@ pub fn judge_submission(
     hooks.progress(SubmitPhase::Build, 0, None);
     assemble_project(
         request.workspace,
+        request.place,
         request.runner,
         request.dependencies,
         request.files,
     )?;
-    let project_dir = request.workspace.project();
+    let project_dir = request.workspace.project_dir(request.place);
     let command = match request.judge {
         ExerciseJudge::Stdout { .. } => BuildCommand::Build,
         ExerciseJudge::Test {
@@ -529,14 +535,14 @@ pub fn judge_submission(
             judge_tests,
             ..
         } => {
-            // 変えるのは project/ の中の写しだけで、エディタ上の学習者のファイル（request.files）は変えない。
+            // 変えるのは project/（validate/）の中の写しだけで、エディタ上の学習者のファイル（request.files）は変えない。
             embed_hidden_tests(&project_dir, target, judge_tests)
                 .map_err(|error| app_failure("隠しテストを組み込めませんでした。", error))?;
             BuildCommand::TestNoRun
         }
     };
 
-    let envs = build_env(request.workspace, request.dependencies);
+    let envs = build_env(request.workspace, request.place, request.dependencies);
     let mut build_spec = BuildSpec::new(request.cargo, &project_dir, command, envs.clone());
     build_spec.time_limit = request.build_time;
     let running = start_build(build_spec)
@@ -558,7 +564,7 @@ pub fn judge_submission(
             if built.needs_crate_preparation(
                 &request
                     .workspace
-                    .project_target(uses_allowed_crates(request.dependencies)),
+                    .build_target(request.place, uses_allowed_crates(request.dependencies)),
             ) =>
         {
             return Ok(Judged::CratesUnavailable(built));

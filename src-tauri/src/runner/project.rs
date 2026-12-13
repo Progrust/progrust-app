@@ -1,5 +1,6 @@
-//! 実行・提出のたびに組み立てる `project/` と、そのビルドの条件
-//! （spec/exercise-runner/project-assembly.md）。
+//! 実行・提出のたびに組み立てる `project/` と、生成問題の検証のたびに組み立てる `validate/`、それぞれのビルドの条件
+//! （spec/exercise-runner/project-assembly.md）。どちらに組み立てるかは [`ProjectPlace`] で選ぶ。組み立て方は同じで、
+//! 違うのはディレクトリとビルド先だけである。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -9,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::RunnerDir;
 use super::file_path::{InvalidFilePath, validate_file_path};
-use super::workspace::WorkspaceDir;
+use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::commands::error::{CommandError, ErrorCode};
 
 /// 演習のプロジェクトのパッケージ名。
@@ -79,15 +80,18 @@ impl From<AssemblyError> for CommandError {
     }
 }
 
-/// `project/` を空にしてから、`Cargo.toml`・`Cargo.lock`・エディタ上の全ファイルを書く。
+/// `place` のプロジェクト（`project/` か `validate/`）を空にしてから、`Cargo.toml`・`Cargo.lock`・エディタ上の
+/// 全ファイルを書く。
 ///
 /// - `dependencies` は演習の `dependencies`（使う許可クレートの名前）。
-/// - `files` はエディタ上の全ファイル。キーは cargo パッケージのルートからの相対パス（`/` 区切り）。
+/// - `files` はエディタ上の全ファイル（生成問題の検証では、模範解答か初期コード）。キーは cargo パッケージの
+///   ルートからの相対パス（`/` 区切り）。
 ///
-/// ファイルパスと許可クレートを確かめてから、`project/` に手を付ける。確かめられなかったときは、
-/// `project/` を変えずに失敗する。
+/// ファイルパスと許可クレートを確かめてから、プロジェクトのディレクトリに手を付ける。確かめられなかったときは、
+/// ディレクトリを変えずに失敗する。
 pub fn assemble_project(
     workspace: &WorkspaceDir,
+    place: ProjectPlace,
     runner: &RunnerDir,
     dependencies: &[String],
     files: &BTreeMap<String, String>,
@@ -97,7 +101,7 @@ pub fn assemble_project(
     }
     let manifest = cargo_toml(runner, dependencies)?;
 
-    let project = workspace.project();
+    let project = workspace.project_dir(place);
     empty_dir(&project)?;
     write(&project.join("Cargo.toml"), &manifest)?;
     let lock = runner.cargo_lock();
@@ -117,16 +121,17 @@ pub fn assemble_project(
     Ok(())
 }
 
-/// `project/` のビルドで cargo に渡す環境変数。ビルド先（`CARGO_TARGET_DIR`）と `RUST_BACKTRACE=0`。
+/// `place` のプロジェクトのビルドで cargo に渡す環境変数。ビルド先（`CARGO_TARGET_DIR`）と `RUST_BACKTRACE=0`。
 pub fn build_env(
     workspace: &WorkspaceDir,
+    place: ProjectPlace,
     dependencies: &[String],
 ) -> Vec<(&'static str, OsString)> {
     vec![
         (
             "CARGO_TARGET_DIR",
             workspace
-                .project_target(uses_allowed_crates(dependencies))
+                .build_target(place, uses_allowed_crates(dependencies))
                 .into_os_string(),
         ),
         ("RUST_BACKTRACE", OsString::from("0")),
@@ -307,7 +312,14 @@ mod tests {
             ("src/shapes/circle.rs", "pub struct Circle;\n"),
             ("tests/it.rs", "#[test]\nfn ok() {}\n"),
         ]);
-        assemble_project(&fx.workspace, &fx.runner, &[], &editor).unwrap();
+        assemble_project(
+            &fx.workspace,
+            ProjectPlace::Learner,
+            &fx.runner,
+            &[],
+            &editor,
+        )
+        .unwrap();
 
         let project = fx.workspace.project();
         assert_eq!(
@@ -334,6 +346,7 @@ mod tests {
         let fx = fixture(ALLOWED);
         assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &[],
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -358,6 +371,7 @@ mod tests {
         let fx = fixture(ALLOWED);
         assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &deps(&["rand"]),
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -390,6 +404,7 @@ mod tests {
         );
         assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &deps(&["serde", "rand", "serde"]),
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -435,6 +450,7 @@ mod tests {
 
         assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &[],
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -472,7 +488,14 @@ mod tests {
             outside.to_string_lossy().into_owned(),
         ] {
             let editor = files(&[("src/main.rs", "fn main() {}\n"), (&path, "// 外に書く")]);
-            let error = assemble_project(&fx.workspace, &fx.runner, &[], &editor).unwrap_err();
+            let error = assemble_project(
+                &fx.workspace,
+                ProjectPlace::Learner,
+                &fx.runner,
+                &[],
+                &editor,
+            )
+            .unwrap_err();
             assert!(
                 matches!(error, AssemblyError::InvalidPath(_)),
                 "{path:?}: {error}"
@@ -498,6 +521,7 @@ mod tests {
         let fx = fixture(ALLOWED);
         let error = assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &deps(&["rand", "tokio"]),
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -516,6 +540,7 @@ mod tests {
         let fx = fixture("rand = \"=0.9.1\"\n");
         let error = assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &deps(&["rand"]),
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -534,6 +559,7 @@ mod tests {
         fs::remove_file(fx.runner.cargo_lock()).unwrap();
         let error = assemble_project(
             &fx.workspace,
+            ProjectPlace::Learner,
             &fx.runner,
             &[],
             &files(&[("src/main.rs", "fn main() {}\n")]),
@@ -547,18 +573,77 @@ mod tests {
     fn build_env_sets_target_dir_and_backtrace() {
         let workspace = WorkspaceDir::new("/w");
         assert_eq!(
-            build_env(&workspace, &deps(&["rand"])),
+            build_env(&workspace, ProjectPlace::Learner, &deps(&["rand"])),
             [
                 ("CARGO_TARGET_DIR", OsString::from("/w/target")),
                 ("RUST_BACKTRACE", OsString::from("0")),
             ]
         );
         assert_eq!(
-            build_env(&workspace, &[]),
+            build_env(&workspace, ProjectPlace::Learner, &[]),
             [
                 ("CARGO_TARGET_DIR", OsString::from("/w/target-std")),
                 ("RUST_BACKTRACE", OsString::from("0")),
             ]
+        );
+    }
+
+    /// 生成問題の検証のビルド先は、学習者のものと別の `target-validate/`・`target-std-validate/`。
+    #[test]
+    fn build_env_of_the_validation_uses_its_own_target_dirs() {
+        let workspace = WorkspaceDir::new("/w");
+        assert_eq!(
+            build_env(&workspace, ProjectPlace::Validation, &deps(&["rand"])),
+            [
+                ("CARGO_TARGET_DIR", OsString::from("/w/target-validate")),
+                ("RUST_BACKTRACE", OsString::from("0")),
+            ]
+        );
+        assert_eq!(
+            build_env(&workspace, ProjectPlace::Validation, &[]),
+            [
+                ("CARGO_TARGET_DIR", OsString::from("/w/target-std-validate")),
+                ("RUST_BACKTRACE", OsString::from("0")),
+            ]
+        );
+    }
+
+    /// 生成問題の検証は、`project/` と同じ方法で `validate/` を組み立て、`project/` に手を付けない。
+    #[test]
+    fn the_validation_is_assembled_in_validate_and_leaves_project_alone() {
+        let fx = fixture(ALLOWED);
+        let project = fx.workspace.project();
+        fs::create_dir_all(project.join("src")).unwrap();
+        fs::write(project.join("src/main.rs"), "// 学習者のコード").unwrap();
+
+        assemble_project(
+            &fx.workspace,
+            ProjectPlace::Validation,
+            &fx.runner,
+            &deps(&["rand"]),
+            &files(&[("src/main.rs", "fn main() {}\n"), ("src/lib.rs", "")]),
+        )
+        .unwrap();
+
+        let validate = fx.workspace.validate();
+        assert_eq!(
+            list_files(&validate),
+            ["Cargo.lock", "Cargo.toml", "src/lib.rs", "src/main.rs"]
+        );
+        // パッケージ名と依存は project/ と同じ（ADR 0098）。
+        let manifest = fs::read_to_string(validate.join("Cargo.toml")).unwrap();
+        assert!(
+            manifest.contains("name = \"progrust_exercise\"\n"),
+            "{manifest}"
+        );
+        assert!(
+            manifest.contains("progrust_allowed_crates = { path = \"../allcrates\" }\n"),
+            "{manifest}"
+        );
+        assert_eq!(list_files(&project), ["src/main.rs"]);
+        assert_eq!(
+            fs::read_to_string(project.join("src/main.rs")).unwrap(),
+            "// 学習者のコード"
         );
     }
 
@@ -570,6 +655,7 @@ mod tests {
         let runner = RunnerDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../runner"));
         assemble_project(
             &workspace,
+            ProjectPlace::Learner,
             &runner,
             &deps(&["rand"]),
             &files(&[("src/main.rs", "fn main() {}\n")]),

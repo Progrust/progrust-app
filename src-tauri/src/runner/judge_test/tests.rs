@@ -7,7 +7,7 @@ use crate::runner::{
     build::{BuildCommand, BuildSpec, BuildStatus, build},
     judge::JudgeStatus,
     project::{assemble_project, build_env},
-    workspace::WorkspaceDir,
+    workspace::{ProjectPlace, WorkspaceDir},
 };
 
 fn hidden(name: &str, label: &str) -> HiddenTest {
@@ -436,13 +436,13 @@ fn build_with_hidden_tests(
     let temp = tempfile::tempdir().unwrap();
     let workspace = WorkspaceDir::new(temp.path().join("workspace"));
     let runner = RunnerDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../runner"));
-    assemble_project(&workspace, &runner, &[], files).unwrap();
+    assemble_project(&workspace, ProjectPlace::Learner, &runner, &[], files).unwrap();
     embed_hidden_tests(&workspace.project(), target, judge_tests).unwrap();
     let outcome = build(BuildSpec::new(
         env!("CARGO"),
         workspace.project(),
         BuildCommand::TestNoRun,
-        build_env(&workspace, &[]),
+        build_env(&workspace, ProjectPlace::Learner, &[]),
     ))
     .unwrap();
     Built {
@@ -463,7 +463,7 @@ impl Built {
         TestJudgeSpec {
             executable: hidden_test_executable(&self.outcome, target).unwrap(),
             project_dir: self.workspace.project(),
-            envs: build_env(&self.workspace, &[])
+            envs: build_env(&self.workspace, ProjectPlace::Learner, &[])
                 .into_iter()
                 .map(|(key, value)| (OsString::from(key), value))
                 .collect(),
