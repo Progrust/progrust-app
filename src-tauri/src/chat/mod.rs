@@ -466,7 +466,7 @@ fn render_lesson_list(lessons: &[LessonSummary]) -> String {
 }
 
 /// 訳語の表（spec/content-format/terms-json.md）。語ごとに、コードの書き方、使わない語、補足を添える。
-fn render_terms(terms: &[Term]) -> String {
+pub(crate) fn render_terms(terms: &[Term]) -> String {
     if terms.is_empty() {
         return "なし".to_string();
     }

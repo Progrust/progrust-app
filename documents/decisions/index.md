@@ -253,6 +253,7 @@
 * [ADR 0318](0318-required-fields-of-generation-output.md) - 問題生成の出力の必須フィールドを、出力形式のすべてのフィールドと judge の mode・target とし、cases と judge_tests_rs は使う判定方式でだけ必須にし、null は無いものとして扱い、知らないフィールドは無視し、無いフィールドをすべて検証の結果に挙げる
 * [ADR 0319](0319-generated-output-validation-details.md) - 生成問題の出力の検証で、廃止した要素 ID をマスタにあるものとし、test 方式の judge.target のファイルを初期コードと模範解答の両方に求め、問題文の「## 入力」を stdout 方式で入力のあるときだけ求め、test 方式のテストケースを judge_tests_rs の #[test] の関数の数で数え、外れた条件をすべて検証の結果に挙げる
 * [ADR 0320](0320-judge-starter-even-if-solution-fails.md) - 生成問題の検証の 7 で模範解答が通らなくても、8 の初期コードを判定し、7・8 の外れた項目をどちらも検証の結果に挙げる
+* [ADR 0321](0321-pass-element-ids-and-module-lesson-to-generation.md) - 問題生成の入力で、選択した要素と既習の要素を要素 ID とともに渡し、既習の要素には要素マスタの chapter を添え、学習者が ch10-04 を完了しているかも渡す
 
 # 画面仕様
 

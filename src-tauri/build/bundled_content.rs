@@ -1,5 +1,5 @@
-//! アプリに同梱する教材・許可クレートの定義・指示文・学習記録と分析のテンプレートを選んで写す（spec/architecture/data-locations.md
-//! 「アプリ同梱データ（`{app_resources}`）」）。
+//! アプリに同梱する教材・許可クレートの定義・指示文・学習記録と分析のテンプレート・問題生成の入力に使う文書を選んで写す
+//! （spec/architecture/data-locations.md「アプリ同梱データ（`{app_resources}`）」）。
 //!
 //! Tauri の `bundle.resources` には、ディレクトリの中の一部のファイルを除く指定が無い。
 //! そこで、ビルドスクリプト（`build.rs`）が、リポジトリの `content/` から同梱するファイルだけを
@@ -27,6 +27,10 @@ pub const PROMPTS_STAGING_DIR: &str = "gen/bundled/prompts/";
 /// `bundle.resources` のキーと同じ。
 pub const TEMPLATES_STAGING_DIR: &str = "gen/bundled/templates/";
 
+/// 問題生成の入力に使う文書を写すディレクトリ。`STAGING_DIR` と同じく、`tauri.conf.json` の
+/// `bundle.resources` のキーと同じ。
+pub const GENERATION_RULES_STAGING_DIR: &str = "gen/bundled/generation-rules/";
+
 /// `runner/` から同梱するファイル。
 pub const RUNNER_FILES: [&str; 2] = ["allowed-crates.toml", "Cargo.lock"];
 
@@ -35,6 +39,17 @@ pub const RUNNER_FILES: [&str; 2] = ["allowed-crates.toml", "Cargo.lock"];
 pub const TEMPLATE_FILES: [(&str, &str); 2] = [
     ("record.md.tmpl", "record.md"),
     ("analysis.md.tmpl", "analysis.md"),
+];
+
+/// 問題生成の入力に使う文書の、原本（`documents/spec/` からの相対パス）と、同梱するときのファイル名
+/// （spec/architecture/data-locations.md「アプリ同梱データ（`{app_resources}`）」、ADR 0316）。
+pub const GENERATION_RULE_FILES: [(&str, &str); 3] = [
+    ("content-guidelines/exercise.md", "exercise.md"),
+    ("content-guidelines/practice.md", "practice.md"),
+    (
+        "curriculum/exercise-constraints.md",
+        "exercise-constraints.md",
+    ),
 ];
 
 /// `content/` からの相対パスのファイルを、同梱するかどうか。
@@ -130,6 +145,18 @@ pub fn stage_templates(source: &Path, dest: &Path) -> io::Result<()> {
     fs::create_dir_all(dest)?;
     let mut files = BTreeSet::new();
     for (original, bundled) in TEMPLATE_FILES {
+        copy_if_changed(&source.join(original), &dest.join(bundled))?;
+        files.insert(PathBuf::from(bundled));
+    }
+    remove_unlisted(dest, Path::new(""), &files)
+}
+
+/// `source`（リポジトリの `documents/spec/`）から、[`GENERATION_RULE_FILES`] の文書だけを、同梱するときのファイル名で
+/// `dest` に写す。写し方は [`stage`] と同じで、`dest` にある、それ以外のファイルは消す。
+pub fn stage_generation_rules(source: &Path, dest: &Path) -> io::Result<()> {
+    fs::create_dir_all(dest)?;
+    let mut files = BTreeSet::new();
+    for (original, bundled) in GENERATION_RULE_FILES {
         copy_if_changed(&source.join(original), &dest.join(bundled))?;
         files.insert(PathBuf::from(bundled));
     }
