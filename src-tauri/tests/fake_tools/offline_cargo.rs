@@ -5,6 +5,9 @@
 //! 空の `CARGO_HOME` で動かす。許可クレートのソースもレジストリの索引も無いので、許可クレートを使う演習のビルドは、
 //! 初回準備のやり直しが要る失敗になる。ほかの呼び出し（初回準備）は、偽の `cargo` に渡す。ネットワークは使わない。
 //!
+//! `--offline` の呼び出しを、決まった回数だけ、実物の `cargo` を動かさずに初回準備のやり直しが要る失敗にするときは、
+//! 振り分けと同じディレクトリ（[`OfflineCargo::tools`] の `cargo` の親）の `lost-offline-builds` に、回数を書く。
+//!
 //! `fake_tools/rust.rs`（[`FakeRust`]）と `fake_tools/cargo_behavior.rs` と一緒に、
 //! `#[path = "fake_tools/offline_cargo.rs"] mod offline_cargo;` で読み込む。
 

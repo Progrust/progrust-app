@@ -1,7 +1,9 @@
 //! generate ジョブの処理（spec/exercise-generation/flow.md、spec/exercise-generation/output-and-validation.md、
 //! ADR 0034）を、モックの実行環境と、アプリと同じ処理（`job_handlers`）と、偽の `claude` で確かめる
 //! （spec/exercise-generation/acceptance.md）。検証の 7・8 の判定は、実物の `cargo`（このテストを動かしている cargo）で
-//! 行う。判定のビルドを止めることは、止められるまで終わらない偽の `cargo` で確かめる。
+//! 行う。判定のビルドを止めることは、止められるまで終わらない偽の `cargo` で確かめる。初回準備のやり直しが要る失敗は、
+//! 演習のビルドを空の `CARGO_HOME` の実物の `cargo` で、初回準備を偽の `cargo` で動かす振り分け（`fake_tools/offline_cargo.rs`）
+//! で確かめる。
 
 #[path = "fake_tools/claude.rs"]
 mod claude;
@@ -12,6 +14,9 @@ mod common;
 mod fake_cargo;
 #[path = "fake_tools/rust.rs"]
 mod fake_rust;
+#[cfg(target_os = "macos")]
+#[path = "fake_tools/offline_cargo.rs"]
+mod offline_cargo;
 
 use std::{
     collections::BTreeMap,
@@ -785,30 +790,50 @@ fn a_stop_request_stops_the_validation_build() {
     assert_eq!(fake.calls().len(), 1);
 }
 
-/// 許可クレートを使う問題は、初回準備が済んでいない（このテストの環境では `not_started`）と検証できないので、いまは、
-/// 修正を依頼せずに、再実行を待たずにジョブが `failed` になる（初回準備を待ってやり直すのは、別のタスク）。
+/// 許可クレート `rand` を使う、検証に通る出力（`rand` は使わないが、依存に入れる）。
+fn output_with_crates(title: &str) -> String {
+    let mut output: Value = serde_json::from_str(&good_output(title)).unwrap();
+    output["dependencies"] = json!(["rand"]);
+    output.to_string()
+}
+
+/// 許可クレートを使う問題は、初回準備が済んでいない（このテストの環境では `not_started`）間は検証を始めず、修正を依頼
+/// せずに、ジョブが `running` のまま待つ（spec/exercise-runner/crates-and-workspace.md「準備中・失敗時の動作」）。待つ間も、
+/// 止める指示で止まる。
 #[test]
-fn a_problem_with_allowed_crates_fails_without_retry_before_the_preparation() {
+fn a_problem_with_allowed_crates_waits_for_the_preparation_and_can_be_stopped() {
     let fake = FakeClaude::new();
-    let mut with_crates: Value = serde_json::from_str(&good_output("乱数の和")).unwrap();
-    with_crates["dependencies"] = json!(["rand"]);
-    fake.set_stdout_for_call(1, &job_result(&with_crates.to_string()));
+    fake.set_stdout_for_call(1, &job_result(&output_with_crates("乱数の和")));
     let fixture = Fixture::new(fake.path(), real_cargo());
     let job_id = "job_20261213T095900_001";
     let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
-    fixture.start_jobs(ManualClock::new());
+    let executor = fixture.start_jobs(ManualClock::new());
 
     fixture.expect_update(job_id, "running");
-    let failed = fixture.expect_update(job_id, "failed");
-    assert_eq!(failed["attempts"], 1);
-    assert_eq!(failed["next_attempt_at"], json!(null));
-    assert_eq!(failed["last_error"]["category"], "other");
-    let meta = fixture.meta(&generation_id);
-    assert_eq!(meta.status, GenerationStatus::Failed);
-    assert!(
-        meta.error.as_deref().unwrap().contains("初回準備"),
-        "{:?}",
-        meta.error
+    wait_until("claude を呼ぶ", || fake.calls().len() == 1);
+    fixture.assert_no_update();
+    assert_eq!(fixture.job(job_id).status, JobStatus::Running);
+    assert_eq!(fixture.job(job_id).attempts, 0);
+    assert_eq!(
+        fixture.meta(&generation_id).status,
+        GenerationStatus::Generating
+    );
+    // 判定のビルドをしていない。修正も依頼していない。
+    assert!(!fixture.data.path().join("workspace/validate").exists());
+    assert_eq!(fake.calls().len(), 1);
+
+    let started = Instant::now();
+    assert_eq!(
+        executor
+            .stop_running_job(StopDisposition::Discard)
+            .as_deref(),
+        Some(job_id)
+    );
+    assert!(started.elapsed() < Duration::from_secs(30));
+    assert!(fixture.data_dir().read_jobs().unwrap().jobs.is_empty());
+    assert_eq!(
+        fixture.meta(&generation_id).status,
+        GenerationStatus::Generating
     );
     assert!(
         !fixture
@@ -816,9 +841,144 @@ fn a_problem_with_allowed_crates_fails_without_retry_before_the_preparation() {
             .join("lesson.json")
             .exists()
     );
+    fixture.assert_no_update();
     assert_eq!(fake.calls().len(), 1);
-    // 判定のビルドをしていない。
-    assert!(!fixture.data.path().join("workspace/validate").exists());
+}
+
+/// 初回準備のやり直しが要る失敗になったときの検証のやり直し。初回準備を `ready` まで進めるので（手順の 4 の `cp -c`）、
+/// macOS のときだけ実行する。
+#[cfg(target_os = "macos")]
+mod lost_crates {
+    use super::*;
+    use crate::offline_cargo::OfflineCargo;
+    use progrust_lib::environment::CratesState;
+    use progrust_lib::environment::preparation::start_crate_preparation;
+    use progrust_lib::runner::prepared::{PreparedStatus, read_prepared};
+    use progrust_lib::runner::workspace::WorkspaceDir;
+
+    /// 振り分けの cargo（`offline`）の、この後の `--offline` の呼び出しのうち、はじめの `count` 回を、実物の `cargo` を
+    /// 動かさずに、初回準備のやり直しが要る失敗（レジストリの索引が無いときの文と、終了コード 101）にする（原本の
+    /// `offline-cargo` の説明）。
+    fn lose_offline_builds(offline: &OfflineCargo, count: u32) {
+        let path = offline.tools().cargo.with_file_name("lost-offline-builds");
+        fs::write(path, format!("{count}\n")).unwrap();
+    }
+
+    /// アプリの状態に置いた、検出結果と初回準備の状態。
+    fn environment(fixture: &Fixture) -> Environment {
+        fixture.handle().state::<Environment>().inner().clone()
+    }
+
+    /// 検証のビルドが初回準備のやり直しが要る失敗になると、修正を依頼せず（`claude` を呼ばず）、初回準備を始めて、終わる
+    /// まで `running` のまま待つ。初回準備が失敗しても、成功するまで待ち、成功したら、同じ出力の検証をやり直して `ready` に
+    /// なる（spec/exercise-generation/output-and-validation.md「初回準備のやり直しが要る失敗になった場合」）。
+    ///
+    /// 1 回目の検証のビルド（模範解答）だけを、振り分けの cargo で、初回準備のやり直しが要る失敗にする。初回準備は偽の
+    /// `cargo` で動かし、やり直した検証のビルドは、実物の `cargo` で行う。
+    #[test]
+    fn after_lost_crates_the_same_output_is_validated_again_after_the_preparation() {
+        let fake = FakeClaude::new();
+        fake.set_stdout_for_call(1, &job_result(&good_output("整数の和")));
+        let offline = OfflineCargo::new();
+        let fake_cargo = offline.fake.cargo();
+        set_behavior(fake_cargo, "fail", "fail");
+        lose_offline_builds(&offline, 1);
+        let fixture = Fixture::new(fake.path(), offline.tools());
+        let environment = environment(&fixture);
+        let job_id = "job_20261213T095900_001";
+        let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
+        fixture.start_jobs(ManualClock::new());
+
+        fixture.expect_update(job_id, "running");
+        // 検証のビルドの失敗から、初回準備を始め、その初回準備が失敗した。
+        wait_until("初回準備が失敗する", || {
+            environment.crates_status().status == CratesState::Failed
+        });
+        assert!(environment.wait_preparation_finished(WAIT));
+        assert_eq!(cargo_calls(fake_cargo).len(), 1);
+        // 初回準備が成功するまで、ジョブは running のまま待つ。修正を依頼しない。
+        fixture.assert_no_update();
+        assert_eq!(fixture.job(job_id).status, JobStatus::Running);
+        assert_eq!(
+            fixture.meta(&generation_id).status,
+            GenerationStatus::Generating
+        );
+        assert_eq!(fake.calls().len(), 1);
+
+        // 初回準備をやり直して成功すると、同じ出力の検証をやり直す。
+        set_behavior(fake_cargo, "succeed", "succeed");
+        assert!(start_crate_preparation(fixture.handle(), &offline.tools()));
+        let done = fixture.expect_update(job_id, "done");
+        assert_eq!(done["target_title"], "整数の和");
+        assert_eq!(done["last_error"], json!(null));
+        fixture.assert_no_update();
+        assert_eq!(environment.crates_status().status, CratesState::Ready);
+        let workspace = WorkspaceDir::in_app_data(&fixture.data_dir());
+        assert_eq!(
+            read_prepared(&workspace).unwrap().unwrap().status,
+            PreparedStatus::Ready
+        );
+
+        let meta = fixture.meta(&generation_id);
+        assert_eq!(meta.status, GenerationStatus::Ready);
+        assert_eq!(meta.title.as_deref(), Some("整数の和"));
+        assert!(
+            fixture
+                .problem_dir(&generation_id)
+                .join("lesson.json")
+                .exists()
+        );
+        // 修正を依頼していない。
+        assert_eq!(fake.calls().len(), 1);
+    }
+
+    /// やり直した検証のビルドが、もう一度、初回準備のやり直しが要る失敗になると、修正を依頼せず（`claude` を呼ばず）、
+    /// 再実行を待たずにジョブが `failed` になる（spec/exercise-generation/output-and-validation.md「初回準備のやり直しが要る
+    /// 失敗になった場合」）。
+    ///
+    /// 許可クレート `rand` を使う問題を、空の `CARGO_HOME` の実物の `cargo` で判定する（振り分けの cargo）ので、検証の
+    /// ビルドは、初回準備をやり直しても、いつも初回準備のやり直しが要る失敗になる。初回準備は偽の `cargo` で動かす。
+    #[test]
+    fn lost_crates_again_after_the_preparation_fails_without_retry() {
+        let fake = FakeClaude::new();
+        fake.set_stdout_for_call(1, &job_result(&output_with_crates("乱数の和")));
+        let offline = OfflineCargo::new();
+        let fake_cargo = offline.fake.cargo();
+        set_behavior(fake_cargo, "succeed", "succeed");
+        let fixture = Fixture::new(fake.path(), offline.tools());
+        let environment = environment(&fixture);
+        assert!(start_crate_preparation(fixture.handle(), &offline.tools()));
+        assert!(environment.wait_preparation_finished(WAIT));
+        assert_eq!(environment.crates_status().status, CratesState::Ready);
+        let job_id = "job_20261213T095900_001";
+        let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
+        fixture.start_jobs(ManualClock::new());
+
+        fixture.expect_update(job_id, "running");
+        let failed = fixture.expect_update(job_id, "failed");
+        assert_eq!(failed["attempts"], 1);
+        assert_eq!(failed["next_attempt_at"], json!(null));
+        assert_eq!(failed["last_error"]["category"], "other");
+        fixture.assert_no_update();
+        let meta = fixture.meta(&generation_id);
+        assert_eq!(meta.status, GenerationStatus::Failed);
+        assert!(
+            meta.error.as_deref().unwrap().contains("初回準備"),
+            "{:?}",
+            meta.error
+        );
+        assert!(
+            !fixture
+                .problem_dir(&generation_id)
+                .join("lesson.json")
+                .exists()
+        );
+        // 修正を依頼していない。
+        assert_eq!(fake.calls().len(), 1);
+        // 初回準備は、テストで始めた 1 回と、検証のビルドの失敗ごとの 2 回（どれも cargo build と cargo test --no-run）。
+        assert!(environment.wait_preparation_finished(WAIT));
+        assert_eq!(cargo_calls(fake_cargo).len(), 6);
+    }
 }
 
 /// `cargo` が見つからないときは、`claude` を呼ばずに、通常のリトライに従う（生成した問題を検証できないため）。

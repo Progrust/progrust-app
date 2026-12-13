@@ -14,13 +14,19 @@
 //! 6. 検証に通ったら、`lesson.json`・`exercise/` を書き、`meta.json` を `ready` にする
 //!    （[`AppDataDir::save_generated_exercise`]）。止めると決めた後は、保存しない（ADR 0312）。
 //!
-//! - 判定が「初回準備が済んでいない」と「初回準備のやり直しが要る失敗」を返したときは、いまは、再実行しない失敗にする。
-//!   やり直しが要る失敗では、初回準備を始める（spec/exercise-runner/crates-and-workspace.md「初回準備のやり直しが要る
-//!   失敗」）。
+//! - 判定が「初回準備が済んでいない」と「初回準備のやり直しが要る失敗」を返したときは、検証の失敗とせず、修正を依頼せず、
+//!   修正の回数にも数えない（spec/exercise-generation/output-and-validation.md「初回準備のやり直しが要る失敗になった
+//!   場合」、ADR 0126）。初回準備の状態が `ready` になるまで、ジョブを `running` のまま待ち（初回準備が失敗したときも、
+//!   成功するまで待つ）、同じ出力の検証を 1 からやり直す（[`check_with_prepared_crates`]）。待つ間も、止める指示で止まる。
+//!   - やり直しが要る失敗では、待つ前に初回準備を始める（spec/exercise-runner/crates-and-workspace.md「初回準備のやり直しが
+//!     要る失敗」）。同じ出力の検証で 2 度目に当てはまったら、初回準備を始めてから、再実行しない失敗にする。数えるのは
+//!     1 つの出力ごとで、修正した出力は、また 0 から数える（ADR 0324）。
+//!   - 済んでいないとき（許可クレートを使う問題の判定を始めないとき）は、ビルドをしていないので、2 度目には数えない
+//!     （ADR 0324）。
 //! - アプリの側の失敗（教材・指示文・設定を読めない、判定のためにファイルを書けないなど）は、ふつうの失敗にする。
 //! - 時刻（`ready_at`）は、ジョブを実行する仕組みの時計（[`now`]）から得る。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri::{AppHandle, Runtime};
@@ -30,7 +36,9 @@ use super::input::{
     build_generation_input, learning_state, render_validation_result,
 };
 use super::job::{GenerateStart, start_generate_job};
-use super::judge::{BuildValidation, BuildValidationRequest, judge_generation_output};
+use super::judge::{
+    BuildValidation, BuildValidationRequest, STOP_POLL_INTERVAL, judge_generation_output,
+};
 use super::meta::GenerationMeta;
 use super::output::{GenerationOutput, parse_generation_output};
 use super::validate::{ValidationContext, validate_generation_output};
@@ -129,6 +137,24 @@ struct ValidationInputs {
     module_files_completed: bool,
 }
 
+/// 検証の 7・8 の判定に使う、ジョブの中で変わらないもの。初回準備の状態は、判定のたびに `environment` から読む。
+struct Judging<'a> {
+    cargo: &'a Path,
+    workspace: &'a WorkspaceDir,
+    runner: &'a RunnerDir,
+    environment: &'a Environment,
+}
+
+/// 1 回の検証の結果。初回準備を待つ必要があるときは、検証の結果にしない。
+enum Attempt {
+    /// 検証を終えた。
+    Checked(Checked),
+    /// 許可クレートを使う問題で、初回準備が済んでいないので、判定を始めなかった。
+    CratesNotReady,
+    /// 判定のビルドが、初回準備のやり直しが要る失敗に当てはまった。`prepared.json` の `status` は `failed` にしてある。
+    CratesUnavailable,
+}
+
 /// 判定の間に、ジョブを止める指示を伝える。
 struct StopHooks<'a>(&'a JobContext);
 
@@ -184,23 +210,21 @@ impl GenerateJobHandler {
             allowed_crates: &inputs.allowed_crates,
             module_files_completed: inputs.module_files_completed,
         };
+        let judging = Judging {
+            cargo: &cargo,
+            workspace: &workspace,
+            runner: &runner,
+            environment: &environment,
+        };
         let mut prompt = input.clone();
         let mut fixes = 0;
         loop {
             let text = self.call_claude(context, &model, prompt)?;
-            // 初回準備の状態は、判定のたびに見る（生成の間に初回準備が終わることがある）。
-            let request = BuildValidationRequest {
-                cargo: &cargo,
-                workspace: &workspace,
-                runner: &runner,
-                crates_ready: environment.crates_status().status == CratesState::Ready,
-                build_time: BUILD_TIME_LIMIT,
-                case_limits: CaseLimits::default(),
-            };
-            let failures = match check_output(app, &text, &validation, &request, context)? {
-                Checked::Passed(output) => return save(app, data_dir, context, meta, &output),
-                Checked::Failed(failures) => failures,
-            };
+            let failures =
+                match check_with_prepared_crates(app, &text, &validation, &judging, context)? {
+                    Checked::Passed(output) => return save(app, data_dir, context, meta, &output),
+                    Checked::Failed(failures) => failures,
+                };
             if fixes == MAX_FIXES {
                 return Err(JobOutcome::FailedWithoutRetry(JobFailure::invalid_output(
                     format!(
@@ -265,42 +289,96 @@ fn validation_inputs(
     })
 }
 
-/// AI の出力 `text` を検証する（spec/exercise-generation/output-and-validation.md「検証」）。1 で外れたら 2〜6 と 9 を、
-/// 2〜6 と 9 で外れたら 7・8 を行わない（前の段階が通らないと、後の段階を確かめられないか、ビルドできないため）。
-fn check_output<R: Runtime>(
+/// AI の出力 `text` を検証する。初回準備を待つ必要があるときは、待ってから、同じ出力の検証を 1 からやり直す
+/// （spec/exercise-generation/output-and-validation.md「初回準備のやり直しが要る失敗になった場合」、ADR 0126）。
+///
+/// - 済んでいないときは、初回準備の状態が `ready` になるまで待つ（spec/exercise-runner/crates-and-workspace.md
+///   「準備中・失敗時の動作」）。
+/// - やり直しが要る失敗に当てはまったときは、初回準備を始めてから待つ。始めると、初回準備の状態は、その場で
+///   `preparing` になるので、待つ前の `ready` を見て、すぐにやり直すことはない。この出力の検証で 2 度目に当てはまった
+///   ときは、待たずに、再実行しない失敗にする（初回準備をした直後に同じ失敗になるなら、準備では直らない）。
+fn check_with_prepared_crates<R: Runtime>(
     app: &AppHandle<R>,
+    text: &str,
+    validation: &ValidationContext<'_>,
+    judging: &Judging<'_>,
+    context: &JobContext,
+) -> Result<Checked, JobOutcome> {
+    let mut crates_lost = false;
+    loop {
+        // 初回準備の状態は、判定のたびに見る（生成の間と、待つ間に、初回準備が終わる）。
+        let request = BuildValidationRequest {
+            cargo: judging.cargo,
+            workspace: judging.workspace,
+            runner: judging.runner,
+            crates_ready: judging.environment.crates_status().status == CratesState::Ready,
+            build_time: BUILD_TIME_LIMIT,
+            case_limits: CaseLimits::default(),
+        };
+        match check_output(text, validation, &request, context)? {
+            Attempt::Checked(checked) => return Ok(checked),
+            Attempt::CratesNotReady => {}
+            Attempt::CratesUnavailable => {
+                // 判定が prepared.json を failed にしてある。学習者のビルドと同じく、初回準備を始める。
+                restart_crate_preparation(app);
+                if crates_lost {
+                    return Err(JobOutcome::FailedWithoutRetry(JobFailure::other(
+                        "許可クレートの初回準備をやり直した後も、生成した問題の検証のビルドで、許可クレートが失われて\
+                         いたので、検証できませんでした。",
+                    )));
+                }
+                crates_lost = true;
+            }
+        }
+        wait_for_crates(judging.environment, context)?;
+    }
+}
+
+/// 初回準備の状態が `ready` になるまで待つ。`failed` のときも、成功するまで待つ（再試行・再検出・次の起動で、
+/// 初回準備をやり直す）。止める指示があれば、[`JobOutcome::Stopped`] で終える。
+///
+/// 状態の変わり目を知らせる仕組みに頼らず、[`STOP_POLL_INTERVAL`] ごとに、止める指示と初回準備の状態を見る。
+fn wait_for_crates(environment: &Environment, context: &JobContext) -> Result<(), JobOutcome> {
+    loop {
+        if context.is_stopped() {
+            return Err(JobOutcome::Stopped);
+        }
+        if environment.crates_status().status == CratesState::Ready {
+            return Ok(());
+        }
+        std::thread::sleep(STOP_POLL_INTERVAL);
+    }
+}
+
+/// AI の出力 `text` を 1 回検証する（spec/exercise-generation/output-and-validation.md「検証」）。1 で外れたら 2〜6 と 9 を、
+/// 2〜6 と 9 で外れたら 7・8 を行わない（前の段階が通らないと、後の段階を確かめられないか、ビルドできないため）。
+fn check_output(
     text: &str,
     validation: &ValidationContext<'_>,
     request: &BuildValidationRequest<'_>,
     context: &JobContext,
-) -> Result<Checked, JobOutcome> {
+) -> Result<Attempt, JobOutcome> {
     let output = match parse_generation_output(text) {
         Ok(output) => output,
-        Err(error) => return Ok(Checked::Failed(vec![ValidationResultItem::from(&error)])),
+        Err(error) => {
+            return Ok(Attempt::Checked(Checked::Failed(vec![
+                ValidationResultItem::from(&error),
+            ])));
+        }
     };
     if let Err(failures) = validate_generation_output(&output, validation) {
-        return Ok(Checked::Failed(
+        return Ok(Attempt::Checked(Checked::Failed(
             failures.iter().map(ValidationResultItem::from).collect(),
-        ));
+        )));
     }
     match judge_generation_output(&output, request, &StopHooks(context)) {
-        Ok(BuildValidation::Passed) => Ok(Checked::Passed(Box::new(output))),
-        Ok(BuildValidation::Failed(failures)) => Ok(Checked::Failed(
+        Ok(BuildValidation::Passed) => Ok(Attempt::Checked(Checked::Passed(Box::new(output)))),
+        Ok(BuildValidation::Failed(failures)) => Ok(Attempt::Checked(Checked::Failed(
             failures.iter().map(ValidationResultItem::from).collect(),
-        )),
+        ))),
         Ok(BuildValidation::Stopped) => Err(JobOutcome::Stopped),
-        Ok(BuildValidation::CratesNotReady) => {
-            Err(JobOutcome::FailedWithoutRetry(JobFailure::other(
-                "許可クレートの初回準備が済んでいないので、生成した問題を検証できませんでした。",
-            )))
-        }
-        Ok(BuildValidation::CratesUnavailable) => {
-            // 判定が prepared.json を failed にしてある。学習者のビルドと同じく、初回準備を始める。
-            restart_crate_preparation(app);
-            Err(JobOutcome::FailedWithoutRetry(JobFailure::other(
-                "生成した問題の検証のビルドで、許可クレートが失われていたので、検証できませんでした。",
-            )))
-        }
+        Ok(BuildValidation::CratesNotReady) => Ok(Attempt::CratesNotReady),
+        Ok(BuildValidation::CratesUnavailable) => Ok(Attempt::CratesUnavailable),
         Err(error) => Err(failed(match error.detail {
             Some(detail) => format!(
                 "生成した問題を判定できません: {}（{detail}）",
