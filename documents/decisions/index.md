@@ -357,6 +357,7 @@
 * [ADR 0252](0252-retry-pr-checks-on-transient-github-failures.md) - 実装のループで、CI を待つ間に gh pr checks が失敗したときは、すぐに止まらずに待ってから読み直し、5 回続けて失敗したときだけ仕組みの失敗として止める
 * [ADR 0277](0277-make-sample-lesson-voice-in-loop.md) - 見本の教材の音声を、実装のループのタスクで、作者の Mac の VOICEPEAK を使って作ってよいことにし、VOICEPEAK が要ることを理由に `ループ対象外` にしない
 * [ADR 0286](0286-deny-timer-tools-in-loop.md) - 実装のループが呼ぶ claude に、時刻を決めて後から会話を動かすツール（ScheduleWakeup・CronCreate・CronDelete・RemoteTrigger）を、権限の設定でツールの名前で禁止する
+* [ADR 0325](0325-clear-loop-build-output-and-check-disk-space.md) - 実装のループは、タスクを始める前に、作業ツリーの Rust のビルド結果（`src-tauri/target`）が 30 GB を超えているか、ディスクの空きが 20 GB 未満なら丸ごと消し、消しても空きが 20 GB 未満なら仕組みの失敗として止まり、ファイルの読み書きの失敗でも、まとめを出して止まる
 
 # 置き換え済み・廃止
 

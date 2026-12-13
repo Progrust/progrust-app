@@ -20,7 +20,7 @@ GitHub の Issue（ラベル `実装タスク`）を 1 件ずつ選び、`claude
     0    選べるタスクが無くなった、または --max-tasks に達した
     1    行き詰まりが続いたので止めた
     2    仕組みの失敗（claude・gh・git の失敗、CI のチェックが報告されない、CI のジョブが開始されない、
-         前提の不足）で止めた
+         前提の不足、ディスクの空きの不足）で止めた
     130  Ctrl-C で止めた
 
 標準ライブラリだけを使う。Python 3.9 以降で動く。
@@ -173,6 +173,13 @@ TAIL_CHARS = 8000
 COMMENT_CHARS = 20000
 
 NPM_LOCK_MARKER = os.path.join("node_modules", ".implement-loop-lock-hash")
+
+# ループの作業ツリーの Rust のビルド結果。cargo は古いビルド結果を消さないので、作業ツリーを使い回すと溜まり続ける。
+# タスクを始める前に、上限を超えているか、ディスクの空きが足りなければ、丸ごと消す。消しても空きが足りなければ止める（ADR 0325）
+BUILD_OUTPUT_DIR = os.path.join("src-tauri", "target")
+BUILD_OUTPUT_LIMIT = 30 * 1024 ** 3
+MIN_FREE_BYTES = 20 * 1024 ** 3
+
 CO_AUTHOR = "Co-Authored-By: Claude <noreply@anthropic.com>"
 PR_FOOTER = "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
 
@@ -386,6 +393,28 @@ def is_protected(path: str) -> bool:
     return False
 
 
+def disk_free(path: str) -> int:
+    """path があるディスクの空き（バイト）。"""
+    return shutil.disk_usage(path).free
+
+
+def disk_size(path: str) -> int:
+    """path の下のファイルがディスクで使う大きさ（バイト。du と同じく、ブロックの数で数える）。"""
+    total = 0
+    for root, dirs, files in os.walk(path):
+        for name in dirs + files:
+            try:
+                info = os.lstat(os.path.join(root, name))
+            except OSError:
+                continue
+            total += getattr(info, "st_blocks", 0) * 512
+    return total
+
+
+def gib(size: int) -> str:
+    return f"{size / 1024 ** 3:.1f} GB"
+
+
 def tail(text: str) -> str:
     lines = (text or "").splitlines()[-TAIL_LINES:]
     out = "\n".join(lines)
@@ -439,8 +468,12 @@ class Loop:
         line = f"[{datetime.datetime.now().strftime('%H:%M:%S')}] {message}"
         print(line, flush=True)
         if self.log_file:
-            with open(self.log_file, "a", encoding="utf-8") as handle:
-                handle.write(line + "\n")
+            try:
+                with open(self.log_file, "a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+            except OSError:
+                # ディスクが満杯などで記録に書けなくても、表示は続ける（止まった理由とまとめを表示するため）
+                pass
 
     def save(self, name: str, text: str) -> str:
         assert self.run_dir is not None
@@ -968,9 +1001,34 @@ class Loop:
 
     # ---- 1 タスクの流れ ----
 
+    def ensure_disk_space(self) -> None:
+        """タスクを始める前に、ディスクの空きを確かめる（ADR 0325）。
+
+        ループの作業ツリーの Rust のビルド結果が上限を超えているか、ディスクの空きが足りなければ、ビルド結果を
+        丸ごと消す（次のビルドで作り直される）。消しても空きが足りなければ、仕組みの失敗として止める。
+        """
+        target = os.path.join(self.worktree, BUILD_OUTPUT_DIR)
+        if os.path.isdir(target) and not os.path.islink(target):
+            free = disk_free(self.worktree)
+            size = disk_size(target) if free >= MIN_FREE_BYTES else None
+            if size is None or size > BUILD_OUTPUT_LIMIT:
+                shown = "" if size is None else f"（{gib(size)}。上限は {gib(BUILD_OUTPUT_LIMIT)}）"
+                self.say(f"ループの作業ツリーの Rust のビルド結果{shown}を消す。ディスクの空き: {gib(free)}")
+                try:
+                    shutil.rmtree(target)
+                except OSError as error:
+                    raise InfraError(f"ループの作業ツリーの Rust のビルド結果（`{target}`）を消せません: {error}")
+        free = disk_free(self.worktree)
+        if free < MIN_FREE_BYTES:
+            raise InfraError(
+                f"ディスクの空きが {gib(free)} しかありません。タスクを進めるには {gib(MIN_FREE_BYTES)} 以上の空きが要ります。"
+                "ディスクの空きを増やしてから、始め直してください。"
+            )
+
     def start_branch(self, branch: str) -> None:
         self.git(["fetch", REMOTE])
         self.reset_worktree()
+        self.ensure_disk_space()
         self.git(["checkout", "--quiet", "-B", branch, MAIN_REF])
         failure = self.ensure_node_modules()
         if failure:
@@ -1649,6 +1707,11 @@ class Loop:
             self.stop_reason = f"仕組みの失敗: {error}"
             self.cleanup_after_failure()
             code = 2
+        except OSError as error:
+            # ディスクが満杯などで、ファイルを読み書きできなかった。仕組みの失敗と同じく止める
+            self.stop_reason = f"仕組みの失敗: ファイルを読み書きできません: {error}"
+            self.cleanup_after_failure()
+            code = 2
         except KeyboardInterrupt:
             self.stop_reason = "Ctrl-C で止めた"
             self.cleanup_after_failure()
@@ -1697,6 +1760,11 @@ class Loop:
             argv = self.claude_argv(
                 PROMPT_IMPLEMENT.format(number=task.number), str(models["implement"]),
                 f"{settings_dir}/{os.path.basename(SETTINGS_IMPLEMENT)}", {"…": "実装の結果の形"}, None,
+            )
+            print(
+                f"  タスクの前: 作業ツリーの {BUILD_OUTPUT_DIR} が {gib(BUILD_OUTPUT_LIMIT)} を超えるか、"
+                f"ディスクの空きが {gib(MIN_FREE_BYTES)} 未満なら、{BUILD_OUTPUT_DIR} を消す。"
+                f"消しても {gib(MIN_FREE_BYTES)} 未満なら止まる"
             )
             print("  実装: " + " ".join(shlex.quote(a) for a in argv))
             for check in CHECKS:
