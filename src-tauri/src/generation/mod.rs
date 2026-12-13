@@ -1,0 +1,48 @@
+//! 生成問題（`generated/{generation_id}/`。spec/exercise-generation/storage.md）の保存と読み込み。
+//!
+//! - [`id`]: `generation_id` の採番と、レッスン ID（`gen-{generation_id}`）との変換。
+//! - [`meta`]: `meta.json` の型と読み書き、生成問題の一覧と 1 件の読み込み、生成問題と下書きの削除。
+//!   読み込めない `meta.json` は、退避も作り直しもせず、その生成問題を無いものとして扱う
+//!   （spec/architecture/data-locations.md「書き込みの規則」、ADR 0314）。
+//! - [`output`]: AI の出力（spec/exercise-generation/output-and-validation.md「出力形式」）の型と解析（「検証」の 1）。
+//! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
+//!
+//! `meta.json` を読んでから書き換える処理と、`generation_id` を決めてディレクトリを作る処理は、[`GENERATION_LOCK`] で
+//! 直列化する。ファイルごとのロック（[`crate::storage`]）だけでは、読んでから書くまでの間に、ほかのスレッドが
+//! 書き換えるのを防げないからである。
+
+pub mod id;
+pub mod meta;
+pub mod output;
+pub mod write;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+pub use id::{generation_id_of, is_generation_id, lesson_id};
+pub use meta::{
+    GeneratedLesson, GeneratedLessonExercise, GeneratedProblem, GenerationMeta, GenerationSettings,
+    GenerationStatus, LessonJudge, SCHEMA_VERSION,
+};
+pub use output::{
+    GeneratedCase, GenerationOutput, JudgeMode, Layout, OutputError, OutputJudge,
+    parse_generation_output,
+};
+
+/// 生成問題を置くディレクトリ（`{app_data_dir}` からの相対パス）。
+const GENERATED_DIR: &str = "generated";
+
+/// 生成問題の `meta.json` の読み書きと、`generation_id` の採番を直列化するロック。
+static GENERATION_LOCK: Mutex<()> = Mutex::new(());
+
+/// [`GENERATION_LOCK`] を取る。ほかのスレッドがロックを持ったままパニックしても取る（守るのはファイルへの操作の
+/// 順番だけで、壊れて困るメモリ上の値は無い）。
+fn lock() -> MutexGuard<'static, ()> {
+    GENERATION_LOCK
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// 生成問題のディレクトリの、`{app_data_dir}` からの相対パス。
+fn problem_dir(generation_id: &str) -> String {
+    format!("{GENERATED_DIR}/{generation_id}")
+}

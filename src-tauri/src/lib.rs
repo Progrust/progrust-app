@@ -8,6 +8,7 @@ pub mod content;
 pub mod dashboard;
 pub mod drafts;
 pub mod environment;
+pub mod generation;
 pub mod jobs;
 pub mod progress;
 pub mod records;
