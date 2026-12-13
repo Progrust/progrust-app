@@ -30,7 +30,7 @@ description: "ジョブの形（`jobs.json` のジョブの項目と、対象の
 - 引数: `job_id`（`string`）。
 - 戻り値: 再実行を受け付けた後のジョブ。
 - 状態を `failed` から `pending` に戻し、`attempts` を `0`、`next_attempt_at` を `null` にする。実行の順番は [ジョブキュー（jobs.json）](../../claude-integration/job-queue.md) に従う。
-- エラー: そのジョブが無いときは `not_found`。状態が `failed` でないときは `invalid_state`。
+- エラー: そのジョブが無いときは `not_found`。状態が `failed` でないときと、`type` が `generate` のとき（[ジョブキュー（jobs.json）](../../claude-integration/job-queue.md)「手動の再実行」）は `invalid_state`。
 
 ## イベント
 
@@ -38,5 +38,6 @@ description: "ジョブの形（`jobs.json` のジョブの項目と、対象の
 
 - 内容: `{ job: ジョブ }`。状態が変わった後のジョブ。
 - ジョブを登録したときと、ジョブの状態が変わるたびに送る（[ジョブキュー（jobs.json）](../../claude-integration/job-queue.md) の「UI」）。
-- `jobs.json` からジョブが消えたとき（`reset_all`、`reset_analysis` で `pending` に戻るもの以外）は、`job_updated` を送らない。画面は、リセットのコマンドが成功して戻ったあとに `list_jobs` を呼び直す（[学習記録・分析のコマンド](learning-record.md)）。理由は [ADR 0309](../../../decisions/0309-refresh-job-list-after-reset.md)。
-- 問題生成の完了・失敗とジョブの失敗の通知（[画面の通知（トースト）](../../screens/notifications.md)）は、フロントエンドがこのイベントから出す。生成問題の完了は、`type` が `generate` のジョブの `status` が `done` になったことで分かる。生成問題を開くときのレッスン ID は `gen-{generation_id}` とする。
+- `jobs.json` からジョブが消えたとき（`reset_all`、`reset_analysis` で `pending` に戻るもの以外）は、`job_updated` を送らない。画面は、リセットのコマンドが成功して戻ったあとに `list_jobs` を呼び直す（[学習記録・分析のコマンド](learning-record.md)）。
+- 問題生成の完了・失敗とジョブの失敗の通知（[画面の通知（トースト）](../../screens/notifications.md)）は、フロントエンドがこのイベントから出す。生成問題の完了は、`type` が `generate` のジョブの `status` が `done` になったことで分かる。生成問題を開くときのレッスン ID は `gen-{generation_id}` とする。`type` が `generate` のジョブが `failed` になったときは、ジョブの失敗の通知を出さず、問題生成の失敗の通知だけを出す。
+- 生成問題を削除して、その問題のジョブ（generate ジョブと、`failed` の記録ジョブ）が `jobs.json` から消えたときは、`job_updated` を送らない。画面は、`delete_generated` が成功して戻ったあとに `list_jobs` を呼び直す。

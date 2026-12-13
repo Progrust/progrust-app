@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "レッスン定義の形式（lesson.json）"
-description: "`lesson.json` のフィールド（`kind`・`tags`・`primary_elements`・`secondary_elements`・`estimated_minutes`・`exercise.judge`（`min_learner_tests` を含む）など）と、`kind` ごとの `tags`・要素・`exercise` の要否と主要素の件数、C のレッスンでのフィールドの値（要素が空、`layout` は `single`、`judge.mode` は `stdout`、対象は `main.c`）を定める。"
+description: "`lesson.json` のフィールド（`kind`・`tags`・`primary_elements`・`secondary_elements`・`estimated_minutes`・`exercise.judge`（`min_learner_tests` を含む）など）と、`kind` ごとの `tags`・要素・`exercise` の要否と主要素の件数、生成問題の `lesson.json` が持たないフィールド、C のレッスンでのフィールドの値（要素が空、`layout` は `single`、`judge.mode` は `stdout`、対象は `main.c`）を定める。"
 ---
 
 Rust のレッスンと生成問題の `lesson.json` は、次の形である。C のレッスンは「C のレッスン」に定める。
@@ -46,6 +46,7 @@ Rust のレッスンと生成問題の `lesson.json` は、次の形である。
 | `exercise.case_labels` | `test` 方式でテスト関数名に付ける表示名（例: `{"empty_input": "空の入力"}`）。省略時は関数名を表示する |
 
 - 章末復習レッスン（`chapter_review`）と生成問題（`generated`）の `lesson.json` は、`tags` を持たない。
+- 生成問題の `lesson.json` は、`chapter` と `estimated_minutes` も持たない。`id` は `gen-{generation_id}` とする（[生成問題の保存](../exercise-generation/storage.md)）。
 
 ## C のレッスン
 

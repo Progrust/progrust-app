@@ -23,8 +23,8 @@ description: "設定画面の設定項目（表示、動画、AI、環境、学�
 | 学習データ | 分析ファイルをエディタで開く | `analysis/analysis.md` を OS の既定アプリで開く |
 | 学習データ | 分析を再構築 | rebuild ジョブを登録する（[学習記録・分析の AI ジョブ](../learning-record-and-analysis/ai-jobs.md)「分析の再構築（rebuild）」） |
 | 学習データ | 分析のみリセット | `analysis.md` をテンプレートに戻す（記録は保持） |
-| 学習データ | 学習履歴をすべてリセット | `attempts/`・`records/`・`analysis/`・`jobs.json`・`progress.json`・`drafts/` を削除する。生成問題は残し、`meta.json` の完了に関する項目を初期値に戻す |
-| 学習データ | 失敗したジョブ | `failed` のジョブの一覧（種類・対象・エラー内容）と再実行ボタン |
+| 学習データ | 学習履歴をすべてリセット | `attempts/`・`records/`・`analysis/`・`jobs.json`・`progress.json`・`drafts/` を削除する。生成問題は残し、`meta.json` の完了に関する項目（`completion_count`・`last_completed_at`・`last_passed_session_id`）を初期値（[生成問題の保存](../exercise-generation/storage.md)）に戻す。生成中（`status` が `generating`）の生成問題は、`status` を `failed`、`error` を「学習履歴のリセットで生成を止めました」にする |
+| 学習データ | 失敗したジョブ | `failed` のジョブの一覧（種類・対象・エラー内容）と再実行ボタン。`generate` のジョブは出さない（[ジョブキュー（jobs.json）](../claude-integration/job-queue.md)「手動の再実行」） |
 | 学習データ | 読み込めない学習記録 | frontmatter を解析できず集計から除外された記録の一覧（[学習記録・分析ファイルの手動編集への対応](../learning-record-and-analysis/manual-edit.md)）。記録ごとに、その記録を OS の既定アプリで開くボタンを置く |
 | アプリ | バージョン情報 | 現在のバージョン |
 
@@ -41,7 +41,7 @@ description: "設定画面の設定項目（表示、動画、AI、環境、学�
 
 - リセット操作は確認ダイアログを表示してから実行する。「学習履歴をすべてリセット」は、確認ダイアログでテキスト「リセット」の入力を求める。
 - ジョブ（[ジョブキュー（jobs.json）](../claude-integration/job-queue.md)）の実行中にリセットしたときは、次のようにする。止めたジョブの `claude` のプロセスは、[claude -p の呼び出しの共通ルール](../claude-integration/invocation.md)「プロセスの止め方」のとおりに止め、止まってからリセットする。
-  - 「学習履歴をすべてリセット」は、実行中のジョブを止め、その出力を保存しない。`jobs.json` を消すので、待っているジョブも無くなる。
+  - 「学習履歴をすべてリセット」は、実行中のジョブを止め、その出力を保存しない。`jobs.json` を消すので、待っているジョブも無くなる。実行中か待っていた generate ジョブの生成問題は、上の表のとおり `failed` にする。
   - 「分析のみリセット」は、実行中のジョブが `analysis` か `rebuild` のときだけ、そのジョブを止め、その出力を保存せずに、`pending` に戻す（`attempts` は増やさない）。止めたジョブは、リセットの後に実行する。ほかのジョブは止めない。
 
 ## settings.json

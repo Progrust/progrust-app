@@ -37,6 +37,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 - `runner/` は、ビルドスクリプトが、リポジトリの `runner/` の `allowed-crates.toml` と `Cargo.lock` だけを `src-tauri/gen/bundled/runner/` に写し、Tauri がそれを `{app_resources}/runner/` に入れる。
 - `prompts/` は、ビルドスクリプトが、リポジトリの `prompts/` の直下の `.md` のファイルだけを `src-tauri/gen/bundled/prompts/` に写し、Tauri がそれを `{app_resources}/prompts/` に入れる。
 - `templates/` は、ビルドスクリプトが、リポジトリの `documents/spec/learning-record-and-analysis/templates/` の `record.md.tmpl` と `analysis.md.tmpl` だけを、`.tmpl` を取った名前で `src-tauri/gen/bundled/templates/` に写し、Tauri がそれを `{app_resources}/templates/` に入れる。
+- `generation-rules/` は、ビルドスクリプトが、リポジトリの `documents/spec/` の 3 つの文書（`content-guidelines/exercise.md`、`content-guidelines/practice.md`、`curriculum/exercise-constraints.md`）だけを `src-tauri/gen/bundled/generation-rules/` に写し、Tauri がそれを `{app_resources}/generation-rules/` に入れる。問題生成の入力に使う（[演習問題生成で AI に渡す入力](../exercise-generation/ai-input.md)）。
 - 開発時の起動（`npm run dev`）でも、同じものを読む。Tauri のビルドが、同梱するファイルを実行ファイルの隣に写し、そこが `{app_resources}` になる。
 
 ```
@@ -46,6 +47,10 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 │   ├── record.md
 │   └── analysis.md
 ├── prompts/                        # AI への指示文（原本: リポジトリの prompts/。spec/claude-integration/prompts.md）
+├── generation-rules/               # 問題生成の入力に使う文書（原本: リポジトリの documents/spec/ の 3 つの文書。spec/exercise-generation/ai-input.md）
+│   ├── exercise.md                 #   原本: documents/spec/content-guidelines/exercise.md
+│   ├── practice.md                 #   原本: documents/spec/content-guidelines/practice.md
+│   └── exercise-constraints.md     #   原本: documents/spec/curriculum/exercise-constraints.md
 └── runner/                         # 許可クレートの定義（原本: リポジトリの runner/。spec/exercise-runner/crates-and-workspace.md）
     ├── allowed-crates.toml
     └── Cargo.lock
@@ -64,4 +69,5 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 - 分析ファイルの旧版（`analysis/history/analysis_{YYYYMMDDTHHMMSS}.md`）は、現在の `analysis.md` の中身をそのまま（解析できないものも）写して作り、`analysis.md` はその後に、一時ファイルからのリネームで書き換える。
   - `{YYYYMMDDTHHMMSS}` は、退避したときの現地時刻である。同じ名前のファイルが既にある場合は、`.md` の前に `-2`、`-3`…を付けて（例: `analysis_20261123T142500-2.md`）、既にあるファイルを上書きしない。
   - 直近の 20 件を残すとき（[学習記録・分析の AI ジョブ](../learning-record-and-analysis/ai-jobs.md)「分析セッション」）は、名前の日時と、付けた番号（付けていないものは 1）で新しさを比べる。名前がこの形に合わないファイルは、数えず、消さない。
+- 生成問題の `meta.json`（`generated/{generation_id}/meta.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、退避も作り直しもせず、その生成問題を無いものとして扱う（[生成問題の保存](../exercise-generation/storage.md)）。
 - 下書き（`drafts/*.json`）と試行ログ（`attempts/*.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、同じく `.broken-{日時}` を付けて退避する。ただし、作り直さずに、そのファイルが無いものとして扱う（[演習コードの下書き](../lesson-flow/drafts.md)、[試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「読み込めない試行ログ」）。

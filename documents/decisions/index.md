@@ -194,7 +194,7 @@
 * [ADR 0124](0124-pass-only-six-env-vars-to-claude.md) - アプリが `claude` を起動するときは、引き継いだ環境変数をそのまま渡さず、HOME・USER・LOGNAME・PATH・SHELL・TMPDIR の 6 つだけを渡す
 * [ADR 0257](0257-stop-claude-by-process-group.md) - `claude -p` を新しいプロセスグループで起動し、制限時間を超えたときと中断のときは、グループ全体に SIGTERM を送り、3 秒で終わらなければ SIGKILL を送る
 * [ADR 0260](0260-kill-leftover-claude-group-after-exit.md) - `claude -p` のプロセスが終わったら、同じプロセスグループに残ったプロセスを SIGKILL で止めてから、終わり方を返す
-* [ADR 0290](0290-retry-jobs-three-times-and-run-others-while-waiting.md) - 失敗したジョブは、最初の実行の後に最大 3 回（30 秒・2 分・10 分の後）再実行し、待つ間はほかのジョブを実行し、次に実行してよい時刻を jobs.json の next_attempt_at に持ち、手動の再実行で attempts を 0 に戻し、failed のジョブを再実行するかリセットするまで残す
+* [ADR 0290](0290-retry-jobs-three-times-and-run-others-while-waiting.md) - 失敗したジョブは、最初の実行の後に最大 3 回（30 秒・2 分・10 分の後）再実行し、待つ間はほかのジョブを実行し、次に実行してよい時刻を jobs.json の next_attempt_at に持ち、手動の再実行で attempts を 0 に戻し、failed のジョブを再実行するかリセットするまで残す（ADR 0310 で generate のジョブを手動の再実行の対象から外し、生成問題を削除したときに消すようにし、ADR 0313 で削除した生成問題の failed の記録ジョブを消すようにした）
 
 # 質疑応答
 
@@ -243,6 +243,13 @@
 * [ADR 0109](0109-generated-exercise-layout-and-starter-rules.md) - 生成問題の複数ファイルを ch10-04 の完了後に限り、初期コードがビルドできることを検証に加え、判定方式の制約と修正の依頼の入力を生成の仕様に定める
 * [ADR 0126](0126-redo-validation-after-crates-are-prepared-again.md) - 生成問題の検証のビルドが初回準備のやり直しが要る失敗になったときは、検証の失敗とせず、初回準備が終わってから同じ出力の検証をやり直す
 * [ADR 0159](0159-validate-generated-primary-element-count.md) - 生成問題の主要素の件数（1〜2 件）を出力の検証で確かめ、外れたら修正を依頼する
+* [ADR 0310](0310-handle-generation-failures-only-in-generated-list.md) - 生成の失敗は生成問題一覧だけで扱い、失敗した generate ジョブを設定画面の「失敗したジョブ」に出さず手動の再実行の対象にせず、生成問題を削除したときに消し、失敗の通知を 1 つにする
+* [ADR 0312](0312-allow-deleting-generating-problems.md) - 生成中の問題も生成問題一覧から削除でき、削除すると generate ジョブを止めて消す
+* [ADR 0313](0313-block-deleting-generated-until-recorded.md) - 生成問題の試行セッションの記録ジョブが終わるまで、その生成問題を削除できないようにし、削除するときはその問題の failed の記録ジョブも消し、削除した生成問題の試行セッションには記録ジョブを登録しない
+* [ADR 0314](0314-generated-storage-details.md) - 生成問題の meta.json に schema_version を持たせ、読み込めない meta.json の生成問題は無いものとして扱い、同じ秒の generation_id には -2 などを付け、lesson.json は chapter・tags・estimated_minutes を持たず、起動時にジョブの無い生成中の問題を失敗にし、生成中でない問題の generate ジョブは claude を呼ばずに終える
+* [ADR 0315](0315-validate-generated-layout-and-judge-target.md) - 生成問題の出力の検証で、layout・judge・readonly_files が lesson.json の決まりに合うこと（judge.target が src/main.rs か src/lib.rs であることを含む）を確かめる
+* [ADR 0316](0316-build-generation-input-at-run-time.md) - 問題生成の入力を generate ジョブの実行のたびに作り、分析ファイルが無いか解析できないときは分析の項目を渡さず、直近の生成問題を ready のものから選び、演習の作成ルールなどの文書をビルドスクリプトで同梱する
+* [ADR 0317](0317-generation-settings-when-analysis-unreadable.md) - 分析ファイルが無いか解析できないとき、生成設定画面では苦手分野を中心にするをオフに固定し、難易度の初期値を 2 にし、解析できないときは習熟レベルを表示せず読み込めないことを案内する
 
 # 画面仕様
 
@@ -290,6 +297,7 @@
 * [ADR 0287](0287-chapter-chip-shows-chapter-label-as-text.md) - 画面上部の章のチップは、Rust の章でも番号の印を置かず、「第4章 所有権」の形の文字にして、C の章の「C 第1章 C の基本」と形をそろえる
 * [ADR 0295](0295-stop-running-jobs-on-reset.md) - 学習履歴をすべてリセットするときは、実行中のジョブを止めて出力を保存せず、分析のみリセットするときは、実行中の analysis・rebuild のジョブだけを止めて出力を保存せずに pending に戻す
 * [ADR 0298](0298-merge-attention-elements-into-one-list.md) - トップページの苦手分野・定着度が低下した要素・復習推奨を「気をつけたい要素」の 1 つの一覧にまとめ、この順に並べ、同じ要素は最初に当てはまったところに 1 行だけ出し、1 つも無いときは「いまは、気をつけたい要素はありません」と表示する
+* [ADR 0311](0311-fail-generating-problems-on-history-reset.md) - 学習履歴をすべてリセットしたときは、生成中の問題の生成を止めて失敗にし、「再生成」で作り直せるようにする
 
 # 非機能要件
 
