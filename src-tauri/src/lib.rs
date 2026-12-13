@@ -49,6 +49,8 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::environment::redetect_tools,
             commands::environment::retry_crate_preparation,
             commands::generation::get_generation_options,
+            commands::generation::list_generated,
+            commands::generation::request_generation,
             commands::jobs::list_jobs,
             commands::jobs::retry_job,
             commands::learning_record::get_dashboard,

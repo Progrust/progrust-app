@@ -90,13 +90,23 @@ impl GenerationOptions {
         Self {
             chapters,
             analysis_state,
-            focus_weak_available: file.is_some_and(|file| !file.elements.is_empty()),
+            focus_weak_available: focus_weak_available(analysis),
             focus_weak_elements: file
                 .map(|file| focus_weak_elements(file, elements, today))
                 .unwrap_or_default(),
             recommended_difficulty: file
                 .map_or(DEFAULT_DIFFICULTY, |file| file.ai.recommended_difficulty),
         }
+    }
+}
+
+/// 「苦手分野を中心にする」をオンにできるか（`get_generation_options` の `focus_weak_available`）。分析ファイルを
+/// 解析でき、要素が 1 件以上あるときだけ `true`。分析ファイルが無いか解析できないときは `false`
+/// （spec/exercise-generation/settings.md、ADR 0317）。`request_generation` の確かめにも使う。
+pub fn focus_weak_available(analysis: &LoadedAnalysis) -> bool {
+    match analysis {
+        LoadedAnalysis::Readable(file) => !file.elements.is_empty(),
+        LoadedAnalysis::Missing | LoadedAnalysis::Unreadable(_) => false,
     }
 }
 
