@@ -260,6 +260,27 @@ impl AppDataDir {
         })
     }
 
+    /// 生成中（`generating`）の生成問題を `failed` にし、`error` に理由を書いて、書いた内容を返す。生成中でないとき
+    /// （`ready`・`failed`）と、`meta.json` が無いか読み込めないときは、何も書かずに `None` を返す（前の失敗の理由や、
+    /// 保存した問題を書き換えない）。
+    pub fn fail_generating(
+        &self,
+        generation_id: &str,
+        error: &str,
+    ) -> Result<Option<GenerationMeta>, StorageError> {
+        let _guard = lock();
+        let Some(mut meta) = self.read_generation_meta(generation_id)? else {
+            return Ok(None);
+        };
+        if meta.status != GenerationStatus::Generating {
+            return Ok(None);
+        }
+        meta.status = GenerationStatus::Failed;
+        meta.error = Some(error.to_string());
+        self.write_json(meta_file(generation_id), &meta)?;
+        Ok(Some(meta))
+    }
+
     /// 生成問題の完了に関する項目（`completion_count`・`last_completed_at`・`last_passed_session_id`）を
     /// 書き換え、書いた内容を返す。`meta.json` が無いか読み込めないときは、何も書かずに `None` を返す。
     pub fn set_generated_completion(
@@ -636,6 +657,46 @@ mod tests {
         assert_eq!(reset.last_completed_at, None);
         assert_eq!(reset.last_passed_session_id, None);
         assert_eq!(dir.read_generation_meta(&id).unwrap(), Some(reset));
+    }
+
+    /// `fail_generating` は、生成中の問題だけを `failed` にする。`ready`・`failed` の問題と、無い問題は変えない。
+    #[test]
+    fn only_generating_problems_are_failed_by_fail_generating() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        let id = dir
+            .create_generation(settings(), at("2026-10-31T14:00:00+09:00"))
+            .unwrap()
+            .generation_id;
+
+        let failed = dir.fail_generating(&id, "最初の理由").unwrap().unwrap();
+        assert_eq!(failed.status, GenerationStatus::Failed);
+        assert_eq!(failed.error.as_deref(), Some("最初の理由"));
+        assert_eq!(dir.read_generation_meta(&id).unwrap(), Some(failed.clone()));
+
+        // 既に失敗した問題の理由は、書き換えない。
+        assert_eq!(dir.fail_generating(&id, "次の理由").unwrap(), None);
+        assert_eq!(dir.read_generation_meta(&id).unwrap(), Some(failed));
+
+        // ready の問題も変えない。
+        let ready = dir
+            .create_generation(settings(), at("2026-10-31T15:00:00+09:00"))
+            .unwrap()
+            .generation_id;
+        let path = temp.path().join(format!("generated/{ready}/meta.json"));
+        let text = fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"generating\"", "\"ready\"");
+        fs::write(&path, &text).unwrap();
+        assert_eq!(dir.fail_generating(&ready, "理由").unwrap(), None);
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+
+        // 無い問題は、ディレクトリを作らない。
+        assert_eq!(
+            dir.fail_generating("20261031T160000", "理由").unwrap(),
+            None
+        );
+        assert!(!temp.path().join("generated/20261031T160000").exists());
     }
 
     #[test]

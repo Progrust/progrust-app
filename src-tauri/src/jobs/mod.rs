@@ -2,8 +2,8 @@
 //! 次に実行するジョブの選び方、状態の移り変わり、再実行の待ち、手動の再実行、起動時の整えと保持期間。
 //!
 //! - ジョブの実行は、[`executor`] が行う。実行する側が [`AppDataDir::pick_next_job`] で選び、終わったら
-//!   [`AppDataDir::complete_job`]・[`AppDataDir::fail_job`] で記録する。フロントエンドに渡す形とイベント
-//!   `job_updated` は [`events`] にある。
+//!   [`AppDataDir::complete_job`]・[`AppDataDir::fail_job`]・[`AppDataDir::fail_job_without_retry`] で記録する。
+//!   フロントエンドに渡す形とイベント `job_updated` は [`events`] にある。
 //! - `jobs.json` が読み込めないときは `.broken-{日時}` を付けて退避し、ジョブの無い状態で作り直す
 //!   （spec/architecture/data-locations.md「書き込みの規則」）。
 //! - `jobs.json` の「読んで、変えて、書く」は [`UPDATE_LOCK`] で 1 つずつ行う。書き込みは、一時ファイルに書いてから
@@ -117,6 +117,30 @@ impl JobFailure {
             detail: Some(detail.into()),
         }
     }
+
+    /// 失敗の理由を 1 つの文にする（generate ジョブが `failed` になったときに、生成問題の `meta.json` の `error` に
+    /// 書く。ADR 0322）。詳細（`detail`）があれば詳細、無ければ、分類ごとの表示の文
+    /// （spec/claude-integration/errors.md「分類」）。
+    pub fn reason(&self) -> String {
+        if let Some(detail) = self
+            .detail
+            .as_deref()
+            .map(str::trim)
+            .filter(|detail| !detail.is_empty())
+        {
+            return detail.to_string();
+        }
+        match self.category {
+            FailureCategory::NotLoggedIn => "ターミナルで `claude` を起動してログインしてください",
+            FailureCategory::RateLimited => {
+                "Claude の利用上限に達しました。時間をおいて再試行してください"
+            }
+            FailureCategory::Timeout => "応答がありませんでした",
+            FailureCategory::Other => "AI の呼び出しに失敗しました",
+            FailureCategory::InvalidOutput => "生成した問題が検証に通りませんでした",
+        }
+        .to_string()
+    }
 }
 
 impl From<ClaudeError> for JobFailure {
@@ -157,6 +181,20 @@ pub struct Job {
     pub last_error: Option<JobFailure>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+impl Job {
+    /// 実行中のこのジョブが、いま失敗すると、再実行を使い切って `failed` になるか（[`AppDataDir::fail_job`] が
+    /// `failed` にするか）。
+    pub fn is_last_attempt(&self) -> bool {
+        retry_delay(self.attempts.saturating_add(1)).is_none()
+    }
+}
+
+/// `attempts` 回目の失敗の後に、再実行まで待つ秒数。再実行が残っていなければ `None`（ADR 0290）。
+fn retry_delay(attempts: u32) -> Option<i64> {
+    let index = usize::try_from(attempts.checked_sub(1)?).ok()?;
+    RETRY_DELAYS_SECONDS.get(index).copied()
 }
 
 /// `jobs.json` の全体。`jobs` は登録した順に並ぶ。
@@ -487,15 +525,41 @@ impl AppDataDir {
         error: JobFailure,
         now: DateTime<FixedOffset>,
     ) -> Result<Option<Job>, StorageError> {
+        self.fail_running_job(job_id, error, true, now)
+    }
+
+    /// `running` のジョブ `job_id` が、再実行しない失敗（`error`）で終わった。再実行が残っていても、待たずに
+    /// `failed` にする（`attempts` を 1 増やし、`last_error` を `error`、`next_attempt_at` を `null` にする）。
+    /// 変わった後のジョブを返す。ジョブが無いときと、`running` でないときは、何もせずに `None` を返す。
+    pub fn fail_job_without_retry(
+        &self,
+        job_id: &str,
+        error: JobFailure,
+        now: DateTime<FixedOffset>,
+    ) -> Result<Option<Job>, StorageError> {
+        self.fail_running_job(job_id, error, false, now)
+    }
+
+    /// [`AppDataDir::fail_job`] と [`AppDataDir::fail_job_without_retry`] の本体。`retry` が `false` なら、再実行を
+    /// 待たずに `failed` にする。
+    fn fail_running_job(
+        &self,
+        job_id: &str,
+        error: JobFailure,
+        retry: bool,
+        now: DateTime<FixedOffset>,
+    ) -> Result<Option<Job>, StorageError> {
         self.update_jobs(|file| {
             file.change_running(job_id, &now, |job| {
-                job.attempts += 1;
+                job.attempts = job.attempts.saturating_add(1);
                 job.last_error = Some(error);
-                let delay = usize::try_from(job.attempts - 1)
-                    .ok()
-                    .and_then(|index| RETRY_DELAYS_SECONDS.get(index));
+                let delay = if retry {
+                    retry_delay(job.attempts)
+                } else {
+                    None
+                };
                 match delay {
-                    Some(&seconds) => {
+                    Some(seconds) => {
                         job.status = JobStatus::Pending;
                         job.next_attempt_at = Some(timestamp(&(now + TimeDelta::seconds(seconds))));
                     }
