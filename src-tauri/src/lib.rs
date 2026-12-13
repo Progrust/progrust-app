@@ -25,6 +25,7 @@ use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
 use environment::ToolSearch;
+use generation::{GenerateJobHandler, GenerationRulesDir};
 use jobs::JobType;
 use jobs::executor::{JobHandlers, SystemClock};
 use records::job::RecordJobHandler;
@@ -74,10 +75,11 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         ])
 }
 
-/// アプリでジョブを実行する、種類ごとの処理。いまは記録（`record`）と分析（`analysis`）と再構築（`rebuild`）。
-/// 生成は M7 で足す。処理の無い種類のジョブは、実行されずに `pending` のまま残る。
+/// アプリでジョブを実行する、種類ごとの処理。記録（`record`）と分析（`analysis`）と再構築（`rebuild`）と
+/// 問題生成（`generate`）。
 pub fn job_handlers<R: Runtime>() -> JobHandlers<R> {
     JobHandlers::new()
+        .with(JobType::Generate, GenerateJobHandler::default())
         .with(JobType::Record, RecordJobHandler::default())
         .with(JobType::Analysis, AnalysisJobHandler::default())
         .with(JobType::Rebuild, RebuildJobHandler::default())
@@ -116,6 +118,8 @@ pub fn run() {
             app.manage(PromptDir::from_app(app.handle())?);
             // 学習記録・分析のテンプレート（`templates/`）も、`resource_dir()` の下にある。
             app.manage(TemplateDir::from_app(app.handle())?);
+            // 問題生成の入力に使う文書（`generation-rules/`）も、`resource_dir()` の下にある。
+            app.manage(GenerationRulesDir::from_app(app.handle())?);
             // 回答中の質問を同時に 1 つだけ持つ状態。実行・提出とは別に数える。
             app.manage(Chats::default());
             // 実行・提出を同時に 1 つだけ行う状態。作業領域は `{app_data_dir}/workspace/`（実行のコマンドが使う）。

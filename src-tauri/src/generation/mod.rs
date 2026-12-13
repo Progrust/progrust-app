@@ -11,11 +11,14 @@
 //! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
 //! - [`job`]: generate ジョブを始めるときに `meta.json` を読み、生成中でなければ `claude` を呼ばずに終える結果を
 //!   決める部品と、起動時に、ジョブの無い生成中の問題を `failed` にする整え。
+//! - [`generate`]: generate ジョブの処理。問題を生成し、検証し、修正を最大 2 回依頼して、生成問題を `ready` か
+//!   `failed` にする（spec/exercise-generation/flow.md、ADR 0034）。
 //!
 //! `meta.json` を読んでから書き換える処理と、`generation_id` を決めてディレクトリを作る処理は、[`GENERATION_LOCK`] で
 //! 直列化する。ファイルごとのロック（[`crate::storage`]）だけでは、読んでから書くまでの間に、ほかのスレッドが
 //! 書き換えるのを防げないからである。
 
+pub mod generate;
 pub mod id;
 pub mod input;
 pub mod job;
@@ -27,6 +30,7 @@ pub mod write;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+pub use generate::{GENERATION_TIME_LIMIT, GenerateJobHandler, MAX_FIXES};
 pub use id::{generation_id_of, is_generation_id, lesson_id};
 pub use input::{
     GenerationInputError, GenerationRulesDir, GenerationSources, LearningState,

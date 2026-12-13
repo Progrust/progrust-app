@@ -255,6 +255,7 @@
 * [ADR 0320](0320-judge-starter-even-if-solution-fails.md) - 生成問題の検証の 7 で模範解答が通らなくても、8 の初期コードを判定し、7・8 の外れた項目をどちらも検証の結果に挙げる
 * [ADR 0321](0321-pass-element-ids-and-module-lesson-to-generation.md) - 問題生成の入力で、選択した要素と既習の要素を要素 ID とともに渡し、既習の要素には要素マスタの chapter を添え、学習者が ch10-04 を完了しているかも渡す
 * [ADR 0322](0322-generate-job-failure-meta-details.md) - generate ジョブが failed になるときは、jobs.json より先に meta.json を failed にし、error に last_error の detail（無ければ分類の表示の文）を書き、生成中でない生成問題は変えず、meta.json をファイルとして読めないときは通常のリトライに従い、起動時の整えは起動した後に依頼した生成問題を対象にしない
+* [ADR 0323](0323-generate-job-validation-order-and-missing-cargo.md) - generate ジョブで、生成問題の検証の 1 で外れたら 2〜9 を、2〜6 か 9 で外れたら 7・8 の判定を行わずに修正を依頼し、cargo が見つからないときは claude を呼ばずに通常のリトライに従う
 
 # 画面仕様
 

@@ -498,7 +498,7 @@ fn render_allowed_crates(runner: &RunnerDir) -> Result<String, GenerationInputEr
 }
 
 /// 検証の結果。外れた項目を、検証の項目の番号を付けて並べる。説明が複数行のときは、2 行目から字下げする。
-fn render_validation_result(failures: &[ValidationResultItem]) -> String {
+pub(crate) fn render_validation_result(failures: &[ValidationResultItem]) -> String {
     if failures.is_empty() {
         return "なし".to_string();
     }
