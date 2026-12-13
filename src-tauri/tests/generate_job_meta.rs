@@ -330,6 +330,69 @@ fn a_generate_job_that_runs_out_of_retries_fails_its_problem() {
     fixture.assert_no_update();
 }
 
+/// `meta.json` をファイルとして読めない（ここでは、`meta.json` の場所にディレクトリがある）generate ジョブは、通常の
+/// リトライに従い、3 回再実行した後に `failed` になる。`meta.json` は変えず、その後は、ほかのジョブが実行される
+/// （列が止まらない）。
+#[test]
+fn a_generate_job_whose_meta_cannot_be_read_fails_after_retries_and_the_queue_goes_on() {
+    let fixture = Fixture::new();
+    let generation_id = fixture.create_generation("2026-10-31T13:30:00+09:00");
+    let meta_path = fixture
+        .data
+        .path()
+        .join(format!("generated/{generation_id}/meta.json"));
+    fs::remove_file(&meta_path).unwrap();
+    fs::create_dir(&meta_path).unwrap();
+    let job_id = "job_20261031T133000_001";
+    fixture.write_jobs(vec![generate_job(job_id, &generation_id)]);
+    let handlers = {
+        let data_dir = fixture.data_dir();
+        JobHandlers::new()
+            .with(
+                JobType::Generate,
+                handler(
+                    move |job, _context| match start_generate_job(&data_dir, job) {
+                        GenerateStart::Finish(outcome) => outcome,
+                        GenerateStart::Generate(_) => {
+                            panic!("meta.json を読めないのに、生成に進んだ")
+                        }
+                    },
+                ),
+            )
+            .with(JobType::Record, handler(|_job, _context| JobOutcome::Done))
+    };
+    let clock = ManualClock::new();
+    let executor = fixture.start(handlers, Arc::clone(&clock));
+
+    fixture.expect_update(job_id, "running");
+    let waiting = fixture.expect_update(job_id, "pending");
+    assert_eq!(waiting["attempts"], 1);
+    assert_eq!(waiting["last_error"]["category"], "other");
+    for (attempts, delay) in [(2, 30), (3, 2 * 60), (4, 10 * 60)] {
+        clock.advance(TimeDelta::seconds(delay));
+        executor.wake();
+        fixture.expect_update(job_id, "running");
+        let status = if attempts < 4 { "pending" } else { "failed" };
+        let job = fixture.expect_update(job_id, status);
+        assert_eq!(job["attempts"], attempts);
+    }
+    assert_eq!(fixture.job(job_id).status, JobStatus::Failed);
+    assert!(meta_path.is_dir());
+
+    // ジョブが running のまま残らないので、後から登録したジョブが実行される。
+    let record = register_job(
+        fixture.handle(),
+        NewJob::Record {
+            session_id: "20261031T130100_ch01-01",
+        },
+    )
+    .unwrap()
+    .job;
+    fixture.expect_update(&record.job_id, "pending");
+    fixture.expect_update(&record.job_id, "running");
+    fixture.expect_update(&record.job_id, "done");
+}
+
 /// 再実行しない失敗で generate ジョブが `failed` になると、すぐに `meta.json` が `failed` になる。詳細の無い失敗では、
 /// 分類の表示の文が `error` に入る。
 #[test]
@@ -374,7 +437,6 @@ fn generate_jobs_of_problems_not_generating_finish_without_claude() {
     fixture
         .data_dir()
         .fail_generating(&failed, "前の理由")
-        .unwrap()
         .unwrap();
     let unreadable = fixture.create_generation("2026-10-31T13:02:00+09:00");
     let unreadable_path = data.join(format!("generated/{unreadable}/meta.json"));

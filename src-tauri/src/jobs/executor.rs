@@ -35,6 +35,7 @@ use super::events::{emit_job_updated, in_order};
 use super::{Job, JobFailure, JobStatus, JobType, JobsFile, Registered, is_due, parse_timestamp};
 use crate::claude::{Canceller, ClaudeCall, ClaudeOutcome};
 use crate::environment::{ClaudeTool, Environment};
+use crate::generation::FailGenerating;
 use crate::storage::{AppDataDir, StorageError};
 
 /// アプリを終了するときに、止めた `claude` が終わるのを待つ最長の時間。SIGTERM から SIGKILL までの 3 秒に、
@@ -713,6 +714,8 @@ fn finish<R: Runtime>(
 /// 書く前に、その生成問題の `meta.json` を `failed` にし、`error` に失敗の理由を書く（生成中のときだけ。
 /// spec/exercise-generation/storage.md）。再実行を待つ間は、`generating` のままにする。`jobs.json` を先に書いて
 /// 止まると、ジョブがあるので起動時の整えでも直らず、生成中のまま残るので、`meta.json` を先に書く（ADR 0322）。
+/// `meta.json` を書けないときは、書けるまでジョブの失敗も書かない（呼ぶ側が、書き直しを続ける）。`meta.json` を
+/// ファイルとして読めない（読み込みの権限が無いなど）ときは、`meta.json` を変えずに、ジョブの失敗を書く。
 fn fail(
     data_dir: &AppDataDir,
     job: &Job,
@@ -723,8 +726,14 @@ fn fail(
     if job.job_type == JobType::Generate
         && (!retry || job.is_last_attempt())
         && let Some(generation_id) = job.generation_id.as_deref()
+        && let FailGenerating::Unreadable(error) =
+            data_dir.fail_generating(generation_id, &failure.reason())?
     {
-        data_dir.fail_generating(generation_id, &failure.reason())?;
+        // 読めない `meta.json` は、書き換えられない。読めるまで待つと、ジョブが `running` のまま残り、ほかのジョブも
+        // 選べなくなるので、`meta.json` を変えずに、ジョブの失敗を書く（ADR 0322）。
+        eprintln!(
+            "生成問題 {generation_id} の meta.json を読めないので、failed にできない: {error}"
+        );
     }
     if retry {
         data_dir.fail_job(&job.job_id, failure, now)

@@ -46,7 +46,7 @@ generated/{generation_id}/
 | `error` | `failed` のときの理由（検証で失敗した項目など）。それ以外は `null`。ジョブが `failed` になったときは、ジョブの `last_error` の `detail` を書き、`detail` が無ければ、`category` の表示の文（[AI 呼び出しのエラーの分類と表示](../claude-integration/errors.md)「分類」。出力不正は「生成した問題が検証に通りませんでした」）を書く |
 | `completion_count` 〜 `last_passed_session_id` | [進捗（progress.json）](../lesson-flow/progress.md) の同名の項目と同じ意味 |
 
-- generate ジョブが `failed` になるときは、`jobs.json` にジョブの `failed` を書く前に、`meta.json` を `failed` にする。
+- generate ジョブが `failed` になるときは、`jobs.json` にジョブの `failed` を書く前に、`meta.json` を `failed` にする。`meta.json` をファイルとして読めない（読み込みの権限が無いなど）ときは、`meta.json` を変えずに、ジョブを `failed` にする。
 - generate ジョブは、実行を始めるときに `meta.json` を読む。`status` が `generating` でなければ、`claude` を呼ばずに終える。`ready`（保存した後、ジョブを `done` にする前にアプリが止まったとき）ならジョブを `done` にし、`failed` か、`meta.json` が無いか読み込めないときは、再実行せずにジョブを `failed` にする。`meta.json` をファイルとして読めない（読み込みの権限が無いなど）ときは、ジョブの通常のリトライに従う。
 - 起動時に、`status` が `generating` で、`jobs.json` にその `generation_id` の generate ジョブ（状態を問わない）が無い生成問題は、`status` を `failed`、`error` を「生成が中断されました」にする。起動時の `jobs.json` の整え（[ジョブキュー（jobs.json）](../claude-integration/job-queue.md)「起動時」）の後に行い、対象は、整えを始めた時刻の秒より前に依頼した（`created_at` の）生成問題だけとする。
 - 学習履歴をすべてリセットしたときの扱いは [設定画面と settings.json](../screens/settings-screen.md)「設定項目」にある。

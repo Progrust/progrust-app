@@ -9,7 +9,7 @@
 
 use chrono::{DateTime, FixedOffset, Timelike};
 
-use super::meta::{GenerationMeta, GenerationStatus};
+use super::meta::{FailGenerating, GenerationMeta, GenerationStatus};
 use crate::jobs::executor::JobOutcome;
 use crate::jobs::{Job, JobFailure, JobType};
 use crate::storage::{AppDataDir, StorageError};
@@ -91,9 +91,9 @@ impl AppDataDir {
                 continue;
             }
             match self.fail_generating(&meta.generation_id, INTERRUPTED) {
-                Ok(Some(meta)) => failed.push(meta),
-                Ok(None) => {}
-                Err(error) => eprintln!(
+                Ok(FailGenerating::Failed(meta)) => failed.push(*meta),
+                Ok(FailGenerating::Unchanged) => {}
+                Ok(FailGenerating::Unreadable(error)) | Err(error) => eprintln!(
                     "生成問題 {} を、中断されたものとして失敗にできない: {error}",
                     meta.generation_id
                 ),
@@ -203,7 +203,10 @@ mod tests {
             .create_generation(settings(), at("2026-10-31T14:00:00+09:00"))
             .unwrap()
             .generation_id;
-        dir.fail_generating(&failed, "前の理由").unwrap().unwrap();
+        assert!(matches!(
+            dir.fail_generating(&failed, "前の理由").unwrap(),
+            FailGenerating::Failed(_)
+        ));
         let unreadable = dir
             .create_generation(settings(), at("2026-10-31T15:00:00+09:00"))
             .unwrap()
@@ -251,9 +254,7 @@ mod tests {
         let pending = created("2026-10-31T14:01:00+09:00");
         let failed_job = created("2026-10-31T14:02:00+09:00");
         let already_failed = created("2026-10-31T14:03:00+09:00");
-        dir.fail_generating(&already_failed, "前の理由")
-            .unwrap()
-            .unwrap();
+        dir.fail_generating(&already_failed, "前の理由").unwrap();
         // 起動した後（同じ秒を含む）に依頼した問題は、まだジョブが登録されていなくても変えない。
         let same_second = created("2026-10-31T15:00:00+09:00");
         let after_start = created("2026-10-31T15:00:01+09:00");
