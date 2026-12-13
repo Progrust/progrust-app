@@ -9,6 +9,7 @@
 //! - [`judge`]: 模範解答と初期コードを、学習者の作業領域と別の `validate/` で判定して確かめる（「検証」の 7・8）。
 //! - [`input`]: 生成で AI に渡す入力と、修正の依頼の入力を組み立てる（spec/exercise-generation/ai-input.md）。
 //! - [`write`]: 検証に通った出力から `lesson.json` と `exercise/` を書き、`meta.json` を `ready` にする。
+//! - [`options`]: `get_generation_options` が返す、要素の一覧と習熟レベル、要素の初期値、難易度の初期値。
 //! - [`job`]: generate ジョブを始めるときに `meta.json` を読み、生成中でなければ `claude` を呼ばずに終える結果を
 //!   決める部品と、起動時に、ジョブの無い生成中の問題を `failed` にする整え。
 //! - [`generate`]: generate ジョブの処理。問題を生成し、検証し、修正を最大 2 回依頼して、生成問題を `ready` か
@@ -24,6 +25,7 @@ pub mod input;
 pub mod job;
 pub mod judge;
 pub mod meta;
+pub mod options;
 pub mod output;
 pub mod validate;
 pub mod write;
