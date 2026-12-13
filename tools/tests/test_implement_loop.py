@@ -477,6 +477,9 @@ class LoopTestCase(unittest.TestCase):
         self.mod.CI_POLL_SECONDS = 0.01
         self.mod.CI_APPEAR_TIMEOUT = 0.2
         self.mod.CI_TIMEOUT = 5
+        # ディスクの空きは、テストを動かす機械によらないように、決めた値にする
+        self.free_bytes = 100 * 1024 ** 3
+        self.mod.disk_free = lambda path: self.free_bytes
 
     def restore_env(self) -> None:
         os.environ.clear()
@@ -1777,6 +1780,76 @@ class FlowTest(LoopTestCase):
         self.assertEqual(self.main_file("b.txt"), "B\n")
         self.assertIsNone(self.main_file("leftover.txt"))
         self.assertFalse(os.path.exists(os.path.join(self.worktree, ".claude", "settings.local.json")))
+
+
+class DiskSpaceTest(LoopTestCase):
+    """タスクの前の、ディスクの空きと Rust のビルド結果の確かめ（ADR 0325）。"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # 本物のリポジトリと同じく、Rust のビルド結果を git の無視の対象にする
+        with open(os.path.join(self.repo, ".gitignore"), "w", encoding="utf-8") as handle:
+            handle.write("src-tauri/target/\n")
+        self.sh(["git", "add", "-A"])
+        self.sh(["git", "commit", "--quiet", "-m", "無視の対象"])
+        self.sh(["git", "push", "--quiet", "origin", "main"])
+        self.target = os.path.join(self.worktree, "src-tauri", "target")
+
+    def run_first_task(self) -> None:
+        """1 件目のタスクで作業ツリーを作り、ビルド結果の代わりのファイルを置く。"""
+        self.task(1)
+        self.script["implement"] = [{"structured_output": done(), "files": {"a.txt": "A\n"}}]
+        self.script["review"] = [review_pass()]
+        self.assertEqual(self.run_loop(), 0, self.output)
+        os.makedirs(os.path.join(self.target, "debug"))
+        with open(os.path.join(self.target, "debug", "out.bin"), "wb") as handle:
+            handle.write(b"x" * 64 * 1024)
+        self.task(2)
+        self.script["implement"] = [{"structured_output": done(), "files": {"b.txt": "B\n"}}]
+        self.script["review"] = [review_pass()]
+
+    def test_build_output_over_limit_is_removed_before_task(self) -> None:
+        self.run_first_task()
+        self.mod.BUILD_OUTPUT_LIMIT = 1024
+        self.assertEqual(self.run_loop(), 0, self.output)
+        self.assertFalse(os.path.exists(self.target))
+        self.assertIn("ループの作業ツリーの Rust のビルド結果（", self.output)
+        self.assertEqual(self.main_file("b.txt"), "B\n")
+
+    def test_build_output_under_limit_is_kept(self) -> None:
+        self.run_first_task()
+        self.assertEqual(self.run_loop(), 0, self.output)
+        self.assertTrue(os.path.isfile(os.path.join(self.target, "debug", "out.bin")))
+        self.assertNotIn("Rust のビルド結果", self.output)
+
+    def test_low_free_space_removes_build_output_even_under_limit(self) -> None:
+        self.run_first_task()
+        frees = iter([1024, 100 * 1024 ** 3])  # 消す前は足りず、消した後は足りる
+        self.mod.disk_free = lambda path: next(frees, 100 * 1024 ** 3)
+        self.assertEqual(self.run_loop(), 0, self.output)
+        self.assertFalse(os.path.exists(self.target))
+        self.assertEqual(self.main_file("b.txt"), "B\n")
+
+    def test_low_free_space_stops_before_any_call(self) -> None:
+        self.task(1)
+        self.free_bytes = 5 * 1024 ** 3
+        self.assertEqual(self.run_loop(), 2)
+        self.assertIn("ディスクの空きが 5.0 GB しかありません", self.output)
+        self.assertEqual(self.claude_calls("implement"), [])
+        self.assertEqual(self.issue(1)["labels"], ["実装タスク", "難易度:小"])
+
+    def test_file_error_stops_with_summary(self) -> None:
+        self.task(1)
+        self.script["implement"] = [{"structured_output": done(), "files": {"a.txt": "A\n"}}]
+
+        def full(*args: Any, **kwargs: Any) -> str:
+            raise OSError(28, "No space left on device")
+
+        self.mod.Loop.save = full
+        self.assertEqual(self.run_loop(), 2)
+        self.assertIn("仕組みの失敗: ファイルを読み書きできません", self.output)
+        self.assertIn("---- まとめ ----", self.output)
+        self.assertEqual(self.issue(1)["labels"], ["実装タスク", "難易度:小"])
 
 
 if __name__ == "__main__":
