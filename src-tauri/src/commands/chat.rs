@@ -17,7 +17,7 @@ use crate::chat::{
     ChatInputError, ChatTurn, PromptDir, build_explanation_input, build_video_input,
 };
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeRequest};
-use crate::content::{ContentDir, has_exercise};
+use crate::content::{ContentDir, has_exercise, is_generated_lesson_id, lesson_source};
 use crate::environment::Environment;
 use crate::progress::now_string;
 use crate::storage::AppDataDir;
@@ -115,6 +115,14 @@ fn start_chat<R: Runtime>(app: &AppHandle<R>, args: SendChatArgs) -> Result<(), 
 
     let (input, log_context) = match args.context {
         ChatContext::Video => {
+            if is_generated_lesson_id(&args.lesson_id) {
+                // 生成問題には動画が無い（spec/qa-chat/availability.md）。無い生成問題は not_found にする。
+                lesson_source(&content, &data_dir, &args.lesson_id)?;
+                return Err(not_answerable(format!(
+                    "生成問題 {} には動画が無い",
+                    args.lesson_id
+                )));
+            }
             // 引数の検査で、`video` の `sentence_id` があることを確かめてある。
             let sentence_id = args.sentence_id.as_deref().unwrap_or_default();
             let input = build_video_input(
@@ -129,8 +137,9 @@ fn start_chat<R: Runtime>(app: &AppHandle<R>, args: SendChatArgs) -> Result<(), 
             (input, format!("video:{sentence_id}"))
         }
         ChatContext::Explanation => {
-            let kind = content.lesson_kind(&args.lesson_id)?;
-            if !has_exercise(&kind) {
+            // 生成問題（`gen-{generation_id}`）も、レッスンと同じに、`generated/{generation_id}/` から読む。
+            let source = lesson_source(&content, &data_dir, &args.lesson_id)?;
+            if !has_exercise(&source.kind()?) {
                 return Err(not_answerable(format!(
                     "レッスン {} には演習が無い",
                     args.lesson_id
@@ -148,7 +157,7 @@ fn start_chat<R: Runtime>(app: &AppHandle<R>, args: SendChatArgs) -> Result<(), 
             let input = build_explanation_input(
                 &content,
                 &prompts,
-                &args.lesson_id,
+                &source,
                 &log,
                 &args.history,
                 &args.question,

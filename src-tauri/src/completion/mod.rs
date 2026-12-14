@@ -18,7 +18,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::attempts::{AttemptLog, SessionKind};
 use crate::commands::error::CommandError;
-use crate::content::{ContentDir, ContentError, Language};
+use crate::content::{ContentDir, ContentError, Language, is_generated_lesson_id};
 use crate::jobs::executor::{NewJob, register_job};
 use crate::progress::{LessonProgress, now_string};
 use crate::storage::{AppDataDir, StorageError};
@@ -134,13 +134,18 @@ impl AppDataDir {
     /// 提出で正解したときに呼ぶ。試行ログ `session_id` に `passed_at` を `at` で書き（既にあれば最初の日時を残す）、
     /// `progress.json` のレッスン `lesson_id` を完了にして、更新した後の進捗を返す。
     /// 試行ログが無いときは、どちらも書かずに `None` を返す。
+    ///
+    /// 生成問題（`gen-{generation_id}`）の進捗は `progress.json` ではなく `meta.json` にある
+    /// （spec/lesson-flow/progress.md）ので、`passed_at` だけを書き、`progress.json` を変えずに `None` を返す
+    /// （`run_finished` の `progress` は `null`。spec/architecture/commands/run.md）。
     pub fn record_pass(
         &self,
         lesson_id: &str,
         session_id: &str,
         at: &str,
     ) -> Result<Option<LessonProgress>, StorageError> {
-        if self.mark_session_passed(session_id, at)?.is_none() {
+        if self.mark_session_passed(session_id, at)?.is_none() || is_generated_lesson_id(lesson_id)
+        {
             return Ok(None);
         }
         let progress = self

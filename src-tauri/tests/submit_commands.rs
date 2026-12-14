@@ -24,7 +24,7 @@ use std::{
 };
 
 use common::{LOCAL_URL, app, invoke};
-use progrust_lib::attempts::{AttemptLog, Event, SubmitEvent, SubmitStatus};
+use progrust_lib::attempts::{AttemptLog, Event, SessionKind, SubmitEvent, SubmitStatus};
 use progrust_lib::commands::run::stop_runs_on_exit;
 use progrust_lib::content::ContentDir;
 use progrust_lib::environment::{DetectedTools, Environment, RustTools};
@@ -932,5 +932,196 @@ fn without_cargo_the_draft_is_saved_and_cargo_unavailable_is_returned() {
     let draft = fx.data_dir().read_draft(STDOUT_LESSON).unwrap().unwrap();
     assert_eq!(draft.files["src/main.rs"], SUM);
     assert!(fx.runs().current().is_none());
+    fx.assert_no_finished_within(Duration::from_millis(200));
+}
+
+// ---- 生成問題（spec/architecture/commands/run.md「submit_code」） ----
+
+/// 生成問題の `generation_id`。
+const GENERATION_ID: &str = "20261214T100000";
+/// 生成問題のレッスン ID。
+const GENERATED_LESSON: &str = "gen-20261214T100000";
+
+/// 学習者データに、生成問題 `generation_id` を `status`・難易度 `difficulty` で作る（spec/exercise-generation/storage.md）。
+/// `ready` のときは、`judge` の判定方式の `lesson.json` と `exercise/` も書く。判定に使うファイルは、`stdout` 方式なら
+/// 2 つの数の和の `cases.json`、`test` 方式なら [`ADD_JUDGE_TESTS`] の `judge_tests.rs`。
+fn add_generated(data: &Path, generation_id: &str, status: &str, difficulty: u64, judge: Value) {
+    let ready = status == "ready";
+    let dir = format!("generated/{generation_id}");
+    write(
+        data,
+        &format!("{dir}/meta.json"),
+        &json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": status,
+            "settings": {
+                "focus_weak": false,
+                "elements": ["ownership.move"],
+                "difficulty": difficulty,
+                "message": "",
+            },
+            "created_at": "2026-12-14T10:00:00+09:00",
+            "ready_at": if ready { json!("2026-12-14T10:02:00+09:00") } else { Value::Null },
+            "title": if ready { json!("合計を出す") } else { Value::Null },
+            "summary": if ready { json!("2 つの数を足す") } else { Value::Null },
+            "error": null,
+            "completion_count": 0,
+            "last_completed_at": null,
+            "last_passed_session_id": null,
+        })
+        .to_string(),
+    );
+    if !ready {
+        return;
+    }
+    let mut lesson: Value = serde_json::from_str(&lesson_json(
+        &format!("gen-{generation_id}"),
+        judge.clone(),
+        json!({ "adds_positive": "正の数の足し算", "adds_negative": "負の数の足し算" }),
+    ))
+    .unwrap();
+    lesson["kind"] = json!("generated");
+    write(data, &format!("{dir}/lesson.json"), &lesson.to_string());
+    if judge["mode"] == "stdout" {
+        write(
+            data,
+            &format!("{dir}/exercise/cases.json"),
+            &json!([
+                { "name": "正の数", "stdin": "1 2\n", "expected_stdout": "3\n" },
+                { "name": "負の数", "stdin": "-1 -2\n", "expected_stdout": "-3\n" },
+            ])
+            .to_string(),
+        );
+    } else {
+        write(
+            data,
+            &format!("{dir}/exercise/judge_tests.rs"),
+            ADD_JUDGE_TESTS,
+        );
+    }
+}
+
+#[test]
+fn a_generated_problem_is_judged_and_recorded_like_a_lesson_without_progress() {
+    let fx = Fixture::new();
+    add_generated(
+        fx.data.path(),
+        GENERATION_ID,
+        "ready",
+        3,
+        json!({ "mode": "stdout", "target": "src/main.rs" }),
+    );
+    let opened = fx
+        .invoke("open_lesson", json!({ "lesson_id": GENERATED_LESSON }))
+        .unwrap();
+    let meta_before = fs::read(
+        fx.data
+            .path()
+            .join(format!("generated/{GENERATION_ID}/meta.json")),
+    )
+    .unwrap();
+
+    fx.submit(GENERATED_LESSON, "s1", &[("src/main.rs", SUM)])
+        .unwrap();
+    let finished = fx.wait_finished(&request_id(GENERATED_LESSON, "s1"));
+
+    // テストケースは、生成問題の `exercise/cases.json` から読む。
+    assert_eq!(finished.submit()["status"], "passed");
+    assert_eq!(case_names(finished.submit()), ["正の数", "負の数"]);
+    // 生成問題では、run_finished の progress は null。
+    assert_eq!(finished.payload["progress"], Value::Null);
+
+    // 試行ログの、open_lesson で始めた生成問題のセッションに、submit イベントと passed_at が入る。
+    let finished_at = finished.payload["finished_at"].as_str().unwrap();
+    let log = finished.log.clone().expect("試行ログが無い");
+    assert_eq!(json!(log.session_id), opened["session_id"]);
+    assert_eq!(log.passed_at.as_deref(), Some(finished_at));
+    let events = submit_events(Some(log));
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].result.status, SubmitStatus::Passed);
+    assert_eq!(events[0].files["src/main.rs"], SUM);
+
+    // 生成問題の進捗は progress.json に書かない。meta.json の完了の項目は、このコマンドでは変えない。
+    assert!(!fx.data.path().join("progress.json").exists());
+    assert_eq!(
+        fs::read(
+            fx.data
+                .path()
+                .join(format!("generated/{GENERATION_ID}/meta.json"))
+        )
+        .unwrap(),
+        meta_before
+    );
+    // 提出の前に、下書きを drafts/gen-{generation_id}.json に保存した。
+    let draft = fx.data_dir().read_draft(GENERATED_LESSON).unwrap().unwrap();
+    assert_eq!(draft.lesson_id, GENERATED_LESSON);
+    assert_eq!(draft.files["src/main.rs"], SUM);
+    assert!(
+        fx.data
+            .path()
+            .join(format!("drafts/{GENERATED_LESSON}.json"))
+            .is_file()
+    );
+}
+
+#[test]
+fn a_generated_test_problem_uses_its_hidden_tests_and_starts_a_session_with_its_difficulty() {
+    let fx = Fixture::new();
+    add_generated(
+        fx.data.path(),
+        GENERATION_ID,
+        "ready",
+        4,
+        json!({ "mode": "test", "target": "src/main.rs" }),
+    );
+    // open_lesson を呼ばずに提出しても（試行ログが壊れて退避された後など）、生成問題のセッションを始めて記録する。
+    let wrong = "fn add(a: i32, b: i32) -> i32 {\n    (a + b).abs()\n}\n\nfn main() {}\n";
+    fx.submit(GENERATED_LESSON, "s1", &[("src/main.rs", wrong)])
+        .unwrap();
+    let finished = fx.wait_finished(&request_id(GENERATED_LESSON, "s1"));
+
+    // 隠しテストと表示名は、生成問題の `exercise/judge_tests.rs` と `lesson.json` から読む。
+    let submit = finished.submit();
+    assert_eq!(submit["status"], "wrong");
+    assert_eq!(case_names(submit), ["負の数の足し算", "正の数の足し算"]);
+    assert_eq!(finished.payload["progress"], Value::Null);
+
+    let log = finished.log.clone().expect("試行ログが無い");
+    assert_eq!(log.lesson_id, GENERATED_LESSON);
+    assert_eq!(log.kind, SessionKind::Generated);
+    assert_eq!(log.difficulty, Some(4));
+    assert_eq!(log.passed_at, None);
+    let events = submit_events(Some(log));
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].result.failed_cases, ["負の数の足し算"]);
+}
+
+#[test]
+fn generated_problems_that_cannot_be_opened_are_not_found_without_a_draft() {
+    let fx = Fixture::new();
+    let judge = json!({ "mode": "stdout", "target": "src/main.rs" });
+    add_generated(
+        fx.data.path(),
+        "20261214T100001",
+        "generating",
+        2,
+        judge.clone(),
+    );
+    add_generated(fx.data.path(), "20261214T100002", "failed", 2, judge);
+    for lesson_id in [
+        "gen-20261214T100001",
+        "gen-20261214T100002",
+        "gen-20261214T109999",
+    ] {
+        assert_eq!(
+            error_code(fx.submit(lesson_id, "s1", &[("src/main.rs", SUM)])),
+            "not_found",
+            "{lesson_id}"
+        );
+        assert_eq!(fx.data_dir().read_draft(lesson_id).unwrap(), None);
+    }
+    assert!(fx.runs().current().is_none());
+    assert!(!fx.data.path().join("attempts").exists());
     fx.assert_no_finished_within(Duration::from_millis(200));
 }

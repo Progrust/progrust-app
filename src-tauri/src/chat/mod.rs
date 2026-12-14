@@ -18,7 +18,9 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::attempts::AttemptLog;
-use crate::content::{ContentDir, ContentError, Element, Language, LessonSummary, Term};
+use crate::content::{
+    ContentDir, ContentError, Element, Language, LessonSource, LessonSummary, Term,
+};
 use template::TemplateError;
 
 /// 動画の再生中の指示文のファイル名（spec/claude-integration/prompts.md）。
@@ -220,17 +222,20 @@ pub fn build_video_input(
 
 /// 解説表示中の質問で AI に渡す入力を組み立てる（spec/qa-chat/ai-input.md「解説表示中」）。
 ///
+/// `source` は、質問されたレッスン（または生成問題）を読む先（[`crate::content::lesson_source`]）。タイトル・言語・
+/// 要素・問題文・解説・模範解答は `source` から、要素の説明と訳語の表は `content` から読む。
 /// 学習者が正解したときのコードは、`attempt_log`（そのレッスンの試行ログ）の正解した `submit` の
 /// ファイル（[`AttemptLog::passed_submit`]）を使う。`history` の扱いは [`build_video_input`] と同じ。
 pub fn build_explanation_input(
     content: &ContentDir,
     prompts: &PromptDir,
-    lesson_id: &str,
+    source: &LessonSource,
     attempt_log: &AttemptLog,
     history: &[ChatTurn],
     question: &str,
 ) -> Result<String, ChatInputError> {
-    let lesson = read_lesson(content, lesson_id)?;
+    let lesson_id = source.lesson_id();
+    let lesson: Lesson = parse(lesson_id, "lesson.json", source.definition()?)?;
     if !crate::content::has_exercise(&lesson.kind) {
         return Err(ChatInputError::NoExercise {
             lesson_id: lesson_id.to_string(),
@@ -247,9 +252,9 @@ pub fn build_explanation_input(
         .ok_or_else(|| ChatInputError::NotPassed {
             session_id: attempt_log.session_id.clone(),
         })?;
-    let language = content.lesson_language(lesson_id)?;
+    let language = source.language();
     let elements = content.elements()?;
-    let answer = content.exercise_answer(lesson_id)?;
+    let answer = source.exercise_answer()?;
 
     let lesson_text = render_lesson(&lesson, language, &elements, true);
     let problem = fenced("markdown", &answer.problem_md);

@@ -16,7 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use super::error::{CommandError, ErrorCode};
 use crate::attempts::{RunMode, RunRecord, SessionKind, SubmitRecord};
-use crate::content::{ContentDir, Language, has_exercise};
+use crate::content::{ContentDir, Language, LessonSource, has_exercise, lesson_source};
 use crate::environment::Environment;
 use crate::environment::preparation::restart_crate_preparation;
 use crate::progress::LessonProgress;
@@ -93,9 +93,7 @@ pub async fn submit_code<R: Runtime>(
         };
         start(&app, request, |prepared| {
             // C の演習（spec/exercise-runner/c-submit.md）も、テストケースを同じく exercise_judge で読む。
-            let judge = app
-                .state::<ContentDir>()
-                .exercise_judge(prepared.active.lesson_id())?;
+            let judge = prepared.lesson.exercise_judge()?;
             let job = SubmitJob {
                 active: prepared.active,
                 runs: prepared.runs,
@@ -132,6 +130,8 @@ type Task = Box<dyn FnOnce(Arc<dyn RunEvents>) + Send>;
 
 /// 受け付ける前に確かめた結果と、実行・提出のタスクに渡すもの。
 struct Prepared {
+    /// 実行・提出するレッスン（または生成問題）を読む先。
+    lesson: LessonSource,
     active: Arc<ActiveRun>,
     runs: Runs,
     session_kind: SessionKind,
@@ -177,7 +177,9 @@ fn prepare<R: Runtime>(
     let data_dir = app.state::<AppDataDir>();
     let environment = app.state::<Environment>();
 
-    let kind = content.lesson_kind(lesson_id)?;
+    // 生成問題（`gen-{generation_id}`）も、レッスンと同じに、`generated/{generation_id}/` から読む。
+    let lesson = lesson_source(&content, &data_dir, lesson_id)?;
+    let kind = lesson.kind()?;
     let session_kind = SessionKind::for_lesson_kind(&kind)
         .filter(|_| has_exercise(&kind))
         .ok_or_else(|| CommandError {
@@ -185,7 +187,7 @@ fn prepare<R: Runtime>(
             message: "このレッスンには演習がありません。".into(),
             detail: Some(format!("レッスン {lesson_id} は演習の無いレッスン")),
         })?;
-    let language = content.lesson_language(lesson_id)?;
+    let language = lesson.language();
     if language == Language::C && mode == Some(RunMode::Test) {
         // C の演習には、テスト実行が無い（spec/exercise-runner/c-run.md「テスト実行が無いこと」）。
         return Err(CommandError {
@@ -199,7 +201,7 @@ fn prepare<R: Runtime>(
     let toolchain = match language {
         Language::Rust => {
             let tools = environment.rust_tools()?;
-            let dependencies = content.exercise_dependencies(lesson_id)?;
+            let dependencies = lesson.exercise_dependencies()?;
             if !dependencies.is_empty() {
                 environment.ensure_crates_ready()?;
             }
@@ -215,6 +217,7 @@ fn prepare<R: Runtime>(
         },
     };
     Ok(Prepared {
+        lesson,
         active: Arc::clone(active),
         runs: runs.clone(),
         session_kind,
