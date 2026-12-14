@@ -328,14 +328,16 @@ impl AppDataDir {
     }
 
     /// レッスンを開いたときに呼ぶ。レッスン `lesson_id` の未完了のセッションがあれば、それを返す（継続）。
-    /// 無ければ、`kind` の新しいセッションを始め、試行ログを書いて返す（開始）。
+    /// 無ければ、`kind` の新しいセッションを始め、試行ログを書いて返す（開始）。`difficulty` は、始めるセッションの
+    /// `difficulty`（生成問題の難易度。レッスンは `None`）で、続けるセッションの値は変えない。
     pub fn start_or_continue_session(
         &self,
         lesson_id: &str,
         kind: SessionKind,
+        difficulty: Option<u8>,
     ) -> Result<AttemptLog, StorageError> {
         let _guard = lock_sessions();
-        self.start_or_continue_session_at(lesson_id, kind, Local::now())
+        self.start_or_continue_session_with(lesson_id, kind, difficulty, Local::now())
     }
 
     /// 実行・テスト実行が終わったときに呼ぶ。レッスン `lesson_id` の未完了のセッションに `run` イベントを追記し、
@@ -492,11 +494,23 @@ impl AppDataDir {
         Ok(Some(log))
     }
 
-    /// [`AppDataDir::start_or_continue_session`] の、開始日時 `now` を渡せるもの。呼ぶ側が [`SESSION_LOCK`] を持っていること。
+    /// [`AppDataDir::start_or_continue_session_with`] の、`difficulty` が `None` のもの。
+    /// 呼ぶ側が [`SESSION_LOCK`] を持っていること。
     fn start_or_continue_session_at(
         &self,
         lesson_id: &str,
         kind: SessionKind,
+        now: DateTime<Local>,
+    ) -> Result<AttemptLog, StorageError> {
+        self.start_or_continue_session_with(lesson_id, kind, None, now)
+    }
+
+    /// [`AppDataDir::start_or_continue_session`] の、開始日時 `now` を渡せるもの。呼ぶ側が [`SESSION_LOCK`] を持っていること。
+    fn start_or_continue_session_with(
+        &self,
+        lesson_id: &str,
+        kind: SessionKind,
+        difficulty: Option<u8>,
         now: DateTime<Local>,
     ) -> Result<AttemptLog, StorageError> {
         if let Some(log) = self.find_unfinished_session(lesson_id)? {
@@ -521,7 +535,7 @@ impl AppDataDir {
             session_id,
             lesson_id: lesson_id.to_string(),
             kind,
-            difficulty: None,
+            difficulty,
             started_at: now.to_rfc3339_opts(SecondsFormat::Secs, false),
             passed_at: None,
             ended_at: None,

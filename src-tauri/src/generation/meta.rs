@@ -328,6 +328,16 @@ impl AppDataDir {
         })
     }
 
+    /// 生成問題のディレクトリ（`generated/{generation_id}/`）のパス。ディレクトリがあるかどうかは見ない。
+    /// `generation_id` の形でない ID を渡したときは [`StorageError::InvalidPath`] を返す。
+    pub fn generated_problem_path(
+        &self,
+        generation_id: &str,
+    ) -> Result<std::path::PathBuf, StorageError> {
+        check_generation_id(generation_id)?;
+        self.path(problem_dir(generation_id))
+    }
+
     /// 生成問題のディレクトリ（`generated/{generation_id}/`）を、中身ごと消す。無いときは、何もしない。
     /// `generation_id` の形でない ID を渡したときは、何も消さずに [`StorageError::InvalidPath`] を返す。
     pub fn delete_generated_dir(&self, generation_id: &str) -> Result<(), StorageError> {

@@ -1359,3 +1359,223 @@ fn after_passing_a_c_exercise_the_passed_main_c_is_returned() {
         })
     );
 }
+
+// ---- 生成問題（spec/exercise-generation/storage.md、spec/architecture/commands/progress.md「open_lesson」）----
+
+const GENERATION_ID: &str = "20261031T140000";
+const GENERATED_LESSON_ID: &str = "gen-20261031T140000";
+
+/// 生成問題の `meta.json` の内容（spec/exercise-generation/storage.md の形）。
+fn generated_meta(generation_id: &str, status: &str, difficulty: u64) -> Value {
+    let ready = status == "ready";
+    json!({
+        "schema_version": 1,
+        "generation_id": generation_id,
+        "status": status,
+        "settings": {
+            "focus_weak": false,
+            "elements": ["ownership.move"],
+            "difficulty": difficulty,
+            "message": "",
+        },
+        "created_at": "2026-10-31T14:00:00+09:00",
+        "ready_at": if ready { json!("2026-10-31T14:02:10+09:00") } else { Value::Null },
+        "title": if ready { json!("在庫リストの集計") } else { Value::Null },
+        "summary": if ready { json!("所有権を意識しながらベクタを集計する") } else { Value::Null },
+        "error": if status == "failed" { json!("生成が中断されました") } else { Value::Null },
+        "completion_count": 0,
+        "last_completed_at": null,
+        "last_passed_session_id": null,
+    })
+}
+
+/// 学習者データに、生成問題 `generation_id` を `status` で作る。`ready` のときは `lesson.json` と `exercise/` も書く。
+fn add_generated(data: &Path, generation_id: &str, status: &str, difficulty: u64) -> Value {
+    let meta = generated_meta(generation_id, status, difficulty);
+    write(
+        data,
+        &format!("generated/{generation_id}/meta.json"),
+        &meta.to_string(),
+    );
+    if status == "ready" {
+        write(
+            data,
+            &format!("generated/{generation_id}/lesson.json"),
+            &json!({
+                "id": format!("gen-{generation_id}"),
+                "kind": "generated",
+                "title": "在庫リストの集計",
+                "summary": "所有権を意識しながらベクタを集計する",
+                "primary_elements": ["ownership.move"],
+                "secondary_elements": [],
+                "exercise": {
+                    "layout": "single",
+                    "judge": { "mode": "stdout", "target": "src/main.rs" },
+                    "dependencies": [],
+                    "readonly_files": [],
+                    "case_labels": {},
+                },
+            })
+            .to_string(),
+        );
+        let exercise = format!("generated/{generation_id}/exercise");
+        write(data, &format!("{exercise}/problem.md"), "## 問題\nP\n");
+        write(
+            data,
+            &format!("{exercise}/explanation.md"),
+            "## 考え方\nE\n",
+        );
+        write(
+            data,
+            &format!("{exercise}/starter/src/main.rs"),
+            "fn main() {}\n",
+        );
+        write(
+            data,
+            &format!("{exercise}/solution/src/main.rs"),
+            "SOLUTION",
+        );
+        write(data, &format!("{exercise}/cases.json"), "[]");
+    }
+    meta
+}
+
+#[test]
+fn opening_a_ready_generated_problem_starts_a_generated_session_with_its_difficulty() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    let meta = add_generated(data.path(), GENERATION_ID, "ready", 4);
+    let (_app, window) = app_with(content.path(), data.path());
+
+    let response = open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+    // 進捗は返さず、`meta.json` を返す。
+    assert_eq!(response["progress"], Value::Null);
+    assert_eq!(response["generated"], meta);
+    assert_eq!(response["draft"], Value::Null);
+    let session_id = response["session_id"].as_str().unwrap().to_string();
+    assert!(
+        session_id.ends_with(&format!("_{GENERATED_LESSON_ID}")),
+        "{session_id}"
+    );
+
+    let saved = saved_attempt(data.path(), &session_id);
+    assert_eq!(saved["lesson_id"], GENERATED_LESSON_ID);
+    assert_eq!(saved["kind"], "generated");
+    assert_eq!(saved["difficulty"], 4);
+    assert_eq!(saved["passed_at"], Value::Null);
+    assert_eq!(saved["ended_at"], Value::Null);
+    assert_eq!(saved["events"], json!([]));
+
+    // 生成問題の進捗は `progress.json` に書かない（spec/lesson-flow/progress.md）。
+    assert!(!data.path().join("progress.json").exists());
+    // `meta.json` は書き換えない。
+    let saved_meta: Value = serde_json::from_str(
+        &fs::read_to_string(
+            data.path()
+                .join(format!("generated/{GENERATION_ID}/meta.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved_meta, meta);
+}
+
+#[test]
+fn reopening_a_generated_problem_continues_its_unfinished_session() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), GENERATION_ID, "ready", 2);
+    let (_app, window) = app_with(content.path(), data.path());
+    let first = open_lesson(&window, GENERATED_LESSON_ID).unwrap()["session_id"].clone();
+    let second = open_lesson(&window, GENERATED_LESSON_ID).unwrap()["session_id"].clone();
+    assert_eq!(first, second);
+    assert_eq!(attempt_names(data.path()).len(), 1);
+    let saved = saved_attempt(data.path(), first.as_str().unwrap());
+    assert_eq!(saved["difficulty"], 2);
+}
+
+#[test]
+fn open_lesson_returns_the_draft_of_a_generated_problem() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), GENERATION_ID, "ready", 2);
+    let draft = json!({
+        "schema_version": 1,
+        "lesson_id": GENERATED_LESSON_ID,
+        "updated_at": "2026-10-31T15:00:00+09:00",
+        "files": { "src/main.rs": "fn main() { /* 途中 */ }\n" },
+    });
+    write(
+        data.path(),
+        &format!("drafts/{GENERATED_LESSON_ID}.json"),
+        &draft.to_string(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    assert_eq!(
+        open_lesson(&window, GENERATED_LESSON_ID).unwrap()["draft"],
+        draft
+    );
+}
+
+#[test]
+fn opening_a_generated_problem_that_is_not_ready_or_missing_is_not_found() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), "20261031T140001", "generating", 2);
+    add_generated(data.path(), "20261031T140002", "failed", 2);
+    // `meta.json` を読み込めない生成問題（JSON として読めない、`schema_version` が 1 でない）は、無いものと同じ。
+    add_generated(data.path(), "20261031T140003", "ready", 2);
+    write(
+        data.path(),
+        "generated/20261031T140003/meta.json",
+        "{ 壊れた",
+    );
+    add_generated(data.path(), "20261031T140004", "ready", 2);
+    let mut newer = generated_meta("20261031T140004", "ready", 2);
+    newer["schema_version"] = json!(2);
+    write(
+        data.path(),
+        "generated/20261031T140004/meta.json",
+        &newer.to_string(),
+    );
+    let (_app, window) = app_with(content.path(), data.path());
+    for lesson_id in [
+        "gen-20261031T140001",
+        "gen-20261031T140002",
+        "gen-20261031T140003",
+        "gen-20261031T140004",
+        "gen-20261031T149999",
+        "gen-../20261031T140001",
+        "gen-",
+    ] {
+        assert_eq!(
+            open_lesson(&window, lesson_id).unwrap_err()["code"],
+            "not_found",
+            "{lesson_id}"
+        );
+    }
+    assert!(attempt_names(data.path()).is_empty());
+    assert!(!data.path().join("progress.json").exists());
+    // 読み込めない `meta.json` は、退避も作り直しもしない。
+    assert_eq!(
+        fs::read_to_string(data.path().join("generated/20261031T140003/meta.json")).unwrap(),
+        "{ 壊れた"
+    );
+}
+
+#[test]
+fn generated_problems_are_neither_recommended_nor_the_next_lesson() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), GENERATION_ID, "ready", 2);
+    let (_app, window) = app_with(content.path(), data.path());
+    open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+
+    assert_eq!(
+        get_progress(&window),
+        json!({ "lessons": {}, "recommended_lesson_id": "v" })
+    );
+    let dashboard = invoke(&window, LOCAL_URL, "get_dashboard", json!({})).unwrap();
+    assert_eq!(dashboard["next_lesson"]["lesson_id"], "v");
+    assert_eq!(dashboard["next_lesson"]["started"], false);
+}

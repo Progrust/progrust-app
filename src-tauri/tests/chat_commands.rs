@@ -290,7 +290,7 @@ impl Fixture {
     /// レッスンを開いたときのように、試行セッションを始める。
     fn open_session(&self, lesson_id: &str) -> AttemptLog {
         self.data_dir()
-            .start_or_continue_session(lesson_id, SessionKind::Lesson)
+            .start_or_continue_session(lesson_id, SessionKind::Lesson, None)
             .unwrap()
     }
 

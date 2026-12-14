@@ -1,5 +1,6 @@
 // 進捗のコマンド（documents/spec/architecture/commands/progress.md）。
 import { invoke } from "@tauri-apps/api/core";
+import type { GenerationMeta } from "./generation";
 
 export type LessonStatus = "in_progress" | "completed";
 
@@ -35,12 +36,14 @@ export type Draft = {
   files: DraftFiles;
 };
 
-// open_lesson の戻り値。生成問題は、まだ入らない（いまは null）。
+// open_lesson の戻り値。
 export type OpenedLesson = {
   // 開始または継続した試行セッションの ID。動画のみのレッスンでは null。
   session_id: string | null;
+  // 更新した後の進捗。生成問題では null（生成問題の進捗は meta.json にある）。
   progress: LessonProgress | null;
-  generated: unknown | null;
+  // 生成問題の meta.json。レッスンでは null。
+  generated: GenerationMeta | null;
   // 下書き。無いときと、演習の無いレッスンでは null。
   draft: Draft | null;
 };
