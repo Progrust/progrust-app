@@ -3,7 +3,8 @@
 //! （spec/exercise-generation/acceptance.md）。検証の 7・8 の判定は、実物の `cargo`（このテストを動かしている cargo）で
 //! 行う。判定のビルドを止めることは、止められるまで終わらない偽の `cargo` で確かめる。初回準備のやり直しが要る失敗は、
 //! 演習のビルドを空の `CARGO_HOME` の実物の `cargo` で、初回準備を偽の `cargo` で動かす振り分け（`fake_tools/offline_cargo.rs`）
-//! で確かめる。
+//! で確かめる。生成中の問題の削除（`delete_generated`。ADR 0312）で、実行中の `claude` と検証のビルドが止まることも、
+//! ここで確かめる。
 
 #[path = "fake_tools/claude.rs"]
 mod claude;
@@ -417,6 +418,16 @@ impl Fixture {
         }
     }
 
+    /// `delete_generated` で生成問題 `generation_id` を削除する。
+    fn delete(&self, generation_id: &str) -> Result<Value, Value> {
+        invoke(
+            &self.window,
+            LOCAL_URL,
+            "delete_generated",
+            json!({ "generation_id": generation_id }),
+        )
+    }
+
     /// `cmd`（`run_code` か `submit_code`）で [`LESSON`] の演習に `HELLO` を渡し、`run_finished` を待って返す。
     fn run(&self, cmd: &str, request_id: &str, extra: Value) -> Value {
         let mut args = json!({
@@ -786,6 +797,133 @@ fn a_stop_request_stops_the_validation_build() {
             .join("exercise")
             .exists()
     );
+    fixture.assert_no_update();
+    assert_eq!(fake.calls().len(), 1);
+}
+
+/// 生成中の問題を `delete_generated` で削除すると、実行中の `claude` が止まり（出力を保存しない）、generate ジョブが
+/// `jobs.json` から消え（`job_updated` は送らない）、生成問題のディレクトリが消えてから、コマンドが戻る（ADR 0312）。
+/// 削除の後は、ジョブの実行が再開し、後から登録した generate ジョブが実行される。
+#[test]
+fn deleting_a_generating_problem_stops_claude_and_removes_the_job_and_the_problem() {
+    let fake = FakeClaude::new();
+    // 1 回目の呼び出しは、検証に通る出力を書いた後、終了せずに止まる（止められるまで終わらない）。
+    fake.set_stdout_for_call(1, &job_result(&good_output("整数の和")));
+    fake.set_hang_for_call(1);
+    fake.set_stdout_for_call(2, &job_result(&good_output("整数の差")));
+    let fixture = Fixture::new(fake.path(), real_cargo());
+    let job_id = "job_20261213T095900_001";
+    let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
+    write(
+        fixture.data.path(),
+        &format!("drafts/gen-{generation_id}.json"),
+        "{}",
+    );
+    let executor = fixture.start_jobs(ManualClock::new());
+    fixture.expect_update(job_id, "running");
+    let pid_file = fake.call_dir(1).join("pid");
+    wait_until("claude が起動する", || pid_file.exists());
+    let pid: u32 = fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+
+    let started = Instant::now();
+    assert_eq!(fixture.delete(&generation_id), Ok(Value::Null));
+    assert!(started.elapsed() < Duration::from_secs(30));
+    assert!(!is_alive(pid), "止めた claude が残っている");
+    assert!(fixture.data_dir().read_jobs().unwrap().jobs.is_empty());
+    assert!(!fixture.problem_dir(&generation_id).exists());
+    assert!(
+        !fixture
+            .data
+            .path()
+            .join(format!("drafts/gen-{generation_id}.json"))
+            .exists()
+    );
+    fixture.assert_no_update();
+    // 止めた出力の検証も、修正の依頼もしていない。
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!fixture.data.path().join("workspace/validate").exists());
+
+    let second = "job_20261213T100000_001";
+    let second_id = fixture.add_generation(second, "2026-12-13T10:00:00+09:00");
+    executor.wake();
+    fixture.expect_update(second, "running");
+    fixture.expect_update(second, "done");
+    assert_eq!(fixture.meta(&second_id).status, GenerationStatus::Ready);
+    assert_eq!(fake.calls().len(), 2);
+}
+
+/// 検証のビルドの最中に、生成中の問題を `delete_generated` で削除すると、動いているビルドが止まってから、generate
+/// ジョブと生成問題のディレクトリが消える（ADR 0312）。
+#[test]
+fn deleting_during_the_validation_build_stops_the_build_before_removing() {
+    let fake = FakeClaude::new();
+    fake.set_stdout_for_call(1, &job_result(&good_output("整数の和")));
+    let rust = FakeRust::new("1.100.0");
+    set_behavior(rust.cargo(), "hang", "hang");
+    let tools = RustTools {
+        cargo: rust.cargo().to_path_buf(),
+        rustc: rust.rustc().to_path_buf(),
+        rustc_version: "1.100.0".parse().unwrap(),
+    };
+    let fixture = Fixture::new(fake.path(), tools);
+    let job_id = "job_20261213T095900_001";
+    let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
+    fixture.start_jobs(ManualClock::new());
+    fixture.expect_update(job_id, "running");
+    wait_until("検証のビルドが始まる", || {
+        hanging_pid(rust.cargo()).is_some()
+    });
+    let pid = hanging_pid(rust.cargo()).unwrap();
+
+    let started = Instant::now();
+    assert_eq!(fixture.delete(&generation_id), Ok(Value::Null));
+    assert!(started.elapsed() < Duration::from_secs(30));
+    assert!(!is_alive(pid), "止めたビルドの cargo が残っている");
+    // 模範解答のビルドを止めたので、初期コードはビルドしていない。
+    assert_eq!(cargo_calls(rust.cargo()).len(), 1);
+    assert!(fixture.data_dir().read_jobs().unwrap().jobs.is_empty());
+    assert!(!fixture.problem_dir(&generation_id).exists());
+    fixture.assert_no_update();
+    assert_eq!(fake.calls().len(), 1);
+}
+
+/// 別の生成問題の generate ジョブが実行中のときに、待っている generate ジョブの生成問題を削除しても、実行中のジョブは
+/// 止まらない。削除した問題の generate ジョブは `jobs.json` から消え、実行されない。
+#[test]
+fn deleting_another_problem_does_not_stop_the_running_generate_job() {
+    let fake = FakeClaude::new();
+    // 1 回目の呼び出しは、`go` を置くまで結果を返さない。
+    fake.write_beside("stdout-rest.1", job_result(&good_output("整数の和")));
+    let fixture = Fixture::new(fake.path(), real_cargo());
+    let first = "job_20261213T095900_001";
+    let first_id = fixture.add_generation(first, "2026-12-13T09:59:00+09:00");
+    let second = "job_20261213T100000_001";
+    let second_id = fixture.add_generation(second, "2026-12-13T10:00:00+09:00");
+    fixture.start_jobs(ManualClock::new());
+    fixture.expect_update(first, "running");
+    wait_until("claude が呼ばれる", || fake.calls().len() == 1);
+
+    assert_eq!(fixture.delete(&second_id), Ok(Value::Null));
+    assert!(!fixture.problem_dir(&second_id).exists());
+    let remaining: Vec<String> = fixture
+        .data_dir()
+        .read_jobs()
+        .unwrap()
+        .jobs
+        .into_iter()
+        .map(|job| job.job_id)
+        .collect();
+    assert_eq!(remaining, [first]);
+    assert_eq!(fixture.job(first).status, JobStatus::Running);
+    fixture.assert_no_update();
+
+    fake.write_beside("go", "");
+    fixture.expect_update(first, "done");
+    assert_eq!(fixture.meta(&first_id).status, GenerationStatus::Ready);
     fixture.assert_no_update();
     assert_eq!(fake.calls().len(), 1);
 }

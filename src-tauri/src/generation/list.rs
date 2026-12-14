@@ -53,12 +53,23 @@ pub fn generated_items(problems: Vec<GeneratedProblem>, jobs: &[Job]) -> Vec<Gen
 /// 記録ジョブが `pending` か `running` の試行セッションのうち、生成問題のものの `generation_id`。
 pub fn recording_generation_ids(jobs: &[Job]) -> BTreeSet<&str> {
     jobs.iter()
-        .filter(|job| {
-            job.job_type == JobType::Record
-                && matches!(job.status, JobStatus::Pending | JobStatus::Running)
-        })
-        .filter_map(|job| generation_id_of(lesson_id_of(job.session_id.as_deref()?)?))
+        .filter(|job| is_recording(job))
+        .filter_map(record_job_generation_id)
         .collect()
+}
+
+/// `job` が、`pending` か `running` の記録ジョブか（終わっていない記録ジョブ）。
+pub(super) fn is_recording(job: &Job) -> bool {
+    job.job_type == JobType::Record && matches!(job.status, JobStatus::Pending | JobStatus::Running)
+}
+
+/// `job` が生成問題の試行セッションの記録ジョブなら、その生成問題の `generation_id`。記録ジョブの `session_id`
+/// （`{開始日時}_{lesson_id}`）から取り出したレッスン ID が `gen-{generation_id}` のときに返す。
+pub(super) fn record_job_generation_id(job: &Job) -> Option<&str> {
+    if job.job_type != JobType::Record {
+        return None;
+    }
+    generation_id_of(lesson_id_of(job.session_id.as_deref()?)?)
 }
 
 #[cfg(test)]
