@@ -71,3 +71,53 @@
   top: calc(100% - 2px);
   left: 18px;
 }
+
+/* 生成問題一覧の配置（design-system/ui-design/styles/app.css の pgx-wrap・pgx-page-head に合わせる）。 */
+.gen-list-wrap {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-28) var(--space-28) 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.gen-list-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-16);
+}
+
+.gen-list-head h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.gen-list-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+
+.gen-list-head-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.gen-muted {
+  color: var(--muted);
+}
+
+/* 削除の確認のダイアログの幕。画面全体を覆う。 */
+.gen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
