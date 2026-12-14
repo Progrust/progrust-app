@@ -1,6 +1,7 @@
-// 画面の切り替え。画面は 6 つで、URL を持たないので、ルーターのライブラリは使わず、
+// 画面の切り替え。画面は 7 つで、URL を持たないので、ルーターのライブラリは使わず、
 // いまの画面を状態として持つ。
 import { createContext, useContext } from "react";
+import type { GenerationInitial } from "./generation/generationForm";
 
 export type Route =
   | { name: "home" }
@@ -8,6 +9,8 @@ export type Route =
   | { name: "video"; lessonId: string }
   | { name: "exercise"; lessonId: string }
   | { name: "generated" }
+  // 生成設定画面。initial は、設定の初期値か、選んだ状態にする要素。省略すると、get_generation_options の初期値。
+  | { name: "generationSettings"; initial?: GenerationInitial }
   | { name: "settings" };
 
 // ヘッダーのメインメニューの項目。
@@ -23,6 +26,7 @@ export function menuItemOf(route: Route): MenuItem {
     case "exercise":
       return "lessons";
     case "generated":
+    case "generationSettings":
       return "generated";
     case "settings":
       return "settings";

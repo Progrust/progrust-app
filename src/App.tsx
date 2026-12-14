@@ -5,6 +5,7 @@ import { AppHeader, BareHeader } from "./AppHeader";
 import { getSettings, updateSettings } from "./commands/settings";
 import type { Settings } from "./commands/settings";
 import { ExerciseScreen } from "./exercise/ExerciseScreen";
+import { GenerationSettingsScreen } from "./generation/GenerationSettingsScreen";
 import { JobsProvider } from "./jobs/JobsProvider";
 import { HomeScreen } from "./home/HomeScreen";
 import { LessonsScreen } from "./lessons/LessonsScreen";
@@ -105,6 +106,8 @@ function Screen({ route }: { route: Route }) {
       return <ExerciseScreen key={route.lessonId} lessonId={route.lessonId} />;
     case "generated":
       return <Placeholder title="生成問題一覧" preparing />;
+    case "generationSettings":
+      return <GenerationSettingsScreen initial={route.initial} />;
     case "settings":
       return <SettingsScreen />;
   }
