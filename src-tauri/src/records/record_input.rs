@@ -10,7 +10,10 @@
 //! - `facts`: アプリが計算した事実フィールドの値。
 //! - `attempt_log`: 圧縮した試行ログ（[`compress_attempt_log`]。ADR 0110）。
 //!
-//! `claude` の呼び出しと、出力の保存は、記録ジョブが行う。生成問題（M7）の入力は、まだ作らない。
+//! レッスンの情報は、レッスンなら教材の `content/lessons/{lesson_id}/` から、生成問題（`gen-{generation_id}`）なら
+//! 学習者データの `generated/{generation_id}/` から読む（どちらも同じ形式。[`crate::content::LessonSource`]）。
+//!
+//! `claude` の呼び出しと、出力の保存は、記録ジョブが行う。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -25,11 +28,13 @@ use super::templates::{RECORD_TEMPLATE, TemplateDir, TemplateReadError};
 use super::{AppFields, Record, list_records, quoted};
 use crate::attempts::output::truncate_chars;
 use crate::attempts::{
-    AttemptLog, Event, RunMode, RunResult, RunStatus, SessionKind, SubmitResult, SubmitStatus,
+    AttemptLog, Event, RunMode, RunResult, RunStatus, SubmitResult, SubmitStatus,
 };
 use crate::chat::template::{self, TemplateError};
 use crate::chat::{PromptDir, fenced};
-use crate::content::{ContentDir, ContentError, Element, ExerciseJudge};
+use crate::content::{
+    ContentDir, ContentError, Element, ExerciseJudge, LessonSource, lesson_source,
+};
 use crate::storage::{AppDataDir, StorageError};
 
 /// 記録セッションの指示文のファイル名（spec/claude-integration/prompts.md）。
@@ -50,7 +55,7 @@ const KEEP_LAST: usize = 10;
 /// 入力を組み立てられなかった理由。
 #[derive(Debug)]
 pub enum RecordInputError {
-    /// 教材を読めなかった（レッスンが無い、準備中である、を含む）。
+    /// 教材か生成問題を読めなかった（レッスンが無い、準備中である、生成問題が無い、を含む）。
     Content(ContentError),
     /// 指示文のファイルを読めなかった。
     Prompt { path: PathBuf, source: io::Error },
@@ -60,8 +65,6 @@ pub enum RecordInputError {
     Records(StorageError),
     /// 指示文か記録テンプレートの `{{name}}` を置き換えられなかった。
     Fill { file: String, error: TemplateError },
-    /// 生成問題の試行ログ。生成問題のレッスン情報は、まだ作らない（M7）。
-    Generated { session_id: String },
     /// 記録テンプレートに frontmatter が無い。
     TemplateShape { reason: String },
 }
@@ -74,10 +77,6 @@ impl fmt::Display for RecordInputError {
             Self::Template(error) => write!(f, "{error}"),
             Self::Records(error) => write!(f, "{error}"),
             Self::Fill { file, error } => write!(f, "{file}: {error}"),
-            Self::Generated { session_id } => write!(
-                f,
-                "試行ログ {session_id} は生成問題のもので、記録セッションの入力をまだ作れない"
-            ),
             Self::TemplateShape { reason } => write!(f, "{RECORD_TEMPLATE}: {reason}"),
         }
     }
@@ -91,7 +90,7 @@ impl std::error::Error for RecordInputError {
             Self::Template(error) => Some(error),
             Self::Records(error) => Some(error),
             Self::Fill { error, .. } => Some(error),
-            Self::Generated { .. } | Self::TemplateShape { .. } => None,
+            Self::TemplateShape { .. } => None,
         }
     }
 }
@@ -102,8 +101,8 @@ impl From<ContentError> for RecordInputError {
     }
 }
 
-/// レッスンの情報のうち、教材から読むもの（ai-jobs.md「記録セッション」の入力 3）。タイトルと主要素・副要素は、
-/// アプリ管理フィールド（[`AppFields`]）から取る。
+/// レッスンの情報のうち、レッスン（生成問題）のファイルから読むもの（ai-jobs.md「記録セッション」の入力 3）。
+/// タイトルと主要素・副要素は、アプリ管理フィールド（[`AppFields`]）から取る。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LessonInfo {
     /// 問題文（`exercise/problem.md`）。
@@ -115,13 +114,13 @@ pub struct LessonInfo {
 }
 
 impl LessonInfo {
-    /// 教材から、レッスン `lesson_id` の情報を読む。
-    pub fn read(content: &ContentDir, lesson_id: &str) -> Result<Self, ContentError> {
-        let answer = content.exercise_answer(lesson_id)?;
+    /// レッスンか生成問題 `source` の情報を読む。
+    pub fn read(source: &LessonSource) -> Result<Self, ContentError> {
+        let answer = source.exercise_answer()?;
         Ok(Self {
             problem_md: answer.problem_md,
             solution_files: answer.solution_files,
-            judge: content.exercise_judge(lesson_id)?,
+            judge: source.exercise_judge()?,
         })
     }
 }
@@ -138,17 +137,12 @@ pub fn build_record_input(
     log: &AttemptLog,
     app: &AppFields,
 ) -> Result<String, RecordInputError> {
-    if log.kind == SessionKind::Generated {
-        return Err(RecordInputError::Generated {
-            session_id: log.session_id.clone(),
-        });
-    }
     let prompt = read_prompt(prompts.root())?;
     let record_template = templates
         .read(RECORD_TEMPLATE)
         .map_err(RecordInputError::Template)?;
     let elements = content.elements()?;
-    let lesson = LessonInfo::read(content, &log.lesson_id)?;
+    let lesson = LessonInfo::read(&lesson_source(content, data_dir, &log.lesson_id)?)?;
     let records: Vec<Record> = list_records(data_dir, &elements)
         .map_err(RecordInputError::Records)?
         .records

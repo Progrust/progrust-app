@@ -1623,7 +1623,7 @@ fn drafts_of_a_generated_problem_are_saved_restored_and_reset_to_its_starter_cod
 }
 
 #[test]
-fn a_passed_generated_session_is_ended_and_its_draft_deleted_without_progress() {
+fn a_passed_generated_session_completes_in_its_meta_and_ends_with_a_record_job() {
     let content = make_kinds_content();
     let data = tempfile::tempdir().unwrap();
     let meta = add_generated(data.path(), GENERATION_ID, "ready", 2);
@@ -1681,7 +1681,7 @@ fn a_passed_generated_session_is_ended_and_its_draft_deleted_without_progress() 
     assert!(attempt["ended_at"].is_string(), "{attempt}");
     assert!(!draft_path(data.path(), GENERATED_LESSON_ID).exists());
     assert!(!data.path().join("progress.json").exists());
-    // meta.json は、このタスクの範囲では書き換えない。
+    // 正解したときに、meta.json の完了の項目を progress.json と同じ決まりで更新した。ほかの項目は変えない。
     let saved_meta: Value = serde_json::from_str(
         &fs::read_to_string(
             data.path()
@@ -1690,7 +1690,15 @@ fn a_passed_generated_session_is_ended_and_its_draft_deleted_without_progress() 
         .unwrap(),
     )
     .unwrap();
-    assert_eq!(saved_meta, meta);
+    let mut expected = meta.clone();
+    expected["completion_count"] = json!(1);
+    expected["last_completed_at"] = json!("2026-10-31T15:00:00+09:00");
+    expected["last_passed_session_id"] = json!(session_id);
+    assert_eq!(saved_meta, expected);
+    // 終えるときに、その試行セッションの記録ジョブを登録した。
+    let jobs = dir.read_jobs().unwrap().jobs;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert_eq!(jobs[0].session_id.as_deref(), Some(session_id.as_str()));
 }
 
 #[test]

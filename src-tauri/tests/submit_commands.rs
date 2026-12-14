@@ -1003,7 +1003,7 @@ fn add_generated(data: &Path, generation_id: &str, status: &str, difficulty: u64
 }
 
 #[test]
-fn a_generated_problem_is_judged_and_recorded_like_a_lesson_without_progress() {
+fn a_generated_problem_is_judged_and_completed_in_its_meta_instead_of_progress() {
     let fx = Fixture::new();
     add_generated(
         fx.data.path(),
@@ -1015,12 +1015,11 @@ fn a_generated_problem_is_judged_and_recorded_like_a_lesson_without_progress() {
     let opened = fx
         .invoke("open_lesson", json!({ "lesson_id": GENERATED_LESSON }))
         .unwrap();
-    let meta_before = fs::read(
-        fx.data
-            .path()
-            .join(format!("generated/{GENERATION_ID}/meta.json")),
-    )
-    .unwrap();
+    let meta_path = fx
+        .data
+        .path()
+        .join(format!("generated/{GENERATION_ID}/meta.json"));
+    let meta_before: Value = serde_json::from_slice(&fs::read(&meta_path).unwrap()).unwrap();
 
     fx.submit(GENERATED_LESSON, "s1", &[("src/main.rs", SUM)])
         .unwrap();
@@ -1042,17 +1041,22 @@ fn a_generated_problem_is_judged_and_recorded_like_a_lesson_without_progress() {
     assert_eq!(events[0].result.status, SubmitStatus::Passed);
     assert_eq!(events[0].files["src/main.rs"], SUM);
 
-    // 生成問題の進捗は progress.json に書かない。meta.json の完了の項目は、このコマンドでは変えない。
+    // 生成問題の進捗は progress.json に書かず、meta.json の完了の項目を、progress.json と同じ決まりで更新する
+    // （spec/exercise-generation/storage.md）。ほかの項目は変えない。
     assert!(!fx.data.path().join("progress.json").exists());
-    assert_eq!(
-        fs::read(
-            fx.data
-                .path()
-                .join(format!("generated/{GENERATION_ID}/meta.json"))
-        )
-        .unwrap(),
-        meta_before
-    );
+    let meta: Value = serde_json::from_slice(&fs::read(&meta_path).unwrap()).unwrap();
+    let mut expected = meta_before.clone();
+    expected["completion_count"] = json!(1);
+    expected["last_completed_at"] = json!(finished_at);
+    expected["last_passed_session_id"] = opened["session_id"].clone();
+    assert_eq!(meta, expected);
+    // 前回の正解コードは、meta.json の last_passed_session_id の試行ログから引ける。
+    let passed = fx
+        .invoke("get_passed_code", json!({ "lesson_id": GENERATED_LESSON }))
+        .unwrap();
+    assert_eq!(passed["session_id"], opened["session_id"]);
+    assert_eq!(passed["submitted_at"], json!(finished_at));
+    assert_eq!(passed["files"], json!({ "src/main.rs": SUM }));
     // 提出の前に、下書きを drafts/gen-{generation_id}.json に保存した。
     let draft = fx.data_dir().read_draft(GENERATED_LESSON).unwrap().unwrap();
     assert_eq!(draft.lesson_id, GENERATED_LESSON);

@@ -101,8 +101,8 @@ fn open_generated(data_dir: &AppDataDir, lesson_id: &str) -> Result<OpenedLesson
 /// 画面の操作（「レッスン一覧へ」「次のレッスンへ」「生成問題一覧へ」、解説表示中の演習画面から別の画面へ移った）で、
 /// 試行セッションを終える。生成問題（`gen-{generation_id}`）は、開ける（`ready` の）ものだけを受け付ける。
 /// そのレッスンの実行・テスト実行が動いていれば、止めて、`stopped` の `run` イベントを試行ログに追記し終えるまで待つ。
-/// その後、そのレッスンの未完了のセッションが正解済みのときだけ、Rust のレッスンなら記録ジョブを登録し、下書きを消し、
-/// `ended_at` を書く。それ以外のときは何もしない。
+/// その後、そのレッスンの未完了のセッションが正解済みのときだけ、Rust のレッスンと生成問題なら記録ジョブを登録し、
+/// 下書きを消し、`ended_at` を書く。それ以外のときは何もしない。
 ///
 /// 実行が止まって追記し終えるのを待つので、async のコマンドにして、別のスレッドで行う（画面のスレッドを止めない）。
 #[tauri::command(rename_all = "snake_case")]
@@ -131,14 +131,19 @@ pub async fn end_session<R: Runtime>(
 }
 
 /// 前回の正解コード（`last_passed_session_id` の試行ログの、正解した `submit` イベントの日時とファイル）を返す。
-/// `last_passed_session_id` が無いときと、その試行ログ（正解した `submit` イベント）が無いときは `not_found`。
+/// 生成問題（`gen-{generation_id}`）は、開ける（`ready` の）ものだけを受け付け、`last_passed_session_id` を `meta.json`
+/// から読む。`last_passed_session_id` が無いときと、その試行ログ（正解した `submit` イベント）が無いときは `not_found`。
 #[tauri::command(rename_all = "snake_case")]
 pub fn get_passed_code(
     data_dir: State<'_, AppDataDir>,
     content: State<'_, ContentDir>,
     lesson_id: String,
 ) -> Result<PassedCode, CommandError> {
-    content.lesson_kind(&lesson_id)?;
+    if is_generated_lesson_id(&lesson_id) {
+        ready_generated_meta(&data_dir, &lesson_id)?;
+    } else {
+        content.lesson_kind(&lesson_id)?;
+    }
     data_dir
         .passed_code(&lesson_id)?
         .ok_or_else(|| CommandError {

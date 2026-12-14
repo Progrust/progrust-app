@@ -12,7 +12,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{Job, JobType};
 use crate::attempts::lesson_id_of;
-use crate::content::ContentDir;
+use crate::content::{ContentDir, is_generated_lesson_id};
+use crate::generation::generation_id_of;
 use crate::records::read_record_title;
 use crate::storage::AppDataDir;
 
@@ -33,7 +34,8 @@ pub(crate) fn in_order<T>(change: impl FnOnce() -> T) -> T {
 pub struct JobView {
     #[serde(flatten)]
     pub job: Job,
-    /// ジョブの対象の表示名。`record` は試行セッションのレッスンのタイトル（レッスンが見つからなければ `None`）。
+    /// ジョブの対象の表示名。`record` は試行セッションのレッスンのタイトル（生成問題なら `meta.json` の `title`。
+    /// レッスンが見つからなければ `None`）。
     /// `analysis` は学習記録の `title`（学習記録が無いか、`title` を読めなければ `None`）。`generate` は生成問題の
     /// `title`（`ready` になる前と、`meta.json` が無いか読み込めなければ `None`）。`rebuild` は `None`。
     pub target_title: Option<String>,
@@ -49,8 +51,8 @@ impl JobView {
 }
 
 /// ジョブの対象の表示名。決められないとき（レッスンが無い、`lesson.json` を読めない、学習記録が無いなど）は `None`。
-/// `analysis` では学習記録のファイルを、`generate` では生成問題の `meta.json` を、1 つだけ読む（`job_updated` は、
-/// `jobs.json` のロックの中で送るため）。
+/// `analysis` では学習記録のファイルを、`generate` と生成問題の試行セッションの `record` では生成問題の `meta.json` を、
+/// 1 つだけ読む（`job_updated` は、`jobs.json` のロックの中で送るため）。
 fn target_title(
     job: &Job,
     content: Option<&ContentDir>,
@@ -59,6 +61,13 @@ fn target_title(
     match job.job_type {
         JobType::Record => {
             let lesson_id = lesson_id_of(job.session_id.as_deref()?)?;
+            // 生成問題の試行セッションは、生成問題の `meta.json` の `title`（教材には無い）。
+            if is_generated_lesson_id(lesson_id) {
+                return data_dir?
+                    .read_generation_meta(generation_id_of(lesson_id)?)
+                    .ok()??
+                    .title;
+            }
             let lesson = content?.lesson_definition(lesson_id).ok()?;
             lesson.get("title")?.as_str().map(String::from)
         }
