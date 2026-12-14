@@ -1,9 +1,11 @@
 // 正解のモーダルを閉じた後に、演習画面の下に出す帯（documents/spec/screens/exercise-screen.md「正解したとき」、
 // design-system/progrust/components/SolvedBar、design-system/ui-design/Exercise.dc.html）。
-// 「解説を開く」でモーダルを開き直し、「レッスン一覧へ」「次のレッスンへ」で画面を移る。
+// 「解説を開く」でモーダルを開き直し、「レッスン一覧へ」「次のレッスンへ」（生成問題は「生成問題一覧へ」）で画面を移る。
 import { Check } from "lucide-react";
 
 export type SolvedBarProps = {
+  // 一覧へ戻るボタンの名前。レッスンは「レッスン一覧へ」、生成問題は「生成問題一覧へ」。
+  listLabel: string;
   // 「次のレッスンへ」に添える、次のレッスンの番号と名前。次のレッスンが無いときは null で、ボタンを出さない。
   nextLabel: string | null;
   // 画面を移っている途中か。途中は、移るボタンを押せない。
@@ -14,6 +16,7 @@ export type SolvedBarProps = {
 };
 
 export function SolvedBar({
+  listLabel,
   nextLabel,
   leaving,
   onOpen,
@@ -49,7 +52,7 @@ export function SolvedBar({
             disabled={leaving}
             onClick={onLessons}
           >
-            レッスン一覧へ
+            {listLabel}
           </button>
           {nextLabel !== null && (
             <button

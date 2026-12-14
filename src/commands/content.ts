@@ -34,7 +34,8 @@ export type ChapterList = {
 // レッスン定義（documents/spec/content-format/lesson-json.md）。
 export type LessonDefinition = {
   id: string;
-  chapter: string;
+  // 属する章の ID。生成問題では無い。
+  chapter?: string;
   kind: LessonKind;
   title: string;
   summary?: string;

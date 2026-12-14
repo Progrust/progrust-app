@@ -107,6 +107,8 @@ type Loaded = {
   fontSize: number;
   // 開いたときに、レッスンが完了済みだったか。完了済みなら「前回の正解コードを見る」を出す。
   completed: boolean;
+  // 生成問題の難易度（1〜5）。生成問題以外は null。
+  difficulty: number | null;
 };
 
 type State =
@@ -151,6 +153,7 @@ async function load(
     files: openedLesson.draft?.files ?? detail.exercise.starter_files,
     fontSize: settings?.editor_font_size ?? DEFAULT_FONT_SIZE,
     completed: openedLesson.progress?.status === "completed",
+    difficulty: openedLesson.generated?.settings.difficulty ?? null,
   };
 }
 
@@ -187,7 +190,9 @@ export function ExerciseScreen({ lessonId }: { lessonId: string }) {
   const loaded = state.state === "ready" ? state.loaded : null;
   const kind = loaded?.detail.lesson.kind ?? "lesson";
   const links = exerciseLinks(kind, lessonId);
-  const chapters = loaded?.chapters ?? null;
+  // 生成問題は章に属さないので、章の並びから探さず、章カラーの代わりに墨色（既定の色）で表示する。
+  const generated = kind === "generated";
+  const chapters = generated ? null : (loaded?.chapters ?? null);
   const found = useMemo(
     () =>
       chapters === null ? null : findLesson(numberChapters(chapters), lessonId),
@@ -265,9 +270,25 @@ export function ExerciseScreen({ lessonId }: { lessonId: string }) {
           </>
         ) : (
           loaded !== null && (
-            <span className="pg-context-title">
-              {loaded.detail.lesson.title}
-            </span>
+            <>
+              {generated && <span className="pg-tag">生成問題</span>}
+              <span className="pg-context-title">
+                {loaded.detail.lesson.title}
+              </span>
+              {generated && loaded.difficulty !== null && (
+                <span className="pg-diff">
+                  <span className="pg-meter" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <i
+                        key={i}
+                        className={i <= (loaded.difficulty ?? 0) ? "on" : ""}
+                      />
+                    ))}
+                  </span>
+                  難易度 {loaded.difficulty}
+                </span>
+              )}
+            </>
           )
         )}
         {reviewVideoRoute !== null && (
@@ -287,6 +308,7 @@ export function ExerciseScreen({ lessonId }: { lessonId: string }) {
           lessonLabel={lessonLabel}
           chapter={chip}
           next={next}
+          generated={generated}
           leaveRef={leaveRef}
         />
       ) : state.state === "failed" ? (
@@ -315,6 +337,7 @@ function ExerciseWorkspace({
   lessonLabel,
   chapter,
   next,
+  generated,
   leaveRef,
 }: {
   lessonId: string;
@@ -323,6 +346,8 @@ function ExerciseWorkspace({
   chapter: ChipChapter | null;
   // 「次のレッスンへ」で開く画面と、ボタンに添える番号と名前。無いときは null で、ボタンを出さない。
   next: { route: Route; label: string } | null;
+  // 生成問題か。正解の後は、「レッスン一覧へ」「次のレッスンへ」の代わりに「生成問題一覧へ」を出す。
+  generated: boolean;
   // 画面の中のリンク・ボタン（左上のリンク、「動画を見直す」）で移るときの関数を、ここに差し込む。
   leaveRef: { current: ((route: Route) => void) | null };
 }) {
@@ -564,7 +589,9 @@ function ExerciseWorkspace({
     [],
   );
 
-  const goLessons = () => leave({ name: "lessons" });
+  const listLabel = generated ? "生成問題一覧へ" : "レッスン一覧へ";
+  const goLessons = () =>
+    leave(generated ? { name: "generated" } : { name: "lessons" });
   const goNext = () => {
     if (next !== null) {
       leave(next.route);
@@ -827,6 +854,7 @@ function ExerciseWorkspace({
 
       {passed !== null && (
         <SolvedBar
+          listLabel={listLabel}
           nextLabel={next?.label ?? null}
           leaving={leaving}
           onOpen={() => setPassOpen(true)}
@@ -836,6 +864,7 @@ function ExerciseWorkspace({
       )}
       {passed !== null && passOpen && (
         <PassModal
+          listLabel={listLabel}
           total={passed.result.total}
           lessonLabel={lessonLabel}
           chapter={chapter}
