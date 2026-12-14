@@ -44,6 +44,9 @@ beforeEach(() => {
         first_launch_completed: true,
       };
     }
+    if (command === "list_generated") {
+      return { items: [] };
+    }
     if (command === "get_app_version") {
       return { version: "0.1.0" };
     }
@@ -87,7 +90,7 @@ it("メニューで各画面に移り、選んでいる項目だけに aria-curr
   await screen.findByRole("heading", { level: 1 });
   const cases = [
     ["レッスン", "レッスン"],
-    ["問題生成", "生成問題一覧"],
+    ["問題生成", "生成問題"],
     ["設定", "設定"],
     ["ホーム", "すべてのレッスンを完了しました"],
   ] as const;
@@ -105,9 +108,13 @@ it("メニューで各画面に移り、選んでいる項目だけに aria-curr
   }
 });
 
-it("生成問題一覧は準備中と表示する", async () => {
+it("生成問題がないとき、生成問題一覧は「まだ生成した問題はありません」を表示する", async () => {
   render(<App />);
   await screen.findByRole("heading", { level: 1 });
   fireEvent.click(menu().getByRole("link", { name: "問題生成" }));
-  expect(screen.getByText("準備中")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", {
+      name: "まだ生成した問題はありません",
+    }),
+  ).toBeInTheDocument();
 });

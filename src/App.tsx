@@ -1,10 +1,10 @@
-import { Hourglass } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { AppHeader, BareHeader } from "./AppHeader";
 import { getSettings, updateSettings } from "./commands/settings";
 import type { Settings } from "./commands/settings";
 import { ExerciseScreen } from "./exercise/ExerciseScreen";
+import { GeneratedListScreen } from "./generation/GeneratedListScreen";
 import { GenerationSettingsScreen } from "./generation/GenerationSettingsScreen";
 import { JobsProvider } from "./jobs/JobsProvider";
 import { HomeScreen } from "./home/HomeScreen";
@@ -105,30 +105,10 @@ function Screen({ route }: { route: Route }) {
       // レッスンが変わったら、前のレッスンのコードと表示を残さないよう、状態を作り直す。
       return <ExerciseScreen key={route.lessonId} lessonId={route.lessonId} />;
     case "generated":
-      return <Placeholder title="生成問題一覧" preparing />;
+      return <GeneratedListScreen />;
     case "generationSettings":
       return <GenerationSettingsScreen initial={route.initial} />;
     case "settings":
       return <SettingsScreen />;
   }
-}
-
-function Placeholder({
-  title,
-  preparing = false,
-}: {
-  title: string;
-  preparing?: boolean;
-}) {
-  return (
-    <main className="app-main">
-      <div className="app-placeholder">
-        <Hourglass aria-hidden="true" size={18} strokeWidth={2.2} />
-        <h1 className="app-placeholder-title">{title}</h1>
-        <p className="app-placeholder-note">
-          {preparing ? "準備中" : "仮の画面"}
-        </p>
-      </div>
-    </main>
-  );
 }
