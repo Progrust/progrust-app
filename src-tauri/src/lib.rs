@@ -48,6 +48,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::environment::get_environment_status,
             commands::environment::redetect_tools,
             commands::environment::retry_crate_preparation,
+            commands::generation::delete_generated,
             commands::generation::get_generation_options,
             commands::generation::list_generated,
             commands::generation::request_generation,

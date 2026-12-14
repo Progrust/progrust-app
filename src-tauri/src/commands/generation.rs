@@ -10,6 +10,7 @@ use crate::analysis::read_analysis;
 use crate::content::ContentDir;
 use crate::environment::Environment;
 use crate::generation::GenerationSettings;
+use crate::generation::delete;
 use crate::generation::list::{GeneratedItem, generated_items};
 use crate::generation::options::{GenerationOptions, focus_weak_available};
 use crate::generation::request::check_settings;
@@ -128,6 +129,30 @@ fn request<R: Runtime>(
             Err(error.into())
         }
     }
+}
+
+/// 生成問題を削除する。`generated/{generation_id}/` と下書きを消し、その問題の generate ジョブ（状態によらない）と
+/// `failed` の記録ジョブを `jobs.json` から消す（`job_updated` は送らない）。generate ジョブが実行中なら、止めて
+/// （出力を保存しない）、`claude` と検証のビルドが止まるのを待ってから消す。学習記録・試行ログは消さない。
+///
+/// 生成問題が無いときは `not_found`。その生成問題の試行セッションの記録ジョブが `pending` か `running` のときは
+/// `invalid_state` で、何も消さない。止めたジョブが終わるのを待つので、async のコマンドにして、別のスレッドで行う
+/// （画面のスレッドを止めない）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn delete_generated<R: Runtime>(
+    app: AppHandle<R>,
+    generation_id: String,
+) -> Result<(), CommandError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let data_dir = app.state::<AppDataDir>();
+        Ok(delete::delete_generated(&app, &data_dir, &generation_id)?)
+    })
+    .await
+    .map_err(|error| CommandError {
+        code: ErrorCode::Internal,
+        message: "生成問題を削除できませんでした。".into(),
+        detail: Some(error.to_string()),
+    })?
 }
 
 fn invalid_argument(message: &str, detail: impl ToString) -> CommandError {

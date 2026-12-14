@@ -393,7 +393,10 @@ impl AppDataDir {
     }
 
     /// `jobs.json` を読んで `change` で変え、変わったときだけ書く。全体を [`UPDATE_LOCK`] の中で行う。
-    fn update_jobs<T>(&self, change: impl FnOnce(&mut JobsFile) -> T) -> Result<T, StorageError> {
+    pub(crate) fn update_jobs<T>(
+        &self,
+        change: impl FnOnce(&mut JobsFile) -> T,
+    ) -> Result<T, StorageError> {
         let _guard = lock_update();
         let mut file = self.read_jobs()?;
         let before = file.clone();

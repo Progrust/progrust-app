@@ -1,6 +1,7 @@
-//! コマンド `request_generation`・`list_generated`（spec/architecture/commands/generation.md）を、モックの実行環境と、
-//! 一時ディレクトリに作った教材・学習者データで確かめる。ジョブの実行の仕組みは始めないので、登録した generate
-//! ジョブは `pending` のまま残り、`claude` は呼ばれない。
+//! コマンド `request_generation`・`list_generated`・`delete_generated`（spec/architecture/commands/generation.md）を、
+//! モックの実行環境と、一時ディレクトリに作った教材・学習者データで確かめる。ジョブの実行の仕組みは始めないので、
+//! 登録した generate ジョブは `pending` のまま残り、`claude` は呼ばれない。実行中の generate ジョブを止める削除は
+//! `generate_job.rs` で確かめる。
 
 mod common;
 
@@ -146,6 +147,22 @@ impl Fixture {
             "request_generation",
             json!({ "settings": settings }),
         )
+    }
+
+    fn delete(&self, generation_id: &str) -> Result<Value, Value> {
+        invoke(
+            &self.window,
+            LOCAL_URL,
+            "delete_generated",
+            json!({ "generation_id": generation_id }),
+        )
+    }
+
+    /// `job_updated` が届かないことを確かめる。
+    fn assert_no_update(&self) {
+        if let Ok(job) = self.updates.recv_timeout(QUIET) {
+            panic!("job_updated が届いた: {job}");
+        }
     }
 
     fn list(&self) -> Vec<Value> {
@@ -451,4 +468,241 @@ fn without_generated_problems_the_list_is_empty() {
     let fixture = Fixture::new(true);
     assert_eq!(fixture.list(), Vec::<Value>::new());
     assert!(!fixture.data.path().join("generated").exists());
+}
+
+/// 生成問題を、依頼した日時 `requested_at` で作り、`status` にする。`ready` のときは `lesson.json` も書く。
+fn add_problem(fixture: &Fixture, requested_at: &str, status: GenerationStatus) -> String {
+    let data_dir = fixture.data_dir();
+    let settings = GenerationSettings {
+        focus_weak: false,
+        elements: vec![],
+        difficulty: 2,
+        message: String::new(),
+    };
+    let mut meta = data_dir
+        .create_generation(
+            settings,
+            DateTime::parse_from_rfc3339(requested_at).unwrap(),
+        )
+        .unwrap();
+    let id = meta.generation_id.clone();
+    if status != GenerationStatus::Generating {
+        meta.status = status;
+        data_dir
+            .write_json(format!("generated/{id}/meta.json"), &meta)
+            .unwrap();
+    }
+    if status == GenerationStatus::Ready {
+        write(
+            fixture.data.path(),
+            &format!("generated/{id}/lesson.json"),
+            "{}",
+        );
+        write(
+            fixture.data.path(),
+            &format!("generated/{id}/exercise/starter/src/main.rs"),
+            "fn main() {}\n",
+        );
+    }
+    id
+}
+
+/// 生成問題 `generation_id` の generate ジョブ。
+fn generate_job(job_id: &str, generation_id: &str, status: JobStatus) -> Job {
+    Job {
+        job_type: JobType::Generate,
+        session_id: None,
+        generation_id: Some(generation_id.into()),
+        ..record_job(job_id, "", status)
+    }
+}
+
+/// 生成問題 `generation_id` の試行セッションの ID。
+fn session_of(generation_id: &str) -> String {
+    format!("20261031T150000_gen-{generation_id}")
+}
+
+/// `root` の下のすべてのファイルの、`root` からの相対パスと中身。
+fn snapshot(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, files: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(root, &path, files);
+            } else {
+                let relative = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                files.insert(relative, fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut files = std::collections::BTreeMap::new();
+    walk(root, root, &mut files);
+    files
+}
+
+fn job_ids(jobs: &[Job]) -> Vec<&str> {
+    jobs.iter().map(|job| job.job_id.as_str()).collect()
+}
+
+/// 生成問題を削除すると、`generated/{generation_id}/` と下書きが消え、その問題の generate ジョブと `failed` の記録
+/// ジョブが `jobs.json` から消える。学習記録・分析ファイル・試行ログ（`records/`・`analysis/`・`attempts/`）は変わらない。
+/// ほかの生成問題とその下書き、ほかのジョブは残る。消したジョブの `job_updated` は届かない。
+#[test]
+fn deleting_a_problem_removes_its_files_and_jobs_but_keeps_records_analysis_and_attempts() {
+    let fixture = Fixture::new(true);
+    let root = fixture.data.path();
+    let id = add_problem(
+        &fixture,
+        "2026-10-31T14:00:00+09:00",
+        GenerationStatus::Ready,
+    );
+    let other = add_problem(
+        &fixture,
+        "2026-10-31T14:30:00+09:00",
+        GenerationStatus::Ready,
+    );
+    write(root, &format!("drafts/gen-{id}.json"), "{}");
+    write(root, &format!("drafts/gen-{other}.json"), "{}");
+    write(root, "drafts/ch04-04.json", "{}");
+    // 削除した問題の学習記録・分析・試行ログ。
+    write(root, &format!("records/2026-10-31_gen-{id}_01.md"), "記録");
+    write(root, "analysis/analysis.md", &analysis_file(ONE_ELEMENT));
+    write(root, "analysis/history/2026-10-31T150000.md", "旧版");
+    write(root, &format!("attempts/{}.json", session_of(&id)), "{}");
+    fixture.write_jobs(vec![
+        generate_job("job_1", &id, JobStatus::Done),
+        record_job("job_2", &session_of(&id), JobStatus::Done),
+        record_job("job_3", &session_of(&id), JobStatus::Failed),
+        Job {
+            job_type: JobType::Analysis,
+            session_id: None,
+            record_id: Some(format!("2026-10-31_gen-{id}_01")),
+            ..record_job("job_4", "", JobStatus::Failed)
+        },
+        generate_job("job_5", &other, JobStatus::Done),
+        record_job("job_6", &session_of(&other), JobStatus::Failed),
+    ]);
+    let kept = ["records", "analysis", "attempts"].map(|dir| snapshot(&root.join(dir)));
+
+    assert_eq!(fixture.delete(&id), Ok(Value::Null));
+
+    assert!(!root.join(format!("generated/{id}")).exists());
+    assert!(!root.join(format!("drafts/gen-{id}.json")).exists());
+    assert!(root.join(format!("generated/{other}/meta.json")).exists());
+    assert!(root.join(format!("drafts/gen-{other}.json")).exists());
+    assert!(root.join("drafts/ch04-04.json").exists());
+    assert_eq!(
+        ["records", "analysis", "attempts"].map(|dir| snapshot(&root.join(dir))),
+        kept
+    );
+    assert_eq!(
+        job_ids(&fixture.jobs()),
+        ["job_2", "job_4", "job_5", "job_6"]
+    );
+    fixture.assert_no_update();
+    let listed: Vec<Value> = fixture
+        .list()
+        .into_iter()
+        .map(|item| item["meta"]["generation_id"].clone())
+        .collect();
+    assert_eq!(listed, [json!(other)]);
+}
+
+/// 失敗した生成問題を削除すると、その `failed` の generate ジョブも消える。再実行を待つ（`pending`）generate ジョブの
+/// 生成中の問題を削除すると、その generate ジョブも消える。
+#[test]
+fn deleting_failed_and_waiting_problems_removes_their_generate_jobs() {
+    let fixture = Fixture::new(true);
+    let failed = add_problem(
+        &fixture,
+        "2026-10-31T14:00:00+09:00",
+        GenerationStatus::Failed,
+    );
+    let waiting = add_problem(
+        &fixture,
+        "2026-10-31T14:30:00+09:00",
+        GenerationStatus::Generating,
+    );
+    fixture.write_jobs(vec![
+        Job {
+            attempts: 4,
+            ..generate_job("job_1", &failed, JobStatus::Failed)
+        },
+        Job {
+            attempts: 1,
+            next_attempt_at: Some("2026-10-31T14:31:00+09:00".into()),
+            ..generate_job("job_2", &waiting, JobStatus::Pending)
+        },
+    ]);
+
+    assert_eq!(fixture.delete(&failed), Ok(Value::Null));
+    assert_eq!(job_ids(&fixture.jobs()), ["job_2"]);
+    assert_eq!(fixture.delete(&waiting), Ok(Value::Null));
+    assert_eq!(fixture.jobs(), Vec::<Job>::new());
+    assert_eq!(fixture.generated_entries(), Vec::<String>::new());
+    fixture.assert_no_update();
+}
+
+/// その生成問題の試行セッションの記録ジョブが `pending` か `running` の間は、削除は `invalid_state` になり、何も
+/// 消えない。記録ジョブが `failed` になれば削除でき、その記録ジョブも消える。
+#[test]
+fn a_problem_being_recorded_cannot_be_deleted_until_the_record_job_ends() {
+    let fixture = Fixture::new(true);
+    let root = fixture.data.path();
+    let id = add_problem(
+        &fixture,
+        "2026-10-31T14:00:00+09:00",
+        GenerationStatus::Ready,
+    );
+    write(root, &format!("drafts/gen-{id}.json"), "{}");
+
+    for status in [JobStatus::Pending, JobStatus::Running] {
+        let jobs = vec![
+            generate_job("job_1", &id, JobStatus::Done),
+            record_job("job_2", &session_of(&id), status),
+        ];
+        fixture.write_jobs(jobs.clone());
+        let before = snapshot(root);
+        let error = fixture.delete(&id).expect_err("失敗するはず");
+        assert_eq!(error["code"], "invalid_state", "{status:?}");
+        assert_eq!(snapshot(root), before, "{status:?}");
+        assert_eq!(fixture.jobs(), jobs);
+    }
+
+    fixture.write_jobs(vec![
+        generate_job("job_1", &id, JobStatus::Done),
+        record_job("job_2", &session_of(&id), JobStatus::Failed),
+    ]);
+    assert_eq!(fixture.delete(&id), Ok(Value::Null));
+    assert_eq!(fixture.jobs(), Vec::<Job>::new());
+    assert!(!root.join(format!("generated/{id}")).exists());
+    assert!(!root.join(format!("drafts/gen-{id}.json")).exists());
+    fixture.assert_no_update();
+}
+
+/// 無い生成問題（`generation_id` の形でない ID を含む）の削除は `not_found` になり、何も消えない。
+#[test]
+fn deleting_a_missing_problem_is_not_found() {
+    let fixture = Fixture::new(true);
+    let root = fixture.data.path();
+    let id = add_problem(
+        &fixture,
+        "2026-10-31T14:00:00+09:00",
+        GenerationStatus::Ready,
+    );
+    fixture.write_jobs(vec![generate_job("job_1", &id, JobStatus::Done)]);
+    let before = snapshot(root);
+    for missing in ["20261031T150000", "../generated", "", "gen-20261031T140000"] {
+        let error = fixture.delete(missing).expect_err("失敗するはず");
+        assert_eq!(error["code"], "not_found", "{missing}");
+    }
+    assert_eq!(snapshot(root), before);
+    fixture.assert_no_update();
 }

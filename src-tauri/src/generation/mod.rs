@@ -12,6 +12,8 @@
 //! - [`options`]: `get_generation_options` が返す、要素の一覧と習熟レベル、要素の初期値、難易度の初期値。
 //! - [`request`]: `request_generation` の生成設定の確かめ（要素・難易度・AI へのメッセージ・「苦手分野を中心にする」）。
 //! - [`list`]: `list_generated` が返す一覧の項目（`lesson.json` の要素と、記録ジョブが終わっていないかの `recording`）。
+//! - [`delete`]: `delete_generated` の生成問題の削除。生成中なら generate ジョブを止めて消し、記録ジョブが終わって
+//!   いなければ削除しない（ADR 0312、ADR 0313）。
 //! - [`job`]: generate ジョブを始めるときに `meta.json` を読み、生成中でなければ `claude` を呼ばずに終える結果を
 //!   決める部品と、起動時に、ジョブの無い生成中の問題を `failed` にする整え。
 //! - [`generate`]: generate ジョブの処理。問題を生成し、検証し、修正を最大 2 回依頼して、生成問題を `ready` か
@@ -21,6 +23,7 @@
 //! 直列化する。ファイルごとのロック（[`crate::storage`]）だけでは、読んでから書くまでの間に、ほかのスレッドが
 //! 書き換えるのを防げないからである。
 
+pub mod delete;
 pub mod generate;
 pub mod id;
 pub mod input;

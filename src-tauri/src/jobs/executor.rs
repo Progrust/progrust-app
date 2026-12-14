@@ -8,7 +8,9 @@
 //!   無い間は待つ。
 //! - `claude` が見つからない間は、ジョブを選ばない（`pending` のまま残し、`attempts` を増やさない）。
 //! - 実行中のジョブは、[`JobExecutor::stop_running_job`] で止められる。処理が [`JobContext::run_claude`] で呼んだ
-//!   `claude` を止め、プロセスが終わり、止めたジョブを `pending` に戻すか消してから戻る。
+//!   `claude` を止め、プロセスが終わり、止めたジョブを `pending` に戻すか消してから戻る。種類で絞って止める
+//!   [`JobExecutor::stop_running_job_of`]（リセット）と、生成問題で絞って止める
+//!   [`JobExecutor::stop_running_generate_job`]（生成問題の削除。ADR 0312）もある。
 //! - [`JobExecutor::pause`] の戻り値を持つ間は、新しいジョブを選ばない（リセットで、止めてから消し終えるまで。
 //!   spec/screens/settings-screen.md「リセット操作」）。戻り値を捨てると、実行のスレッドを起こして、続ける。
 //! - アプリの終了では、[`stop_jobs_on_exit`] で、実行中の `claude` を止める。ジョブは `running` のまま残す（次の起動の
@@ -139,6 +141,8 @@ struct Running {
     run: u64,
     job_id: String,
     job_type: JobType,
+    /// generate ジョブの対象の生成問題。ほかの種類は `None`。
+    generation_id: Option<String>,
     /// 止めると決めた理由。止めていなければ `None`。
     stop: Option<StopRequest>,
     /// 処理がいま呼んでいる `claude` を止めるもの。呼んでいなければ `None`。
@@ -235,11 +239,34 @@ impl JobExecutor {
         types: &[JobType],
         disposition: StopDisposition,
     ) -> Option<String> {
+        self.stop_running_job_if(|running| types.contains(&running.job_type), disposition)
+    }
+
+    /// 実行中のジョブが、生成問題 `generation_id` の generate ジョブのときだけ、[`JobExecutor::stop_running_job`] と
+    /// 同じように止める（生成問題の削除。ADR 0312）。止めたジョブの ID を返す。実行中のジョブが無いか、ほかのジョブの
+    /// ときは、何もせずに `None` を返す。ほかの生成問題の generate ジョブは止めない。
+    pub fn stop_running_generate_job(
+        &self,
+        generation_id: &str,
+        disposition: StopDisposition,
+    ) -> Option<String> {
+        self.stop_running_job_if(
+            |running| {
+                running.job_type == JobType::Generate
+                    && running.generation_id.as_deref() == Some(generation_id)
+            },
+            disposition,
+        )
+    }
+
+    /// 実行中のジョブが `matches` に当てはまるときだけ止める。見るのと止めると決めるのを、1 回のロックの間に行う。
+    fn stop_running_job_if(
+        &self,
+        matches: impl Fn(&Running) -> bool,
+        disposition: StopDisposition,
+    ) -> Option<String> {
         let mut state = self.lock();
-        let running = state
-            .running
-            .as_mut()
-            .filter(|running| types.contains(&running.job_type))?;
+        let running = state.running.as_mut().filter(|running| matches(running))?;
         let (run, job_id) = (running.run, running.job_id.clone());
         if running.stop.is_none() {
             running.stop = Some(StopRequest::Stop(disposition));
@@ -588,6 +615,7 @@ fn round<R: Runtime>(
                     run: state.last_run,
                     job_id: job.job_id.clone(),
                     job_type: job.job_type,
+                    generation_id: job.generation_id.clone(),
                     stop: None,
                     canceller: None,
                 });

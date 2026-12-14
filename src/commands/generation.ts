@@ -91,6 +91,13 @@ export function listGenerated(): Promise<GeneratedList> {
   return invoke<GeneratedList>("list_generated");
 }
 
+// 生成問題を削除する（確認ダイアログの後に呼ぶ）。生成中なら生成を止めてから消す。生成問題が無いときは not_found、
+// その問題の学習記録を作っている間（recording が true）は invalid_state で拒否される。消えたジョブの job_updated は
+// 届かないので、成功して戻ったら listJobs を呼び直す。
+export function deleteGenerated(generationId: string): Promise<null> {
+  return invoke<null>("delete_generated", { generation_id: generationId });
+}
+
 // 生成を依頼する。設定が条件を満たさないときは invalid_argument、claude が見つからないときは claude_unavailable で
 // 拒否される。生成の経過と完了は、generate ジョブの job_updated で届く。
 export function requestGeneration(
