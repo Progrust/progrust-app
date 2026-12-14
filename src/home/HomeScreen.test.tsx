@@ -296,7 +296,7 @@ it("次にやるべきレッスンが無いときは、章の色を使わない�
     }),
   ).toBeInTheDocument();
   fireEvent.click(within(hero).getByRole("button", { name: "問題を生成する" }));
-  expect(navigate).toHaveBeenLastCalledWith({ name: "generated" });
+  expect(navigate).toHaveBeenLastCalledWith({ name: "generationSettings" });
 });
 
 afterEach(() => {
@@ -515,7 +515,7 @@ it("分析ファイルを読み込めないときは、案内と設定画面を�
 });
 
 it("ok のとき、総評を Markdown で表示し、気をつけたい要素と学習ペースを表示する", () => {
-  renderWithAnalysis(
+  const navigate = renderWithAnalysis(
     okAnalysis({
       weak_elements: [element("a", "ch4", 1), element("b", "ch5", 2)],
       regressed_elements: [element("c", "ch3", 3)],
@@ -538,7 +538,11 @@ it("ok のとき、総評を Markdown で表示し、気をつけたい要素と
   );
   expect(rows[0]?.querySelector(".pg-element-note--weak")).not.toBeNull();
   expect(rows[1]?.querySelector(".pg-element-note--unsure")).not.toBeNull();
-  expect(within(rows[0]!).queryByRole("link")).toBeNull();
+  fireEvent.click(within(rows[1]!).getByRole("link"));
+  expect(navigate).toHaveBeenLastCalledWith({
+    name: "generationSettings",
+    initial: { elements: ["b"] },
+  });
   expect(screen.queryByRole("region", { name: "学習の分析" })).toBeNull();
 });
 

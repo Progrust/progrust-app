@@ -87,11 +87,6 @@
   list-style: none;
 }
 
-/* 要素は押せない（生成設定画面は M7 で足す）ので、押せる見た目の下線を付けない。 */
-.pgx-elements .pg-element:hover > span:nth-child(2) {
-  text-decoration: none;
-}
-
 .pgx-element-notes {
   display: inline-flex;
   gap: var(--space-8);
