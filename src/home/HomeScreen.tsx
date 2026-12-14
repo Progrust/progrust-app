@@ -105,7 +105,7 @@ export function Home({
         <button
           type="button"
           className="pg-btn pg-btn--accent pg-btn--xl"
-          onClick={() => navigate({ name: "generated" })}
+          onClick={() => navigate({ name: "generationSettings" })}
         >
           問題を生成する
         </button>
@@ -351,6 +351,7 @@ function AttentionPanel({
   analysis: Dashboard["analysis"];
   numbered: ReturnType<typeof numberChapters>;
 }) {
+  const { navigate } = useNavigation();
   const rows = attentionRows(analysis);
   const lastRowStart = Math.floor((rows.length - 1) / 2) * 2;
   return (
@@ -369,28 +370,41 @@ function AttentionPanel({
               (item) => item.chapter.id === element.chapter_id,
             );
             return (
-              <li
-                key={element.id}
-                className="pg-element"
-                style={index >= lastRowStart ? { borderBottom: 0 } : undefined}
-              >
-                <span
-                  className="pg-badge"
-                  data-chapter={
-                    chapter === undefined ? undefined : chapter.color
+              <li key={element.id}>
+                <a
+                  className="pg-element"
+                  href="#"
+                  style={
+                    index >= lastRowStart ? { borderBottom: 0 } : undefined
                   }
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate({
+                      name: "generationSettings",
+                      initial: { elements: [element.id] },
+                    });
+                  }}
                 >
-                  {chapter === undefined ? "" : chapter.badge}
-                </span>
-                <span>{element.name}</span>
-                <span className="pgx-element-notes">
-                  {element.provisional && (
-                    <span className="pg-element-note">データ不足</span>
-                  )}
-                  <span className={`pg-element-note ${mark.className}`.trim()}>
-                    {mark.text}
+                  <span
+                    className="pg-badge"
+                    data-chapter={
+                      chapter === undefined ? undefined : chapter.color
+                    }
+                  >
+                    {chapter === undefined ? "" : chapter.badge}
                   </span>
-                </span>
+                  <span>{element.name}</span>
+                  <span className="pgx-element-notes">
+                    {element.provisional && (
+                      <span className="pg-element-note">データ不足</span>
+                    )}
+                    <span
+                      className={`pg-element-note ${mark.className}`.trim()}
+                    >
+                      {mark.text}
+                    </span>
+                  </span>
+                </a>
               </li>
             );
           })}
