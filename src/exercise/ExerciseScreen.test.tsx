@@ -180,6 +180,8 @@ type Options = {
   clang?: "found" | "not_found";
   // 開いたときに完了済みか。
   completed?: boolean;
+  // open_lesson の generated の難易度。あれば生成問題として返す。
+  difficulty?: number;
   // get_passed_code の戻り値。無いときは not_found で拒否する。
   passedCode?: {
     session_id: string;
@@ -208,9 +210,11 @@ function mockCommands(calls: Calls, options: Options = {}) {
         return {
           lesson: {
             id: lessonId,
-            chapter: owner?.id ?? "ch04",
+            ...(options.kind === "generated"
+              ? {}
+              : { chapter: owner?.id ?? "ch04" }),
             kind: options.kind ?? "lesson",
-            title,
+            title: options.kind === "generated" ? "在庫リストの集計" : title,
             primary_elements: [],
             secondary_elements: [],
             ...(options.layout === undefined
@@ -252,7 +256,28 @@ function mockCommands(calls: Calls, options: Options = {}) {
                   last_passed_session_id: "s0",
                 }
               : null,
-          generated: null,
+          generated:
+            options.difficulty === undefined
+              ? null
+              : {
+                  schema_version: 1,
+                  generation_id: lessonId.replace(/^gen-/, ""),
+                  status: "ready",
+                  settings: {
+                    focus_weak: false,
+                    elements: [],
+                    difficulty: options.difficulty,
+                    message: "",
+                  },
+                  created_at: "2026-12-01T00:00:00+09:00",
+                  ready_at: "2026-12-01T00:01:00+09:00",
+                  title: "在庫リストの集計",
+                  summary: null,
+                  error: null,
+                  completion_count: 0,
+                  last_completed_at: null,
+                  last_passed_session_id: null,
+                },
           draft:
             files === undefined
               ? null
@@ -1482,6 +1507,68 @@ describe("判定結果と正解", () => {
       await flush();
       expect(commands(calls, "end_session")).toEqual([]);
     });
+  });
+
+  describe("生成問題", () => {
+    const GEN = "gen-20261201-0001";
+    const genOptions = { kind: "generated", difficulty: 3 } as const;
+
+    it("章カラーを付けず（墨色）、「生成問題」のタグ・タイトル・難易度を出し、「動画を見直す」を出さない", async () => {
+      const { container } = setup(GEN, genOptions);
+      await editor();
+      expect(container.querySelector("main")).not.toHaveAttribute(
+        "data-chapter",
+      );
+      expect(container.querySelector(".pg-chip")).toBeNull();
+      expect(container.querySelector(".pg-tag")).toHaveTextContent("生成問題");
+      expect(container.querySelector(".pg-context-title")).toHaveTextContent(
+        "在庫リストの集計",
+      );
+      expect(container.querySelector(".pg-diff")).toHaveTextContent("難易度 3");
+      expect(
+        container.querySelectorAll(".pg-diff .pg-meter i.on"),
+      ).toHaveLength(3);
+      expect(screen.queryByRole("button", { name: "動画を見直す" })).toBeNull();
+    });
+
+    it("左上のリンクは「生成問題一覧」で、生成問題一覧に移る", async () => {
+      const { navigate } = setup(GEN, genOptions);
+      await editor();
+      expect(screen.queryByRole("link", { name: "レッスン一覧" })).toBeNull();
+      fireEvent.click(screen.getByRole("link", { name: "生成問題一覧" }));
+      expect(navigate).toHaveBeenCalledWith({ name: "generated" });
+    });
+
+    it.each(["モーダル", "帯"])(
+      "正解すると、%sに「生成問題一覧へ」だけを出し、押すと end_session の後に生成問題一覧に移る",
+      async (place) => {
+        const { calls, navigate } = setup(GEN, genOptions);
+        await editor();
+        await submit(calls, PASSED);
+        if (place === "帯") {
+          fireEvent.click(
+            within(passDialog()).getAllByRole("button", {
+              name: "閉じてコードを見る",
+            })[1],
+          );
+        }
+        const target = place === "帯" ? solvedBar() : passDialog();
+        expect(
+          within(target).queryByRole("button", { name: "レッスン一覧へ" }),
+        ).toBeNull();
+        expect(
+          within(target).queryByRole("button", { name: /次のレッスンへ/ }),
+        ).toBeNull();
+        await act(async () => {
+          fireEvent.click(
+            within(target).getByRole("button", { name: "生成問題一覧へ" }),
+          );
+        });
+        await flush();
+        expect(commands(calls, "end_session")).toEqual([{ lesson_id: GEN }]);
+        expect(navigate).toHaveBeenCalledWith({ name: "generated" });
+      },
+    );
   });
 });
 

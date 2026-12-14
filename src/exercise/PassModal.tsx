@@ -26,6 +26,8 @@ const TABS: { id: PassTab; label: string }[] = [
 ];
 
 export type PassModalProps = {
+  // 一覧へ戻るボタンの名前。レッスンは「レッスン一覧へ」、生成問題は「生成問題一覧へ」。
+  listLabel: string;
   // 通ったテストケースの数。
   total: number;
   // 「4-4 所有権のムーブ」のようなレッスンの番号と名前。
@@ -54,6 +56,7 @@ export type PassModalProps = {
 };
 
 export function PassModal({
+  listLabel,
   total,
   lessonLabel,
   chapter,
@@ -189,7 +192,7 @@ export function PassModal({
             disabled={leaving}
             onClick={onLessons}
           >
-            レッスン一覧へ
+            {listLabel}
           </button>
           {nextLabel !== null && (
             <button
