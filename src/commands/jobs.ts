@@ -58,7 +58,7 @@ export function listJobs(): Promise<JobList> {
 
 // failed のジョブを再実行する（設定画面の「失敗したジョブ」の再実行ボタン）。pending に戻り、attempts が 0、
 // next_attempt_at が null になった後のジョブで解決する。job_updated も届く。ジョブが無いときは not_found、
-// failed でないときは invalid_state で拒否される。
+// failed でないときと、type が generate のときは invalid_state で拒否される。
 export function retryJob(jobId: string): Promise<Job> {
   return invoke<Job>("retry_job", { job_id: jobId });
 }

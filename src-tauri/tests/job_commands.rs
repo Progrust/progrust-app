@@ -320,6 +320,35 @@ fn retry_job_rejects_missing_and_not_failed_jobs() {
     fixture.assert_no_update();
 }
 
+/// `retry_job` は、`failed` でも `generate` のジョブなら `invalid_state` を返し、ジョブを変えない（ADR 0310）。
+#[test]
+fn retry_job_rejects_failed_generate_jobs() {
+    let fixture = Fixture::bare();
+    let data_dir = fixture.data_dir();
+    let job = data_dir
+        .register_generate_job("20261031T133100", at(START))
+        .unwrap()
+        .job;
+    let picked = data_dir
+        .pick_next_job(at(START), &[JobType::Generate])
+        .unwrap()
+        .unwrap();
+    assert_eq!(picked.job_id, job.job_id);
+    data_dir
+        .fail_job_without_retry(&job.job_id, JobFailure::other("失敗"), at(START))
+        .unwrap()
+        .unwrap();
+    let failed = fixture.job(&job.job_id);
+    assert_eq!(failed.status, JobStatus::Failed);
+
+    let rejected = fixture
+        .invoke("retry_job", json!({ "job_id": job.job_id }))
+        .unwrap_err();
+    assert_eq!(rejected["code"], "invalid_state");
+    assert_eq!(fixture.job(&job.job_id), failed);
+    fixture.assert_no_update();
+}
+
 /// ジョブはバックグラウンドで 1 件ずつ実行される。時間のかかる処理の間も、`list_jobs` はすぐに返る。登録と状態の
 /// 変化のたびに `job_updated` が届く。
 #[test]

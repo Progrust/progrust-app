@@ -1,6 +1,9 @@
 // ジョブの一覧を持つ（アプリ全体で 1 つ）。最初に list_jobs で読み、job_updated で更新する。
-// ジョブが再実行しても失敗して failed になったら、トーストで知らせる
-// （documents/spec/screens/notifications.md）。成功は通知しない。
+// job_updated から、どの画面にいてもトーストで知らせる（documents/spec/screens/notifications.md、
+// documents/spec/architecture/commands/jobs.md「イベント」）。
+// - generate のジョブが done になったら問題生成の完了、failed になったら問題生成の失敗を知らせる。generate の
+//   ジョブの失敗では、ジョブの失敗のトーストを出さない（ADR 0310）。
+// - ほかのジョブは、再実行しても失敗して failed になったら知らせる。成功は通知しない。
 import {
   createContext,
   useCallback,
@@ -11,11 +14,17 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { listGenerated } from "../commands/generation";
+import type { GenerationMeta } from "../commands/generation";
 import { listJobs, listenJobUpdated } from "../commands/jobs";
 import type { Job } from "../commands/jobs";
+import {
+  generationDoneToast,
+  generationFailedToast,
+  jobFailedToast,
+} from "../notifications/jobToasts";
 import { useToasts } from "../notifications/Toasts";
 import { useNavigation } from "../router";
-import { jobFailureMessage, jobTypeName } from "./jobText";
 
 type Jobs = {
   // 登録の古い順。
@@ -47,27 +56,53 @@ function isNewer(a: Job, b: Job): boolean {
   return Date.parse(a.updated_at) > Date.parse(b.updated_at);
 }
 
+// 生成問題 generationId の meta.json を、生成問題一覧から探す。無いときと、読めなかったときは null。
+async function findGenerationMeta(
+  generationId: string | null,
+): Promise<GenerationMeta | null> {
+  if (generationId === null) {
+    return null;
+  }
+  try {
+    const list = await listGenerated();
+    return (
+      list.items.find((item) => item.meta.generation_id === generationId)
+        ?.meta ?? null
+    );
+  } catch (error) {
+    console.error("list_generated に失敗した", error);
+    return null;
+  }
+}
+
 export function JobsProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const { showToast } = useToasts();
   const { navigate } = useNavigation();
-  // 最後に見たジョブの状態。failed への変わり目だけトーストを出すために使う。
+  // 最後に見たジョブの状態。done・failed への変わり目だけトーストを出すために使う。
   const lastStatus = useRef(new Map<string, Job["status"]>());
   const loaded = useRef(false);
   const notify = useCallback(
-    (job: Job) => {
-      showToast({
-        kind: "ng",
-        title: `${jobTypeName(job.type)}に失敗しました`,
-        body: [job.target_title, jobFailureMessage(job.last_error)]
-          .filter((part) => part !== null)
-          .join("："),
-        action: {
-          label: "設定を開く",
-          onClick: () => {
-            navigate({ name: "settings" });
-          },
-        },
+    (job: Job, before: Job["status"] | undefined) => {
+      if (job.status === before) {
+        return;
+      }
+      if (job.type !== "generate") {
+        if (job.status === "failed") {
+          showToast(jobFailedToast(job, navigate));
+        }
+        return;
+      }
+      if (job.status !== "done" && job.status !== "failed") {
+        return;
+      }
+      // 難易度と失敗の理由は meta.json にあるので、生成問題一覧から読む。読めなくても、トーストは出す。
+      void findGenerationMeta(job.generation_id).then((meta) => {
+        showToast(
+          job.status === "done"
+            ? generationDoneToast(job, meta, navigate)
+            : generationFailedToast(job, meta, navigate),
+        );
       });
     },
     [showToast, navigate],
@@ -117,9 +152,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
           const before = lastStatus.current.get(job.job_id);
           lastStatus.current.set(job.job_id, job.status);
           setJobs((current) => upsert(current, job));
-          if (job.status === "failed" && before !== "failed") {
-            notify(job);
-          }
+          notify(job, before);
         });
         if (cancelled) {
           unlisten();

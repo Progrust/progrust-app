@@ -755,6 +755,42 @@ fn retrying_a_missing_or_not_failed_job_is_an_error() {
 }
 
 #[test]
+fn retrying_a_generate_job_is_an_error_whatever_its_status() {
+    let (_temp, dir) = new_dir();
+    let stamp = "2026-10-31T13:00:00+09:00";
+    let mut failed = seeded(
+        "generate-failed",
+        JobType::Generate,
+        JobStatus::Failed,
+        stamp,
+    );
+    failed.attempts = 4;
+    failed.last_error = Some(JobFailure::other("失敗"));
+    let jobs = vec![
+        failed,
+        seeded(
+            "generate-pending",
+            JobType::Generate,
+            JobStatus::Pending,
+            stamp,
+        ),
+        seeded("generate-done", JobType::Generate, JobStatus::Done, stamp),
+    ];
+    write_jobs(&dir, jobs.clone());
+    for job in &jobs {
+        assert!(
+            matches!(
+                dir.retry_failed_job(&job.job_id, t0()),
+                Err(RetryJobError::Generate)
+            ),
+            "{}",
+            job.job_id
+        );
+    }
+    assert_eq!(dir.read_jobs().unwrap().jobs, jobs);
+}
+
+#[test]
 fn retry_errors_become_not_found_and_invalid_state() {
     assert_eq!(
         CommandError::from(RetryJobError::NotFound).code,
@@ -762,6 +798,10 @@ fn retry_errors_become_not_found_and_invalid_state() {
     );
     assert_eq!(
         CommandError::from(RetryJobError::NotFailed).code,
+        ErrorCode::InvalidState
+    );
+    assert_eq!(
+        CommandError::from(RetryJobError::Generate).code,
         ErrorCode::InvalidState
     );
     let storage = StorageError::InvalidPath {
