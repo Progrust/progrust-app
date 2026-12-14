@@ -198,6 +198,32 @@ it("失敗したジョブの再実行ボタンで retry_job が呼ばれ、ジ�
   });
 });
 
+it("失敗したジョブに、generate のジョブを出さず、件数にも数えない", async () => {
+  jobs = [
+    job({ job_id: "job-1" }),
+    job({
+      job_id: "gen-1",
+      type: "generate",
+      session_id: null,
+      generation_id: "20261213T100000",
+      target_title: null,
+      last_error: { category: "invalid_output", detail: null },
+    }),
+  ];
+  renderSettings();
+  const section = await dataSection();
+  const list = await screen.findByRole("list", { name: "失敗したジョブ" });
+  const items = within(list).getAllByRole("listitem");
+  expect(items).toHaveLength(1);
+  expect(items[0]).toHaveTextContent("学習記録の作成 ・ 所有権のムーブ");
+  expect(list).not.toHaveTextContent("問題の生成");
+  expect(
+    section
+      .getByRole("heading", { name: "失敗したジョブ" })
+      .closest(".pg-settings-row"),
+  ).toHaveTextContent("1 件");
+});
+
 it("「その他」の失敗の詳細は、折りたたんで表示する", async () => {
   jobs = [
     job({ last_error: { category: "other", detail: "boom: something broke" } }),

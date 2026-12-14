@@ -3,7 +3,12 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../App";
+import type { GeneratedItem } from "../commands/generation";
 import type { Job } from "../commands/jobs";
+import { ToastProvider } from "../notifications/Toasts";
+import { NavigationContext } from "../router";
+import type { Route } from "../router";
+import { JobsProvider } from "./JobsProvider";
 
 // jsdom では Monaco を読み込めないので、演習画面のエディタを置き換える。
 vi.mock("../editor", () => ({
@@ -30,14 +35,68 @@ function job(overrides: Partial<Job>): Job {
   };
 }
 
+// 生成問題 generationId の一覧の 1 件。
+function generated(
+  generationId: string,
+  patch: Partial<GeneratedItem["meta"]>,
+): GeneratedItem {
+  return {
+    meta: {
+      schema_version: 1,
+      generation_id: generationId,
+      status: "ready",
+      settings: {
+        focus_weak: false,
+        elements: ["a.one"],
+        difficulty: 2,
+        message: "",
+      },
+      created_at: "2026-12-13T10:00:00+09:00",
+      ready_at: "2026-12-13T10:05:00+09:00",
+      title: "在庫リストの集計",
+      summary: "概要",
+      error: null,
+      completion_count: 0,
+      last_completed_at: null,
+      last_passed_session_id: null,
+      ...patch,
+    },
+    primary_elements: null,
+    secondary_elements: null,
+    recording: false,
+  };
+}
+
+// generate のジョブ。
+function generateJob(overrides: Partial<Job>): Job {
+  return job({
+    job_id: "gen-job-1",
+    type: "generate",
+    session_id: null,
+    generation_id: "20261213T100000",
+    target_title: null,
+    ...overrides,
+  });
+}
+
 let initialJobs: Job[] = [];
+let generatedItems: GeneratedItem[] = [];
+let generatedError = false;
 
 beforeEach(() => {
   initialJobs = [];
+  generatedItems = [];
+  generatedError = false;
   mockIPC(
     (command) => {
       if (command === "list_jobs") {
         return { jobs: initialJobs };
+      }
+      if (command === "list_generated") {
+        if (generatedError) {
+          return Promise.reject(new Error("読めない"));
+        }
+        return { items: generatedItems };
       }
       if (command === "get_app_version") {
         return { version: "0.1.0" };
@@ -265,4 +324,143 @@ it("同じジョブの failed の更新が続いても、トーストは 1 つ�
   );
   await send({ ...failed, updated_at: "2026-12-13T10:03:00+09:00" });
   expect(screen.getAllByRole("alert")).toHaveLength(2);
+});
+
+// ---- 問題生成の完了・失敗 ----
+
+// トーストが出るのを待つ（generate のジョブのトーストは、list_generated を読んでから出る）。
+async function findToast(role: "status" | "alert") {
+  return within(await screen.findByRole(role));
+}
+
+it("generate のジョブが done になると、ホーム以外の画面でも、タイトルと難易度を書いた完了のトーストが出る", async () => {
+  generatedItems = [generated("20261213T100000", {})];
+  await renderApp();
+  fireEvent.click(screen.getByRole("link", { name: "レッスン" }));
+  await send(generateJob({ status: "running" }));
+  await send(generateJob({ status: "done", target_title: "在庫リストの集計" }));
+  const toast = await findToast("status");
+  expect(toast.getByText("問題を生成しました")).toBeInTheDocument();
+  expect(
+    toast.getByText(
+      "「在庫リストの集計」（難易度 2）が生成問題一覧に増えました。",
+    ),
+  ).toBeInTheDocument();
+  expect(toast.getByRole("button", { name: "開く" })).toBeInTheDocument();
+  // 同じ done の更新が続いても、トーストは 1 つだけ。
+  await send(
+    generateJob({
+      status: "done",
+      target_title: "在庫リストの集計",
+      updated_at: "2026-12-13T10:01:00+09:00",
+    }),
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("生成問題一覧を読めなくても、完了のトーストはジョブの対象の名前で出る", async () => {
+  generatedError = true;
+  await renderApp();
+  await send(generateJob({ status: "done", target_title: "在庫リストの集計" }));
+  const toast = await findToast("status");
+  expect(
+    toast.getByText("「在庫リストの集計」が生成問題一覧に増えました。"),
+  ).toBeInTheDocument();
+});
+
+it("generate のジョブが failed になると、問題生成の失敗のトーストが 1 つだけ出て、ジョブの失敗のトーストは出ない", async () => {
+  generatedItems = [
+    generated("20261213T100000", {
+      status: "failed",
+      title: null,
+      summary: null,
+      ready_at: null,
+      error: "生成した問題が検証に通りませんでした",
+    }),
+  ];
+  await renderApp();
+  fireEvent.click(screen.getByRole("link", { name: "設定" }));
+  await send(generateJob({ status: "running" }));
+  await send(
+    generateJob({
+      status: "failed",
+      attempts: 4,
+      last_error: { category: "invalid_output", detail: null },
+    }),
+  );
+  const toast = await findToast("alert");
+  expect(toast.getByText("問題を生成できませんでした")).toBeInTheDocument();
+  expect(
+    toast.getByText("生成した問題が検証に通りませんでした"),
+  ).toBeInTheDocument();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.queryByText("問題の生成に失敗しました")).toBeNull();
+  expect(screen.queryByRole("button", { name: "設定を開く" })).toBeNull();
+  // 「一覧を開く」で、生成問題一覧に移る。
+  fireEvent.click(toast.getByRole("button", { name: "一覧を開く" }));
+  expect(
+    await screen.findByRole("heading", { name: "生成問題" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("生成問題が一覧に無いときは、失敗のトーストの本文をジョブの失敗の分類の文にする", async () => {
+  await renderApp();
+  await send(
+    generateJob({
+      status: "failed",
+      last_error: { category: "rate_limited", detail: null },
+    }),
+  );
+  const toast = await findToast("alert");
+  expect(toast.getByText("問題を生成できませんでした")).toBeInTheDocument();
+  expect(
+    toast.getByText(
+      "Claude の利用上限に達しました。時間をおいて再試行してください",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("読み込む前から done・failed の generate のジョブは、トーストに出さない", async () => {
+  initialJobs = [
+    generateJob({ job_id: "a", status: "done" }),
+    generateJob({
+      job_id: "b",
+      status: "failed",
+      last_error: { category: "timeout", detail: null },
+    }),
+  ];
+  await renderApp();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("完了のトーストの「開く」で、生成問題の演習画面を gen-{generation_id} で開く", async () => {
+  generatedItems = [generated("20261213T100000", {})];
+  const navigate = vi.fn<(route: Route) => void>();
+  render(
+    <NavigationContext value={{ route: { name: "home" }, navigate }}>
+      <ToastProvider>
+        <JobsProvider>{null}</JobsProvider>
+      </ToastProvider>
+    </NavigationContext>,
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await send(generateJob({ status: "done", target_title: "在庫リストの集計" }));
+  const toast = await findToast("status");
+  fireEvent.click(toast.getByRole("button", { name: "開く" }));
+  expect(navigate).toHaveBeenCalledWith({
+    name: "exercise",
+    lessonId: "gen-20261213T100000",
+  });
+  expect(screen.queryByRole("status")).toBeNull();
 });

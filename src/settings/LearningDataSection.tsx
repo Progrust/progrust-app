@@ -68,7 +68,10 @@ export function LearningDataSection() {
     loadRecords();
   }, [loadRecords]);
 
-  const failed = jobs.filter((job) => job.status === "failed");
+  // generate のジョブは出さない。生成の失敗は生成問題一覧で扱う（ADR 0310）。
+  const failed = jobs.filter(
+    (job) => job.status === "failed" && job.type !== "generate",
+  );
 
   const open = (target: OpenTarget, fileName: string | null, name: string) => {
     setNotice(null);

@@ -33,7 +33,8 @@ pub fn list_jobs(
 }
 
 /// `failed` のジョブを `pending` に戻し（`attempts` を `0`、`next_attempt_at` を `null`）、再実行を受け付けた後の
-/// ジョブを返す。`job_updated` も送る。ジョブが無いときは `not_found`、`failed` でないときは `invalid_state`。
+/// ジョブを返す。`job_updated` も送る。ジョブが無いときは `not_found`、`failed` でないときと、`type` が `generate`
+/// のとき（生成の失敗は生成問題一覧で扱う。ADR 0310）は `invalid_state`。
 #[tauri::command(rename_all = "snake_case")]
 pub fn retry_job<R: Runtime>(app: AppHandle<R>, job_id: String) -> Result<JobView, CommandError> {
     let data_dir = app.state::<AppDataDir>();

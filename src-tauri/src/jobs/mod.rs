@@ -231,6 +231,9 @@ pub enum RetryJobError {
     NotFound,
     /// ジョブの状態が `failed` でない（コマンドのエラー `invalid_state`）。
     NotFailed,
+    /// ジョブの種類が `generate`（コマンドのエラー `invalid_state`）。生成の失敗は生成問題一覧で扱い、手動の再実行の
+    /// 対象にしない（spec/claude-integration/job-queue.md「手動の再実行」、ADR 0310）。
+    Generate,
     /// `jobs.json` の読み書きに失敗した。
     Storage(StorageError),
 }
@@ -246,6 +249,7 @@ impl fmt::Display for RetryJobError {
         match self {
             Self::NotFound => write!(f, "ジョブが無い"),
             Self::NotFailed => write!(f, "ジョブの状態が failed でない"),
+            Self::Generate => write!(f, "generate のジョブは再実行しない"),
             Self::Storage(error) => write!(f, "{error}"),
         }
     }
@@ -255,7 +259,7 @@ impl std::error::Error for RetryJobError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Storage(error) => Some(error),
-            Self::NotFound | Self::NotFailed => None,
+            Self::NotFound | Self::NotFailed | Self::Generate => None,
         }
     }
 }
@@ -271,6 +275,13 @@ impl From<RetryJobError> for CommandError {
             RetryJobError::NotFailed => CommandError {
                 code: ErrorCode::InvalidState,
                 message: "失敗したジョブだけを再実行できます。".into(),
+                detail: None,
+            },
+            RetryJobError::Generate => CommandError {
+                code: ErrorCode::InvalidState,
+                message:
+                    "問題の生成は再実行できません。生成問題一覧の「再生成」で作り直してください。"
+                        .into(),
                 detail: None,
             },
             RetryJobError::Storage(error) => error.into(),
@@ -632,6 +643,7 @@ impl AppDataDir {
 
     /// 手動の再実行（`retry_job`）。`failed` のジョブ `job_id` を `pending` に戻し、`attempts` を `0`、
     /// `next_attempt_at` を `null` にして返す。`last_error` は残す（最後に失敗したときのエラー）。
+    /// `generate` のジョブは、状態によらず [`RetryJobError::Generate`] にし、変えない（ADR 0310）。
     pub fn retry_failed_job(
         &self,
         job_id: &str,
@@ -639,6 +651,9 @@ impl AppDataDir {
     ) -> Result<Job, RetryJobError> {
         self.update_jobs(|file| {
             let job = file.find_mut(job_id).ok_or(RetryJobError::NotFound)?;
+            if job.job_type == JobType::Generate {
+                return Err(RetryJobError::Generate);
+            }
             if job.status != JobStatus::Failed {
                 return Err(RetryJobError::NotFailed);
             }
