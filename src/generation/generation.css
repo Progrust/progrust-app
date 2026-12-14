@@ -1,0 +1,73 @@
+/* 生成設定画面の配置（design-system/ui-design/styles/app.css の配置に合わせる）。 */
+.gen-wrap {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-28) var(--space-28) 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.gen-head-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gen-back {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gen-head h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.gen-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+
+.gen-count-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.gen-clear {
+  margin-left: auto;
+}
+
+.gen-unreadable {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gen-seg {
+  align-self: flex-start;
+}
+
+.gen-msg-count {
+  text-align: right;
+}
+
+.gen-foot-note {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.gen-tip {
+  top: calc(100% - 2px);
+  left: 18px;
+}
