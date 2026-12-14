@@ -5,7 +5,7 @@ use std::fs;
 use serde_json::json;
 
 use super::*;
-use crate::attempts::{ChatEvent, RunEvent, SubmitEvent};
+use crate::attempts::{ChatEvent, RunEvent, SessionKind, SubmitEvent};
 use crate::records::frontmatter::{self, Fields};
 use crate::records::{AiFields, Outcome, RecordKind, Severity, Stumble, write_record};
 
@@ -655,15 +655,11 @@ fn write(path: &std::path::Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// 教材・指示文・テンプレート・`records/` を読んで組み立てる。指示文とテンプレートは、ビルドスクリプトが写した
-/// もの（同梱するもの）を使う。
-#[test]
-fn build_reads_content_prompt_template_and_records() {
-    let temp = tempfile::tempdir().unwrap();
-    let content_root = temp.path().join("content");
+/// 教材 `content_root` に、`lessons` のレッスンを持つ章 1 つの `chapters.json` と、要素マスタ（[`master`]）を書く。
+fn write_content(content_root: &std::path::Path, lessons: &[&str]) {
     write(
         &content_root.join("chapters.json"),
-        &json!([{ "id": "ch04", "title": "所有権", "description": "説明", "lessons": ["ch04-04"] }])
+        &json!([{ "id": "ch04", "title": "所有権", "description": "説明", "lessons": lessons }])
             .to_string(),
     );
     let elements: Vec<serde_json::Value> = master()
@@ -680,6 +676,15 @@ fn build_reads_content_prompt_template_and_records() {
         &content_root.join("elements.json"),
         &serde_json::to_string(&elements).unwrap(),
     );
+}
+
+/// 教材・指示文・テンプレート・`records/` を読んで組み立てる。指示文とテンプレートは、ビルドスクリプトが写した
+/// もの（同梱するもの）を使う。
+#[test]
+fn build_reads_content_prompt_template_and_records() {
+    let temp = tempfile::tempdir().unwrap();
+    let content_root = temp.path().join("content");
+    write_content(&content_root, &["ch04-04"]);
     let lesson_dir = content_root.join("lessons/ch04-04");
     write(
         &lesson_dir.join("lesson.json"),
@@ -735,19 +740,143 @@ fn build_reads_content_prompt_template_and_records() {
     }
 }
 
+/// 生成問題 `generation_id` を、学習者データ `data_root` に `status` で書く。問題文・模範解答・隠しテストには、
+/// 確かめるための印を入れる。
+fn write_generated(data_root: &std::path::Path, generation_id: &str, status: &str) {
+    let dir = data_root.join(format!("generated/{generation_id}"));
+    write(
+        &dir.join("meta.json"),
+        &json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": status,
+            "settings": { "focus_weak": false, "elements": ["ownership.move"], "difficulty": 4, "message": "" },
+            "created_at": "2026-10-31T14:00:00+09:00",
+            "ready_at": "2026-10-31T14:02:00+09:00",
+            "title": "生成した問題",
+            "summary": "概要",
+            "error": null,
+            "completion_count": 1,
+            "last_completed_at": "2026-10-31T15:00:00+09:00",
+            "last_passed_session_id": format!("20261031T143000_gen-{generation_id}"),
+        })
+        .to_string(),
+    );
+    write(
+        &dir.join("lesson.json"),
+        &json!({
+            "id": format!("gen-{generation_id}"), "kind": "generated", "title": "生成した問題",
+            "summary": "概要", "primary_elements": ["ownership.move"], "secondary_elements": ["fn.basic"],
+            "exercise": {
+                "layout": "bin", "judge": { "mode": "test", "target": "src/main.rs" },
+                "dependencies": [], "readonly_files": [],
+                "case_labels": { "keeps_owner": "GENERATED_CASE_LABEL_MARKER" }
+            }
+        })
+        .to_string(),
+    );
+    write(
+        &dir.join("exercise/problem.md"),
+        "GENERATED_PROBLEM_MARKER\n",
+    );
+    write(&dir.join("exercise/explanation.md"), "解説\n");
+    write(
+        &dir.join("exercise/solution/src/main.rs"),
+        "fn main() { GENERATED_SOLUTION_MARKER(); }\n",
+    );
+    write(
+        &dir.join("exercise/judge_tests.rs"),
+        "#[test]\nfn keeps_owner() { GENERATED_JUDGE_MARKER(); }\n",
+    );
+}
+
+/// 生成問題の試行ログ（`kind: generated`、難易度 4）と、そのアプリ管理フィールド。
+fn generated_session(generation_id: &str) -> (AttemptLog, AppFields) {
+    let lesson_id = format!("gen-{generation_id}");
+    let mut log = session_log();
+    log.session_id = format!("20261031T143000_{lesson_id}");
+    log.lesson_id = lesson_id.clone();
+    log.kind = SessionKind::Generated;
+    log.difficulty = Some(4);
+    let mut app = app_fields();
+    app.record_id = format!("2026-10-31_{lesson_id}_01");
+    app.session_id = log.session_id.clone();
+    app.lesson_id = lesson_id;
+    app.kind = RecordKind::Generated;
+    app.title = "生成した問題".into();
+    app.difficulty = Some(4);
+    app.secondary_elements = vec!["fn.basic".into()];
+    (log, app)
+}
+
+/// 生成問題の試行ログでは、問題文・模範解答・テストケース（隠しテストと表示名）を、教材ではなく学習者データの
+/// `generated/{generation_id}/` から読む。要素の説明は、教材の要素マスタから読む。`kind` は `generated`、`difficulty`
+/// は試行ログの難易度になる。
 #[test]
-fn build_rejects_generated_sessions() {
+fn build_reads_a_generated_problem_from_the_learner_data() {
     let temp = tempfile::tempdir().unwrap();
-    let mut generated = session_log();
-    generated.kind = SessionKind::Generated;
+    let content_root = temp.path().join("content");
+    write_content(&content_root, &[]);
+    let data_root = temp.path().join("data");
+    write_generated(&data_root, "20261031T140000", "ready");
+    let (log, app) = generated_session("20261031T140000");
+
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let result = build_record_input(
-        &ContentDir::new(temp.path()),
+    let input = build_record_input(
+        &ContentDir::new(&content_root),
         &PromptDir::new(manifest.join("gen/bundled/prompts")),
         &TemplateDir::new(manifest.join("gen/bundled/templates")),
-        &AppDataDir::new(temp.path()),
-        &generated,
-        &app_fields(),
+        &AppDataDir::new(&data_root),
+        &log,
+        &app,
+    )
+    .unwrap();
+    for part in [
+        "GENERATED_PROBLEM_MARKER",
+        "GENERATED_SOLUTION_MARKER",
+        "GENERATED_JUDGE_MARKER",
+        "- `keeps_owner`: GENERATED_CASE_LABEL_MARKER",
+        "- `ownership.move`（ownership.moveの名前）: ownership.moveの説明",
+        "kind: \"generated\"",
+        "difficulty: 4",
+        "record_id: \"2026-10-31_gen-20261031T140000_01\"",
+    ] {
+        assert!(input.contains(part), "入力に {part} が無い: {input}");
+    }
+}
+
+/// 生成問題が無い（削除した）とき、開けない（`ready` でない）とき、`meta.json` が読み込めないときは、入力を作れず、
+/// レッスンが無いエラーになる。
+#[test]
+fn build_fails_for_a_generated_problem_that_cannot_be_read() {
+    let temp = tempfile::tempdir().unwrap();
+    write_content(&temp.path().join("content"), &[]);
+    let data_root = temp.path().join("data");
+    write_generated(&data_root, "20261031T140001", "failed");
+    write_generated(&data_root, "20261031T140002", "ready");
+    write(
+        &data_root.join("generated/20261031T140002/meta.json"),
+        "壊れた JSON",
     );
-    assert!(matches!(result, Err(RecordInputError::Generated { .. })));
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for generation_id in ["20261031T140000", "20261031T140001", "20261031T140002"] {
+        let (log, app) = generated_session(generation_id);
+        let result = build_record_input(
+            &ContentDir::new(temp.path().join("content")),
+            &PromptDir::new(manifest.join("gen/bundled/prompts")),
+            &TemplateDir::new(manifest.join("gen/bundled/templates")),
+            &AppDataDir::new(&data_root),
+            &log,
+            &app,
+        );
+        assert!(
+            matches!(
+                result,
+                Err(RecordInputError::Content(
+                    ContentError::LessonNotFound { .. }
+                ))
+            ),
+            "{generation_id}: {result:?}"
+        );
+    }
 }

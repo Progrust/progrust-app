@@ -28,7 +28,8 @@ pub struct LessonDefinition {
 }
 
 impl LessonDefinition {
-    /// `ContentDir::lesson_definition` が返す `lesson.json` の内容から取り出す。
+    /// `lesson.json` の内容（レッスンは教材の、生成問題は `generated/{generation_id}/` のもの。
+    /// `LessonSource::definition` が返す）から取り出す。
     pub fn from_value(value: &Value) -> Result<Self, String> {
         Self::deserialize(value)
             .map_err(|error| format!("lesson.json から学習記録に使う項目を読めません: {error}"))

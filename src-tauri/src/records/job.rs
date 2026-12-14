@@ -3,6 +3,8 @@
 //!
 //! 1. 試行ログを読む。無いか読めないときは、`other` の失敗にする。
 //! 2. 試行ログとレッスンの定義から、アプリ管理フィールドと `record_id` を計算する（[`super::app_fields`]）。
+//!    レッスンの定義は、レッスンなら教材の、生成問題（`gen-{generation_id}`）なら学習者データの
+//!    `generated/{generation_id}/` の `lesson.json` から読む。
 //! 3. 記録セッションの入力を組み立てる（[`super::record_input`]）。
 //! 4. `settings.json` の `models.background` のモデルと、300 秒の制限時間で `claude -p` を呼ぶ。
 //! 5. 出力を確かめる（[`super::output`]）。通らなければ、`invalid_output` の失敗にする（再実行される）。
@@ -25,7 +27,7 @@ use super::templates::TemplateDir;
 use super::{RECORDS_DIR, Record, list_records, write_record};
 use crate::chat::PromptDir;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeOutcome, ClaudeRequest};
-use crate::content::ContentDir;
+use crate::content::{ContentDir, lesson_source};
 use crate::jobs::executor::{JobContext, JobHandler, JobOutcome, NewJob, register_job};
 use crate::jobs::{Job, JobFailure, JobType};
 use crate::storage::AppDataDir;
@@ -137,8 +139,9 @@ impl RecordJobHandler {
             .ok_or_else(|| {
                 JobFailure::other(format!("試行ログ {session_id} が無いか、読めません。"))
             })?;
-        let lesson = content
-            .lesson_definition(&log.lesson_id)
+        // 生成問題（`gen-{generation_id}`）の定義は、学習者データの `generated/{generation_id}/lesson.json` から読む。
+        let lesson = lesson_source(&content, &data_dir, &log.lesson_id)
+            .and_then(|source| source.definition())
             .map_err(|error| error.to_string())
             .and_then(|value| LessonDefinition::from_value(&value))
             .map_err(|reason| {

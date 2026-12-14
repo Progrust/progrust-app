@@ -110,8 +110,8 @@ pub fn run() {
             // 教材のディレクトリは、アプリでは `resource_dir()` の下の `content/` にする。同じく、テストでは差し替える。
             app.manage(ContentDir::from_app(app.handle())?);
             // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材でレッスンの言語を決め、
-            // Rust のレッスンなら記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。画面が
-            // レッスンを開く前に終えるように、ここで待って行う。終えられなくても、起動は止めない。
+            // Rust のレッスンと生成問題なら記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。
+            // 画面がレッスンを開く前に終えるように、ここで待って行う。終えられなくても、起動は止めない。
             report_session_errors(
                 "起動時",
                 completion::end_all_passed_sessions_of_app(app.handle()),
@@ -162,8 +162,8 @@ pub fn run() {
         });
 }
 
-/// アプリを終了するときに、正解済みで終わっていないセッションを終える（Rust のレッスンなら記録ジョブを登録する。
-/// 登録したジョブは、次の起動で実行する）。
+/// アプリを終了するときに、正解済みで終わっていないセッションを終える（Rust のレッスンと生成問題なら記録ジョブを
+/// 登録する。登録したジョブは、次の起動で実行する）。
 fn end_sessions_on_exit<R: Runtime>(app: &AppHandle<R>) {
     report_session_errors("終了時", completion::end_all_passed_sessions_of_app(app));
 }

@@ -1127,6 +1127,309 @@ fn a_session_is_not_ended_when_the_content_cannot_be_read() {
     fixture.assert_no_update();
 }
 
+// ---- 生成問題の試行セッション（spec/exercise-generation/list-and-exercise.md、ADR 0313） ----
+
+/// 生成問題の `generation_id` と、そのレッスン ID・タイトル。
+const GENERATION_ID: &str = "20261101T090000";
+const GENERATED_LESSON: &str = "gen-20261101T090000";
+const GENERATED_TITLE: &str = "生成した在庫の集計";
+/// 生成問題の、正解したが終わっていない試行セッション。
+const GENERATED_SESSION: &str = "20261101T100000_gen-20261101T090000";
+/// その学習記録の `record_id`。
+const GENERATED_RECORD_ID: &str = "2026-11-01_gen-20261101T090000_01";
+
+/// 学習者データに、`ready` の生成問題 `generation_id`（難易度 `difficulty`、主要素 `own.move`、副要素 `fn.basic`）を書く
+/// （spec/exercise-generation/storage.md）。
+fn add_generated(data: &Path, generation_id: &str, difficulty: u64) {
+    let dir = format!("generated/{generation_id}");
+    write_json(
+        data,
+        &format!("{dir}/meta.json"),
+        json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": "ready",
+            "settings": { "focus_weak": false, "elements": ["own.move"], "difficulty": difficulty, "message": "" },
+            "created_at": "2026-11-01T09:00:00+09:00",
+            "ready_at": "2026-11-01T09:02:00+09:00",
+            "title": GENERATED_TITLE,
+            "summary": "概要",
+            "error": null,
+            "completion_count": 1,
+            "last_completed_at": "2026-11-01T10:10:00+09:00",
+            "last_passed_session_id": format!("20261101T100000_gen-{generation_id}"),
+        }),
+    );
+    write_json(
+        data,
+        &format!("{dir}/lesson.json"),
+        json!({
+            "id": format!("gen-{generation_id}"), "kind": "generated", "title": GENERATED_TITLE,
+            "summary": "概要", "primary_elements": ["own.move"], "secondary_elements": ["fn.basic"],
+            "exercise": {
+                "layout": "bin", "judge": { "mode": "stdout", "target": "src/main.rs" },
+                "dependencies": [], "readonly_files": [], "case_labels": {}
+            }
+        }),
+    );
+    let exercise = format!("{dir}/exercise");
+    write(
+        data,
+        &format!("{exercise}/problem.md"),
+        "# 問題\n\nGENERATED_PROBLEM_MARKER\n",
+    );
+    write(data, &format!("{exercise}/explanation.md"), "# 解説\n");
+    write(
+        data,
+        &format!("{exercise}/solution/src/main.rs"),
+        "fn main() {\n    GENERATED_SOLUTION_MARKER();\n}\n",
+    );
+    write(
+        data,
+        &format!("{exercise}/starter/src/main.rs"),
+        "fn main() {\n}\n",
+    );
+    write_json(
+        data,
+        &format!("{exercise}/cases.json"),
+        json!([{ "name": "GENERATED_CASE_MARKER", "stdin": "", "expected_stdout": "3\n" }]),
+    );
+}
+
+/// 生成問題 `generation_id` の、正解したが終わっていない試行セッション（難易度 `difficulty`）。11/1 の 10:00 に始め、
+/// 10:10 に正解の提出。
+fn generated_attempt(generation_id: &str, difficulty: u64) -> Value {
+    let lesson_id = format!("gen-{generation_id}");
+    json!({
+        "schema_version": 1,
+        "session_id": format!("20261101T100000_{lesson_id}"),
+        "lesson_id": lesson_id,
+        "kind": "generated",
+        "difficulty": difficulty,
+        "started_at": "2026-11-01T10:00:00+09:00",
+        "passed_at": "2026-11-01T10:10:00+09:00",
+        "ended_at": null,
+        "events": [
+            { "type": "submit", "at": "2026-11-01T10:10:00+09:00",
+              "files": { "src/main.rs": "fn main() { println!(\"3\"); }\n" },
+              "result": { "status": "passed", "error_codes": [], "passed": 1, "total": 1,
+                          "failed_cases": [], "stderr": "" } }
+        ]
+    })
+}
+
+/// 生成問題の記録セッションの AI の出力。躓きは無い。アプリ管理フィールドには、試行ログと違う値（`kind: lesson`、
+/// 難易度 1）を書く。
+fn generated_ai_output() -> String {
+    format!(
+        "---
+schema_version: 1
+record_id: \"AI_RECORD_ID\"
+session_id: \"AI_SESSION\"
+lesson_id: \"AI_LESSON\"
+kind: lesson
+title: \"AI が書いたタイトル\"
+difficulty: 1
+elements:
+  primary: [fn.basic]
+  secondary: []
+started_at: \"2000-01-01T00:00:00+09:00\"
+completed_at: \"2000-01-01T00:00:00+09:00\"
+active_minutes: 999
+run_count: 99
+submit_count: 99
+first_submit_passed: false
+error_codes: [E9999]
+questions_asked: 99
+outcome: smooth
+stumbles: []
+smooth_elements: [own.move, fn.basic]
+---
+{BODY}"
+    )
+}
+
+/// 生成問題（難易度 `difficulty`）に正解して「生成問題一覧へ」を押す（`end_session`）。その前に、`own.move` を主要素に
+/// 躓きなく解いたレッスンの学習記録を 2 件置いておく。記録ジョブと分析ジョブが終わるまで待ち、保存した学習記録と、
+/// 分析ファイルの `own.move` の `base_level` を返す。記録ジョブの `target_title` と、記録セッションの入力も確かめる。
+fn end_a_generated_session(difficulty: u64) -> (progrust_lib::records::Record, u8) {
+    let fake = FakeClaude::new();
+    fake.set_stdout_for_call(1, &job_result(&generated_ai_output()));
+    fake.set_stdout_for_call(2, &job_result(&analysis_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    // 学習記録の難易度は、試行ログの難易度にする（meta.json の生成設定の難易度ではない）。見分けられるように、
+    // meta.json には違う値を書く。
+    add_generated(fixture.data.path(), GENERATION_ID, 1);
+    fixture.write_attempt(generated_attempt(GENERATION_ID, difficulty));
+    for (record_id, session_id) in [
+        ("2026-10-30_ch01-01_01", "20261030T130000_ch01-01"),
+        ("2026-10-31_ch01-01_01", SESSION),
+    ] {
+        write(
+            fixture.data.path(),
+            &format!("records/{record_id}.md"),
+            &record_file(record_id, session_id),
+        );
+    }
+    write_json(
+        fixture.data.path(),
+        &format!("drafts/{GENERATED_LESSON}.json"),
+        json!({
+            "schema_version": 1, "lesson_id": GENERATED_LESSON,
+            "updated_at": "2026-11-01T10:09:00+09:00",
+            "files": { "src/main.rs": "// 下書き" }
+        }),
+    );
+    fixture.start_jobs();
+
+    assert_eq!(fixture.end_session(GENERATED_LESSON).unwrap(), Value::Null);
+    // 記録ジョブが登録され、対象の表示名は生成問題のタイトル。
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], GENERATED_SESSION);
+    assert_eq!(registered["target_title"], GENERATED_TITLE);
+    assert!(is_rfc3339(&fixture.attempt(GENERATED_SESSION)["ended_at"]));
+    // 下書きは消える。
+    assert!(
+        !fixture
+            .data
+            .path()
+            .join(format!("drafts/{GENERATED_LESSON}.json"))
+            .exists()
+    );
+
+    let running = fixture.expect_update("record", "running");
+    assert_eq!(running["target_title"], GENERATED_TITLE);
+    let analysis = fixture.expect_update("analysis", "pending");
+    assert_eq!(analysis["record_id"], GENERATED_RECORD_ID);
+    fixture.expect_update("record", "done");
+    let analysis_running = fixture.expect_update("analysis", "running");
+    assert_eq!(analysis_running["target_title"], GENERATED_TITLE);
+    fixture.expect_update("analysis", "done");
+
+    // 記録セッションの入力には、生成問題の問題文・模範解答・テストケースが入る。
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 2);
+    let stdin = calls[0].stdin.as_deref().unwrap();
+    let difficulty_line = format!("difficulty: {difficulty}");
+    for part in [
+        "GENERATED_PROBLEM_MARKER",
+        "GENERATED_SOLUTION_MARKER",
+        "GENERATED_CASE_MARKER",
+        "kind: \"generated\"",
+        difficulty_line.as_str(),
+    ] {
+        assert!(stdin.contains(part), "記録セッションの入力に {part} が無い");
+    }
+
+    let text = fs::read_to_string(
+        fixture
+            .records_dir()
+            .join(format!("{GENERATED_RECORD_ID}.md")),
+    )
+    .unwrap();
+    let elements = ContentDir::new(fixture._content.path()).elements().unwrap();
+    let record = parse_record(&text, &elements).unwrap();
+    let saved = fs::read_to_string(fixture.data.path().join("analysis/analysis.md")).unwrap();
+    let analysis = parse_analysis(&saved).unwrap();
+    assert_eq!(analysis.app.based_on_records, 3);
+    assert_eq!(
+        analysis.app.last_record_id.as_deref(),
+        Some(GENERATED_RECORD_ID)
+    );
+    (record, analysis.elements["own.move"].base_level)
+}
+
+/// 生成問題に正解して「生成問題一覧へ」を押すと、記録ジョブが登録され（対象の表示名は生成問題のタイトル）、記録ジョブが
+/// `kind: generated` と試行ログの難易度を持つ学習記録を作る。レッスンの情報は `generated/{generation_id}/` から読む。
+/// 難易度 4 の生成問題の主要素の記録は、分析で高負荷の記録として扱われる（直近 3 件が躓きなしで `base_level` が 4）。
+#[test]
+fn ending_a_passed_generated_session_saves_a_generated_record_that_counts_as_high_load() {
+    let (record, own_move_base_level) = end_a_generated_session(4);
+
+    // アプリ管理フィールドは、AI が違う値を出力しても、試行ログと生成問題の lesson.json から計算した値。
+    let app = &record.app;
+    assert_eq!(app.record_id, GENERATED_RECORD_ID);
+    assert_eq!(app.session_id, GENERATED_SESSION);
+    assert_eq!(app.lesson_id, GENERATED_LESSON);
+    assert_eq!(app.kind.as_str(), "generated");
+    assert_eq!(app.difficulty, Some(4));
+    assert_eq!(app.title, GENERATED_TITLE);
+    assert_eq!(app.primary_elements, ["own.move"]);
+    assert_eq!(app.secondary_elements, ["fn.basic"]);
+    assert_eq!(app.started_at, "2026-11-01T10:00:00+09:00");
+    assert_eq!(app.completed_at, "2026-11-01T10:10:00+09:00");
+    assert_eq!((app.run_count, app.submit_count), (0, 1));
+    assert!(app.first_submit_passed);
+    assert_eq!(record.ai.outcome.as_str(), "smooth");
+    assert_eq!(record.body, BODY);
+
+    assert_eq!(own_move_base_level, 4);
+}
+
+/// 難易度 3 の生成問題の記録は、高負荷の記録にならない（直近 3 件が躓きなしでも `base_level` は 3）。
+#[test]
+fn a_generated_record_below_difficulty_4_is_not_high_load() {
+    let (record, own_move_base_level) = end_a_generated_session(3);
+    assert_eq!(record.app.kind.as_str(), "generated");
+    assert_eq!(record.app.difficulty, Some(3));
+    assert_eq!(own_move_base_level, 3);
+}
+
+/// 起動時の救済で、生成問題の正解したが終わっていない試行セッションには記録ジョブを登録して終える。削除した生成問題
+/// （`generated/{generation_id}/` が無い）の試行セッションは、教材に無いレッスンと同じく、記録ジョブを登録せずに
+/// 終える（ADR 0313）。
+#[test]
+fn a_passed_session_of_a_deleted_generated_problem_ends_without_a_record_job() {
+    let fixture = Fixture::bare();
+    add_generated(fixture.data.path(), GENERATION_ID, 2);
+    fixture.write_attempt(generated_attempt(GENERATION_ID, 2));
+    let deleted_session = "20261101T100000_gen-20261101T080000";
+    fixture.write_attempt(generated_attempt("20261101T080000", 2));
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.errors.is_empty(), "{:?}", ended.errors);
+    let mut ended_ids = ended.ended.clone();
+    ended_ids.sort();
+    assert_eq!(ended_ids, [deleted_session, GENERATED_SESSION]);
+    assert!(is_rfc3339(&fixture.attempt(deleted_session)["ended_at"]));
+    assert!(is_rfc3339(&fixture.attempt(GENERATED_SESSION)["ended_at"]));
+
+    // 記録ジョブは、削除していない生成問題の試行セッションの 1 件だけ。
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], GENERATED_SESSION);
+    assert_eq!(registered["target_title"], GENERATED_TITLE);
+    let jobs = fixture.jobs();
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert_eq!(
+        (jobs[0].job_type, jobs[0].session_id.as_deref()),
+        (JobType::Record, Some(GENERATED_SESSION))
+    );
+    fixture.assert_no_update();
+}
+
+/// 生成問題の `meta.json` をファイルとして読めないときは、記録ジョブを登録するかを決められないので、セッションを終えずに
+/// 残す（次の機会にやり直す）。
+#[test]
+fn a_generated_session_is_not_ended_when_its_meta_cannot_be_read() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(generated_attempt(GENERATION_ID, 2));
+    // meta.json を読めないようにする（同じ名前のディレクトリを置く）。
+    fs::create_dir_all(
+        fixture
+            .data
+            .path()
+            .join(format!("generated/{GENERATION_ID}/meta.json")),
+    )
+    .unwrap();
+
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert!(ended.ended.is_empty());
+    assert_eq!(ended.errors.len(), 1, "{:?}", ended.errors);
+    assert_eq!(fixture.attempt(GENERATED_SESSION)["ended_at"], Value::Null);
+    assert!(fixture.jobs().is_empty());
+    fixture.assert_no_update();
+}
+
 fn is_alive(pid: i32) -> bool {
     // SAFETY: シグナル 0 は送らずに、プロセスがあるかだけを調べる。
     unsafe { libc::kill(pid, 0) == 0 }
