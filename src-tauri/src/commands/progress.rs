@@ -3,14 +3,14 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime, State};
 
 use super::error::{CommandError, ErrorCode};
 use crate::attempts::SessionKind;
 use crate::completion::{PassedCode, end_passed_session_of_app};
-use crate::content::{ContentDir, has_exercise};
+use crate::content::{ContentDir, has_exercise, is_generated_lesson_id, ready_generated_meta};
 use crate::drafts::Draft;
+use crate::generation::GenerationMeta;
 use crate::progress::{LessonProgress, ProgressSummary, now_string};
 use crate::runner::runs::Runs;
 use crate::storage::AppDataDir;
@@ -27,25 +27,34 @@ pub fn get_progress(
     Ok(ProgressSummary::new(&chapters, progress))
 }
 
-/// `open_lesson` の戻り値。生成問題は M7 で作るので、`generated` はいまは `null` を返す。
+/// `open_lesson` の戻り値。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OpenedLesson {
     /// 開始または継続した試行セッションの ID。動画のみのレッスンでは `None`。
     pub session_id: Option<String>,
+    /// 更新した後の進捗。生成問題では `None`（生成問題の進捗は `meta.json` にある）。
     pub progress: Option<LessonProgress>,
-    pub generated: Option<Value>,
+    /// 生成問題の `meta.json`。レッスンでは `None`。
+    pub generated: Option<GenerationMeta>,
     /// 下書き。無いときと、演習の無いレッスンでは `None`。
     pub draft: Option<Draft>,
 }
 
 /// レッスンを開いたことを進捗に記録し、試行セッションを始めるか続けて、更新した後の進捗と、セッションの ID と、
 /// 下書きを返す。動画のみのレッスンでは、試行セッションを作らない。
+///
+/// 生成問題（`gen-{generation_id}`）は、`ready` のものだけを開ける（それ以外は `not_found`）。進捗は書かず、
+/// `kind` が `generated`・`difficulty` が `meta.json` の `settings.difficulty` の試行セッションを始めるか続けて、
+/// `meta.json` を返す。
 #[tauri::command(rename_all = "snake_case")]
 pub fn open_lesson(
     data_dir: State<'_, AppDataDir>,
     content: State<'_, ContentDir>,
     lesson_id: String,
 ) -> Result<OpenedLesson, CommandError> {
+    if is_generated_lesson_id(&lesson_id) {
+        return open_generated(&data_dir, &lesson_id);
+    }
     let kind = content.lesson_kind(&lesson_id)?;
     let now = now_string();
     let progress =
@@ -53,7 +62,7 @@ pub fn open_lesson(
     let session_id = match SessionKind::for_lesson_kind(&kind) {
         Some(session_kind) => Some(
             data_dir
-                .start_or_continue_session(&lesson_id, session_kind)?
+                .start_or_continue_session(&lesson_id, session_kind, None)?
                 .session_id,
         ),
         None => None,
@@ -68,6 +77,23 @@ pub fn open_lesson(
         progress: Some(progress),
         generated: None,
         draft,
+    })
+}
+
+/// 生成問題 `lesson_id` の `open_lesson`。
+fn open_generated(data_dir: &AppDataDir, lesson_id: &str) -> Result<OpenedLesson, CommandError> {
+    let meta = ready_generated_meta(data_dir, lesson_id)?;
+    // 難易度は、生成設定を確かめたときに 1〜5 にしてある。範囲の外の値（手で書き換えたものなど）は記録しない。
+    let difficulty = u8::try_from(meta.settings.difficulty)
+        .ok()
+        .filter(|difficulty| (1..=5).contains(difficulty));
+    let session =
+        data_dir.start_or_continue_session(lesson_id, SessionKind::Generated, difficulty)?;
+    Ok(OpenedLesson {
+        session_id: Some(session.session_id),
+        progress: None,
+        generated: Some(meta),
+        draft: data_dir.read_draft(lesson_id)?,
     })
 }
 

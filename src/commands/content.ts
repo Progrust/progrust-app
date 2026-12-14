@@ -84,9 +84,9 @@ export type Exercise = {
 
 export type LessonDetail = {
   lesson: LessonDefinition;
-  // レッスンの言語と、属する章の番号（list_chapters の chapters[].number）。
+  // レッスンの言語と、属する章の番号（list_chapters の chapters[].number）。生成問題では rust と null。
   language: Language;
-  chapter_number: number;
+  chapter_number: number | null;
   script: Script | null;
   voice_dir: string | null;
   exercise: Exercise | null;

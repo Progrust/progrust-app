@@ -8,6 +8,7 @@ use std::path::Path;
 
 use common::{LOCAL_URL, app, invoke};
 use progrust_lib::content::{ContentDir, ContentError, Language};
+use progrust_lib::storage::AppDataDir;
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
 use tauri::{App, Manager, WebviewWindow};
@@ -107,9 +108,19 @@ fn make_content() -> tempfile::TempDir {
 }
 
 fn app_with_content(root: &Path) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
+    // 生成問題を置かないテストでは、学習者データのディレクトリは無いディレクトリにする（生成問題が 1 つも無い）。
+    app_with_content_and_data(root, &root.join("no-app-data"))
+}
+
+fn app_with_content_and_data(
+    root: &Path,
+    data: &Path,
+) -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let (app, window) = app();
     // 教材のディレクトリは、アプリでは `resource_dir()` の下になる。テストでは一時ディレクトリに差し替える。
     app.manage(ContentDir::new(root));
+    // 生成問題は、学習者データの `generated/` から読む。
+    app.manage(AppDataDir::new(data));
     (app, window)
 }
 
@@ -371,4 +382,168 @@ fn a_chapter_with_an_unknown_language_is_an_unreadable_content() {
     assert_eq!(error["code"], "internal");
     let error = get_lesson(&window, "c01-01").unwrap_err();
     assert_eq!(error["code"], "internal");
+}
+
+// ---- 生成問題（spec/exercise-generation/storage.md、spec/architecture/commands/content.md「get_lesson」）----
+
+/// 生成問題の `lesson.json`（spec/content-format/lesson-json.md。`chapter`・`tags`・`estimated_minutes` は持たない）。
+fn generated_lesson_json(generation_id: &str) -> Value {
+    json!({
+        "id": format!("gen-{generation_id}"),
+        "kind": "generated",
+        "title": "在庫リストの集計",
+        "summary": "所有権を意識しながらベクタを集計する",
+        "primary_elements": ["ownership.move"],
+        "secondary_elements": ["vec.basic"],
+        "exercise": {
+            "layout": "multi",
+            "judge": { "mode": "test", "target": "src/lib.rs" },
+            "dependencies": [],
+            "readonly_files": ["src/main.rs"],
+            "case_labels": { "empty": "空のとき" },
+        },
+    })
+}
+
+/// 学習者データに、生成問題 `generation_id` を `status` で作る。`lesson.json` と `exercise/` は、`status` によらず書く
+/// （`lesson.json` を書いた後、`ready` にする前にアプリが止まったときと同じ）。
+fn add_generated(data: &Path, generation_id: &str, status: &str) {
+    write(
+        data,
+        &format!("generated/{generation_id}/meta.json"),
+        &json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": status,
+            "settings": { "focus_weak": false, "elements": [], "difficulty": 3, "message": "" },
+            "created_at": "2026-10-31T14:00:00+09:00",
+            "ready_at": null,
+            "title": null,
+            "summary": null,
+            "error": null,
+            "completion_count": 0,
+            "last_completed_at": null,
+            "last_passed_session_id": null,
+        })
+        .to_string(),
+    );
+    write(
+        data,
+        &format!("generated/{generation_id}/lesson.json"),
+        &generated_lesson_json(generation_id).to_string(),
+    );
+    let exercise = format!("generated/{generation_id}/exercise");
+    write(data, &format!("{exercise}/problem.md"), "## 問題\nG\n");
+    write(
+        data,
+        &format!("{exercise}/explanation.md"),
+        "## 考え方\nH\n",
+    );
+    write(
+        data,
+        &format!("{exercise}/starter/src/main.rs"),
+        "fn main() {}\n",
+    );
+    write(
+        data,
+        &format!("{exercise}/starter/src/lib.rs"),
+        "pub fn f() {}\n",
+    );
+    write(
+        data,
+        &format!("{exercise}/solution/src/lib.rs"),
+        "SOLUTION_CODE",
+    );
+    write(
+        data,
+        &format!("{exercise}/judge_tests.rs"),
+        "JUDGE_TESTS_RS",
+    );
+}
+
+#[test]
+fn get_lesson_of_a_ready_generated_problem_returns_its_lesson_and_exercise() {
+    let content = make_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), "20261031T140000-2", "ready");
+    let (_app, window) = app_with_content_and_data(content.path(), data.path());
+    let response = get_lesson(&window, "gen-20261031T140000-2").unwrap();
+    assert_eq!(
+        response,
+        json!({
+            "lesson": generated_lesson_json("20261031T140000-2"),
+            "language": "rust",
+            "chapter_number": null,
+            "script": null,
+            "voice_dir": null,
+            "exercise": {
+                "problem_md": "## 問題\nG\n",
+                "explanation_md": "## 考え方\nH\n",
+                "starter_files": {
+                    "src/lib.rs": "pub fn f() {}\n",
+                    "src/main.rs": "fn main() {}\n",
+                },
+            },
+        })
+    );
+    // 判定に使うファイルと模範解答は返さない。
+    let text = response.to_string();
+    for secret in ["SOLUTION_CODE", "JUDGE_TESTS_RS"] {
+        assert!(!text.contains(secret), "{secret} を返した");
+    }
+}
+
+#[test]
+fn get_lesson_of_a_generated_problem_that_is_not_ready_or_missing_is_not_found() {
+    let content = make_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), "20261031T140001", "generating");
+    add_generated(data.path(), "20261031T140002", "failed");
+    // `meta.json` を読み込めない生成問題は、無いものと同じ。
+    add_generated(data.path(), "20261031T140003", "ready");
+    write(
+        data.path(),
+        "generated/20261031T140003/meta.json",
+        "{ 壊れた",
+    );
+    // 名前が `generation_id` の形でないディレクトリは、生成問題ではない。
+    add_generated(data.path(), "x", "ready");
+    let (_app, window) = app_with_content_and_data(content.path(), data.path());
+    for lesson_id in [
+        "gen-20261031T140001",
+        "gen-20261031T140002",
+        "gen-20261031T140003",
+        "gen-20261031T149999",
+        "gen-x",
+        "gen-../20261031T140001",
+        "gen-",
+    ] {
+        let error = get_lesson(&window, lesson_id).unwrap_err();
+        assert_eq!(error["code"], "not_found", "{lesson_id:?}");
+    }
+}
+
+#[test]
+fn generated_problems_are_not_in_the_lesson_list() {
+    let content = make_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), "20261031T140000", "ready");
+    let (_app, window) = app_with_content_and_data(content.path(), data.path());
+    let response = invoke(&window, LOCAL_URL, "list_chapters", json!({})).unwrap();
+    let ids: Vec<&str> = response["chapters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|chapter| chapter["lessons"].as_array().unwrap())
+        .map(|lesson| lesson["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["ch01-01", "ch01-02", "ch01-03", "ch01-review"]);
+    // 学習順（次にやるべきレッスンやレッスン検索の並びの元）にも入らない。
+    let order: Vec<String> = ContentDir::new(content.path())
+        .learning_order()
+        .unwrap()
+        .into_iter()
+        .map(|position| position.lesson_id)
+        .collect();
+    assert_eq!(order, ["ch01-01", "ch01-02", "ch01-03", "ch01-review"]);
 }

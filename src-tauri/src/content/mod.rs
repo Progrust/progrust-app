@@ -3,6 +3,11 @@
 //! 教材のディレクトリは [`ContentDir::new`] に渡す。アプリでは [`ContentDir::from_app`] で
 //! Tauri の `resource_dir()` の下の `content/` にし、テストでは一時ディレクトリに作った教材を渡す。
 //! 教材の内容の検査は、教材チェックツールが行う。ここでは、読めないファイルを失敗として返すだけにする。
+//!
+//! 生成問題（レッスン ID `gen-{generation_id}`。spec/exercise-generation/storage.md）は教材に無く、学習者データの
+//! `generated/{generation_id}/` にある。[`ContentDir`] のメソッドは、生成問題を無いレッスンと同じに扱う
+//! （レッスン一覧・学習順・推奨レッスンに入れない）。生成問題を開くときは、[`get_generated_lesson`] と
+//! [`ready_generated_meta`] で読む。
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,10 +21,10 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::error::{CommandError, ErrorCode};
+use crate::generation::id::LESSON_ID_PREFIX as GENERATED_PREFIX;
+use crate::generation::{GenerationMeta, GenerationStatus, generation_id_of};
 use crate::runner::judge::{StdoutCase, parse_cases};
-
-/// 生成問題のレッスン ID の接頭辞。生成問題を開くのは M7 で作るので、いまは無いレッスンと同じに扱う。
-const GENERATED_PREFIX: &str = "gen-";
+use crate::storage::{AppDataDir, StorageError};
 
 /// 教材のディレクトリ。
 #[derive(Debug, Clone)]
@@ -71,11 +76,11 @@ pub struct LessonSummary {
 pub struct LessonDetail {
     /// `lesson.json` の内容。
     pub lesson: Value,
-    /// レッスンの言語（属する章の言語）。
+    /// レッスンの言語（属する章の言語）。生成問題では `Rust`。
     pub language: Language,
-    /// レッスンが属する章の番号（`list_chapters` の `chapters[].number`）。
-    pub chapter_number: u32,
-    /// `script.json` の内容。動画の無いレッスンでは `None`。
+    /// レッスンが属する章の番号（`list_chapters` の `chapters[].number`）。生成問題では `None`。
+    pub chapter_number: Option<u32>,
+    /// `script.json` の内容。動画の無いレッスン（章末復習レッスン・生成問題）では `None`。
     pub script: Option<Value>,
     /// 音声のディレクトリの絶対パス。動画の無いレッスンでは `None`。
     pub voice_dir: Option<String>,
@@ -191,6 +196,14 @@ pub enum ContentError {
     Io { path: PathBuf, source: io::Error },
     /// JSON として読めない、または期待する形でない。教材の誤りなので、`internal` になる。
     Invalid { path: PathBuf, reason: String },
+    /// 生成問題の `meta.json` を読めなかった（読み込みの権限が無いなど）。
+    Storage(StorageError),
+}
+
+impl From<StorageError> for ContentError {
+    fn from(error: StorageError) -> Self {
+        Self::Storage(error)
+    }
 }
 
 impl fmt::Display for ContentError {
@@ -199,6 +212,7 @@ impl fmt::Display for ContentError {
             Self::LessonNotFound { lesson_id } => write!(f, "レッスン {lesson_id} が無い"),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Invalid { path, reason } => write!(f, "{}: {reason}", path.display()),
+            Self::Storage(error) => write!(f, "{error}"),
         }
     }
 }
@@ -207,6 +221,7 @@ impl std::error::Error for ContentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
+            Self::Storage(error) => Some(error),
             Self::LessonNotFound { .. } | Self::Invalid { .. } => None,
         }
     }
@@ -214,12 +229,17 @@ impl std::error::Error for ContentError {
 
 impl From<ContentError> for CommandError {
     fn from(error: ContentError) -> Self {
+        // 学習者データの読み込みの失敗は、ほかのコマンドと同じエラーにする。
+        if let ContentError::Storage(error) = error {
+            return error.into();
+        }
         let (code, message) = match &error {
             ContentError::LessonNotFound { .. } => {
                 (ErrorCode::NotFound, "レッスンが見つかりません。")
             }
             ContentError::Io { .. } => (ErrorCode::IoError, "教材の読み込みに失敗しました。"),
             ContentError::Invalid { .. } => (ErrorCode::Internal, "想定外のエラーが起きました。"),
+            ContentError::Storage(_) => unreachable!("上で返した"),
         };
         CommandError {
             code,
@@ -423,6 +443,7 @@ impl ContentDir {
 
     /// レッスンの定義・台本・音声のディレクトリ・演習の内容を読む。
     /// 準備中のレッスン、`chapters.json` に無いレッスン、生成問題（`gen-` で始まる ID）は `LessonNotFound` にする。
+    /// 生成問題は [`get_generated_lesson`] で読む。
     pub fn get_lesson(&self, lesson_id: &str) -> Result<LessonDetail, ContentError> {
         let not_found = || ContentError::LessonNotFound {
             lesson_id: lesson_id.to_string(),
@@ -468,7 +489,7 @@ impl ContentDir {
         Ok(LessonDetail {
             lesson,
             language,
-            chapter_number,
+            chapter_number: Some(chapter_number),
             script,
             voice_dir,
             exercise,
@@ -537,6 +558,59 @@ impl ContentDir {
 /// `kind`（`lesson.json` の `kind`）のレッスンに演習があるかどうか。演習が無いのは、動画のみのレッスンだけ。
 pub fn has_exercise(kind: &str) -> bool {
     kind != "video_only"
+}
+
+/// レッスン ID が、生成問題のもの（`gen-` で始まる）かどうか。`gen-` の後ろが `generation_id` の形でないものも含む
+/// （開こうとすると、無い生成問題と同じに `LessonNotFound` になる）。
+pub fn is_generated_lesson_id(lesson_id: &str) -> bool {
+    lesson_id.starts_with(GENERATED_PREFIX)
+}
+
+/// 生成問題 `lesson_id`（`gen-{generation_id}`）の `meta.json` を読む。開ける生成問題（`status` が `ready`）のとき
+/// だけ返す。`generating`・`failed` の生成問題、無い生成問題、`meta.json` を読み込めない生成問題、`gen-` の後ろが
+/// `generation_id` の形でない ID は `LessonNotFound` にする（spec/architecture/commands/content.md「get_lesson」、
+/// spec/exercise-generation/storage.md）。`meta.json` をファイルとして読めない（読み込みの権限が無いなど）ときは
+/// `Storage`。
+pub fn ready_generated_meta(
+    data_dir: &AppDataDir,
+    lesson_id: &str,
+) -> Result<GenerationMeta, ContentError> {
+    ready_generated(data_dir, lesson_id).map(|(_, meta)| meta)
+}
+
+/// 生成問題 `lesson_id`（`gen-{generation_id}`）を表示するのに要るもの（`get_lesson` の戻り値）を読む。
+/// `lesson` は `generated/{generation_id}/lesson.json`、演習の内容は `exercise/` から読む。言語は Rust で、章の番号・
+/// 台本・音声のディレクトリは無い。開けない生成問題の扱いは [`ready_generated_meta`] と同じ。
+pub fn get_generated_lesson(
+    data_dir: &AppDataDir,
+    lesson_id: &str,
+) -> Result<LessonDetail, ContentError> {
+    let (generation_id, _) = ready_generated(data_dir, lesson_id)?;
+    let dir = data_dir.generated_problem_path(generation_id)?;
+    Ok(LessonDetail {
+        lesson: read_json(&dir.join("lesson.json"))?,
+        language: Language::Rust,
+        chapter_number: None,
+        script: None,
+        voice_dir: None,
+        exercise: Some(read_exercise(&dir.join("exercise"))?),
+    })
+}
+
+/// [`ready_generated_meta`] の、`generation_id` も返すもの。
+fn ready_generated<'a>(
+    data_dir: &AppDataDir,
+    lesson_id: &'a str,
+) -> Result<(&'a str, GenerationMeta), ContentError> {
+    let not_found = || ContentError::LessonNotFound {
+        lesson_id: lesson_id.to_string(),
+    };
+    // `generation_id` の形を確かめるので、パスの区切りや `..` を含む ID で `generated/` の外を読むことは無い。
+    let generation_id = generation_id_of(lesson_id).ok_or_else(not_found)?;
+    match data_dir.read_generation_meta(generation_id)? {
+        Some(meta) if meta.status == GenerationStatus::Ready => Ok((generation_id, meta)),
+        _ => Err(not_found()),
+    }
 }
 
 /// レッスンのディレクトリ（`content/lessons/{lesson_id}/`）の `lesson.json` から、レッスンの `kind` を読む。

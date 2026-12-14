@@ -764,7 +764,7 @@ impl Fixture {
     fn start_passed_session(&self) -> String {
         let data_dir = AppDataDir::new(self.data.path());
         let session_id = data_dir
-            .start_or_continue_session(LESSON, SessionKind::Lesson)
+            .start_or_continue_session(LESSON, SessionKind::Lesson, None)
             .unwrap()
             .session_id;
         data_dir
