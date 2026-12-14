@@ -8,6 +8,7 @@ use std::path::Path;
 
 use common::{LOCAL_URL, app, invoke};
 use progrust_lib::content::ContentDir;
+use progrust_lib::generation::{GenerationMeta, GenerationSettings, GenerationStatus};
 use progrust_lib::storage::AppDataDir;
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
@@ -614,6 +615,7 @@ fn files_under(root: &Path, relative: &str) -> Vec<(std::path::PathBuf, Vec<u8>)
 /// 「学習履歴をすべてリセット」（`reset_all`）の後、トップページは学習記録がない状態になり、全レッスンが未着手になる。
 /// `attempts/`・`records/`・`analysis/`・`jobs.json`・`progress.json`・`drafts/` を消し、`generated/` と
 /// `settings.json` と `workspace/` は消さない（spec/screens/settings-screen.md「設定項目」、ADR 0036）。
+/// `meta.json` を読み込めない生成問題（ここでは、名前が `generation_id` の形でないもの）は、書き換えない。
 #[test]
 fn reset_all_clears_the_learning_history_and_keeps_generated_settings_and_workspace() {
     let content = make_content(3);
@@ -690,4 +692,123 @@ fn reset_all_clears_the_learning_history_and_keeps_generated_settings_and_worksp
     );
     assert_eq!(files_under(root, "generated"), generated);
     assert_eq!(files_under(root, "workspace"), workspace);
+}
+
+/// 生成問題を、依頼した日時 `requested_at` で作る（`generating`）。
+fn create_generation(data: &AppDataDir, requested_at: &str) -> String {
+    data.create_generation(
+        GenerationSettings {
+            focus_weak: false,
+            elements: vec!["ownership.move".into()],
+            difficulty: 2,
+            message: String::new(),
+        },
+        chrono::DateTime::parse_from_rfc3339(requested_at).unwrap(),
+    )
+    .unwrap()
+    .generation_id
+}
+
+fn generation_meta(data: &AppDataDir, generation_id: &str) -> GenerationMeta {
+    data.read_generation_meta(generation_id).unwrap().unwrap()
+}
+
+/// `reset_all` の後も、生成問題は残り（`meta.json` 以外のファイルは変わらない）、`meta.json` の完了の項目
+/// （`completion_count`・`last_completed_at`・`last_passed_session_id`）が初期値に戻る。`ready`・`failed` の生成問題の
+/// 状態と、ほかの項目は変わらない。generate ジョブの無い生成中の問題も、「学習履歴のリセットで生成を止めました」の
+/// `failed` になる（spec/screens/settings-screen.md「設定項目」、ADR 0036、ADR 0311）。
+#[test]
+fn reset_all_keeps_generated_problems_and_resets_their_completion() {
+    let content = make_content(1);
+    let data = tempfile::tempdir().unwrap();
+    let root = data.path();
+    let data_dir = AppDataDir::new(root);
+    let ready = create_generation(&data_dir, "2026-10-31T14:00:00+09:00");
+    let failed = create_generation(&data_dir, "2026-10-31T15:00:00+09:00");
+    let generating = create_generation(&data_dir, "2026-10-31T16:00:00+09:00");
+    // ready の生成問題は、lesson.json と exercise/ を持つ。
+    let mut meta = generation_meta(&data_dir, &ready);
+    meta.status = GenerationStatus::Ready;
+    meta.ready_at = Some("2026-10-31T14:02:10+09:00".into());
+    meta.title = Some("在庫リストの集計".into());
+    meta.summary = Some("ベクタを集計する".into());
+    data_dir
+        .write_json(format!("generated/{ready}/meta.json"), &meta)
+        .unwrap();
+    write(
+        root,
+        &format!("generated/{ready}/lesson.json"),
+        &json!({ "id": format!("gen-{ready}"), "kind": "generated" }).to_string(),
+    );
+    write(
+        root,
+        &format!("generated/{ready}/exercise/problem.md"),
+        "## 問題",
+    );
+    write(
+        root,
+        &format!("generated/{ready}/exercise/starter/src/main.rs"),
+        "fn main() {}",
+    );
+    data_dir
+        .mark_generation_failed(&failed, "生成した問題が検証に通りませんでした")
+        .unwrap();
+    for (id, count) in [(&ready, 3), (&failed, 1), (&generating, 0)] {
+        for n in 0..count {
+            data_dir
+                .record_generated_pass(
+                    id,
+                    &format!("20261031T17000{n}_gen-{id}"),
+                    &format!("2026-10-31T17:00:0{n}+09:00"),
+                )
+                .unwrap();
+        }
+    }
+    let ready_before = generation_meta(&data_dir, &ready);
+    let failed_before = generation_meta(&data_dir, &failed);
+    assert_eq!(ready_before.completion_count, 3);
+    let other_files = |id: &str| -> Vec<_> {
+        files_under(root, &format!("generated/{id}"))
+            .into_iter()
+            .filter(|(path, _)| !path.ends_with("meta.json"))
+            .collect()
+    };
+    let ready_files = other_files(&ready);
+    assert_eq!(ready_files.len(), 3);
+    let (_app, window) = app_with(content.path(), root);
+
+    assert_eq!(
+        invoke(&window, LOCAL_URL, "reset_all", json!({})),
+        Ok(Value::Null)
+    );
+
+    for (id, before) in [(&ready, ready_before), (&failed, failed_before)] {
+        let after = generation_meta(&data_dir, id);
+        assert_eq!(after.completion_count, 0, "{id}");
+        assert_eq!(after.last_completed_at, None, "{id}");
+        assert_eq!(after.last_passed_session_id, None, "{id}");
+        assert_eq!(
+            GenerationMeta {
+                completion_count: 0,
+                last_completed_at: None,
+                last_passed_session_id: None,
+                ..before
+            },
+            after
+        );
+    }
+    assert_eq!(other_files(&ready), ready_files);
+    let after = generation_meta(&data_dir, &generating);
+    assert_eq!(after.status, GenerationStatus::Failed);
+    assert_eq!(
+        after.error.as_deref(),
+        Some("学習履歴のリセットで生成を止めました")
+    );
+    let listed: Vec<String> = data_dir
+        .list_generated()
+        .unwrap()
+        .into_iter()
+        .map(|problem| problem.meta.generation_id)
+        .collect();
+    assert_eq!(listed, [generating, failed, ready]);
 }

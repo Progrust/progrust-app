@@ -928,6 +928,119 @@ fn deleting_another_problem_does_not_stop_the_running_generate_job() {
     assert_eq!(fake.calls().len(), 1);
 }
 
+/// 学習履歴をすべてリセットしたときに、生成中の問題の `error` に書く理由（spec/screens/settings-screen.md「設定項目」）。
+const STOPPED_BY_RESET: &str = "学習履歴のリセットで生成を止めました";
+
+/// 生成問題 `generation_id` が「学習履歴のリセットで生成を止めました」の `failed` で、`lesson.json` と `exercise/` が
+/// 書かれていないことを確かめる。
+fn assert_stopped_by_reset(fixture: &Fixture, generation_id: &str) {
+    let meta = fixture.meta(generation_id);
+    assert_eq!(meta.status, GenerationStatus::Failed, "{generation_id}");
+    assert_eq!(
+        meta.error.as_deref(),
+        Some(STOPPED_BY_RESET),
+        "{generation_id}"
+    );
+    assert_eq!(meta.ready_at, None, "{generation_id}");
+    let dir = fixture.problem_dir(generation_id);
+    assert!(!dir.join("lesson.json").exists(), "{generation_id}");
+    assert!(!dir.join("exercise").exists(), "{generation_id}");
+}
+
+/// 生成中に `reset_all` すると、実行中の `claude` が止まってから戻り（出力を保存しない）、その生成問題は
+/// 「学習履歴のリセットで生成を止めました」の `failed` になり、`lesson.json` は書かれない。待っていた generate ジョブの
+/// 生成問題も同じく `failed` になり、そのジョブは実行されない。どのジョブも `jobs.json` ごと消え、`job_updated` は
+/// 届かない（ADR 0295、ADR 0311）。リセットの後も、ジョブの実行は続き、後から依頼した生成は `ready` になる。
+#[test]
+fn reset_all_while_generating_stops_claude_and_fails_the_running_and_waiting_problems() {
+    let fake = FakeClaude::new();
+    // 1 回目の呼び出しは、検証に通る出力を書いた後、終了せずに止まる（止められるまで終わらない）。止め方が誤って
+    // いて、出力を使うと、生成問題が ready になる。
+    fake.set_stdout_for_call(1, &job_result(&good_output("整数の和")));
+    fake.set_hang_for_call(1);
+    fake.set_stdout_for_call(2, &job_result(&good_output("整数の差")));
+    let fixture = Fixture::new(fake.path(), real_cargo());
+    let running = "job_20261213T095800_001";
+    let running_id = fixture.add_generation(running, "2026-12-13T09:58:00+09:00");
+    let waiting = "job_20261213T095900_001";
+    let waiting_id = fixture.add_generation(waiting, "2026-12-13T09:59:00+09:00");
+    let executor = fixture.start_jobs(ManualClock::new());
+    fixture.expect_update(running, "running");
+    let pid_file = fake.call_dir(1).join("pid");
+    wait_until("claude が起動する", || pid_file.exists());
+    let pid: u32 = fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+
+    let started = Instant::now();
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_all", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(started.elapsed() < Duration::from_secs(30));
+    assert!(!is_alive(pid), "止めた claude が残っている");
+    assert!(!fixture.data.path().join("jobs.json").exists());
+    assert_stopped_by_reset(&fixture, &running_id);
+    assert_stopped_by_reset(&fixture, &waiting_id);
+    // 止めた出力の検証も、待っていたジョブの生成もしていない。リセットの後に、ready に書き換わることもない。
+    fixture.assert_no_update();
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!fixture.data.path().join("workspace/validate").exists());
+    assert_stopped_by_reset(&fixture, &running_id);
+    assert_stopped_by_reset(&fixture, &waiting_id);
+
+    let next = "job_20261213T100000_001";
+    let next_id = fixture.add_generation(next, "2026-12-13T10:00:00+09:00");
+    executor.wake();
+    fixture.expect_update(next, "running");
+    fixture.expect_update(next, "done");
+    assert_eq!(fixture.meta(&next_id).status, GenerationStatus::Ready);
+    assert_eq!(fake.calls().len(), 2);
+    assert_stopped_by_reset(&fixture, &running_id);
+    assert_stopped_by_reset(&fixture, &waiting_id);
+}
+
+/// 検証のビルドの最中（生成した問題を保存する直前の段階）に `reset_all` すると、動いているビルドが止まってから戻り、
+/// その生成問題は「学習履歴のリセットで生成を止めました」の `failed` になり、`lesson.json` は書かれない。
+#[test]
+fn reset_all_during_the_validation_build_stops_the_build_and_fails_the_problem() {
+    let fake = FakeClaude::new();
+    fake.set_stdout_for_call(1, &job_result(&good_output("整数の和")));
+    let rust = FakeRust::new("1.100.0");
+    set_behavior(rust.cargo(), "hang", "hang");
+    let tools = RustTools {
+        cargo: rust.cargo().to_path_buf(),
+        rustc: rust.rustc().to_path_buf(),
+        rustc_version: "1.100.0".parse().unwrap(),
+    };
+    let fixture = Fixture::new(fake.path(), tools);
+    let job_id = "job_20261213T095900_001";
+    let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
+    fixture.start_jobs(ManualClock::new());
+    fixture.expect_update(job_id, "running");
+    wait_until("検証のビルドが始まる", || {
+        hanging_pid(rust.cargo()).is_some()
+    });
+    let pid = hanging_pid(rust.cargo()).unwrap();
+
+    let started = Instant::now();
+    assert_eq!(
+        invoke(&fixture.window, LOCAL_URL, "reset_all", json!({})),
+        Ok(Value::Null)
+    );
+    assert!(started.elapsed() < Duration::from_secs(30));
+    assert!(!is_alive(pid), "止めたビルドの cargo が残っている");
+    // 模範解答のビルドを止めたので、初期コードはビルドしていない。
+    assert_eq!(cargo_calls(rust.cargo()).len(), 1);
+    assert!(!fixture.data.path().join("jobs.json").exists());
+    assert_stopped_by_reset(&fixture, &generation_id);
+    fixture.assert_no_update();
+    assert_eq!(fake.calls().len(), 1);
+    assert_stopped_by_reset(&fixture, &generation_id);
+}
+
 /// 許可クレート `rand` を使う、検証に通る出力（`rand` は使わないが、依存に入れる）。
 fn output_with_crates(title: &str) -> String {
     let mut output: Value = serde_json::from_str(&good_output(title)).unwrap();
