@@ -8,7 +8,9 @@ use tauri::{AppHandle, Manager, Runtime, State};
 use super::error::{CommandError, ErrorCode};
 use crate::attempts::SessionKind;
 use crate::completion::{PassedCode, end_passed_session_of_app};
-use crate::content::{ContentDir, has_exercise, is_generated_lesson_id, ready_generated_meta};
+use crate::content::{
+    ContentDir, has_exercise, is_generated_lesson_id, lesson_source, ready_generated_meta,
+};
 use crate::drafts::Draft;
 use crate::generation::GenerationMeta;
 use crate::progress::{LessonProgress, ProgressSummary, now_string};
@@ -83,12 +85,11 @@ pub fn open_lesson(
 /// 生成問題 `lesson_id` の `open_lesson`。
 fn open_generated(data_dir: &AppDataDir, lesson_id: &str) -> Result<OpenedLesson, CommandError> {
     let meta = ready_generated_meta(data_dir, lesson_id)?;
-    // 難易度は、生成設定を確かめたときに 1〜5 にしてある。範囲の外の値（手で書き換えたものなど）は記録しない。
-    let difficulty = u8::try_from(meta.settings.difficulty)
-        .ok()
-        .filter(|difficulty| (1..=5).contains(difficulty));
-    let session =
-        data_dir.start_or_continue_session(lesson_id, SessionKind::Generated, difficulty)?;
+    let session = data_dir.start_or_continue_session(
+        lesson_id,
+        SessionKind::Generated,
+        meta.session_difficulty(),
+    )?;
     Ok(OpenedLesson {
         session_id: Some(session.session_id),
         progress: None,
@@ -97,7 +98,8 @@ fn open_generated(data_dir: &AppDataDir, lesson_id: &str) -> Result<OpenedLesson
     })
 }
 
-/// 画面の操作（「レッスン一覧へ」「次のレッスンへ」、解説表示中の演習画面から別の画面へ移った）で、試行セッションを終える。
+/// 画面の操作（「レッスン一覧へ」「次のレッスンへ」「生成問題一覧へ」、解説表示中の演習画面から別の画面へ移った）で、
+/// 試行セッションを終える。生成問題（`gen-{generation_id}`）は、開ける（`ready` の）ものだけを受け付ける。
 /// そのレッスンの実行・テスト実行が動いていれば、止めて、`stopped` の `run` イベントを試行ログに追記し終えるまで待つ。
 /// その後、そのレッスンの未完了のセッションが正解済みのときだけ、Rust のレッスンなら記録ジョブを登録し、下書きを消し、
 /// `ended_at` を書く。それ以外のときは何もしない。
@@ -109,7 +111,11 @@ pub async fn end_session<R: Runtime>(
     lesson_id: String,
 ) -> Result<(), CommandError> {
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<ContentDir>().lesson_kind(&lesson_id)?;
+        lesson_source(
+            &app.state::<ContentDir>(),
+            &app.state::<AppDataDir>(),
+            &lesson_id,
+        )?;
         // フロントエンドが先に stop_run を呼んでいても、止めた実行は、終える前のセッションに追記される
         // （spec/architecture/commands/progress.md「end_session」）。
         app.state::<Runs>().stop_lesson_run_and_wait(&lesson_id);
@@ -151,7 +157,8 @@ fn no_exercise(lesson_id: &str) -> CommandError {
     }
 }
 
-/// エディタ上の全ファイルを下書きに保存する。ファイルパスが条件（C の演習では `main.c` だけ）を満たさないときは、
+/// エディタ上の全ファイルを下書きに保存する。生成問題（`gen-{generation_id}`。開ける（`ready` の）ものだけ）の下書きも、
+/// レッスンと同じに `drafts/gen-{generation_id}.json` に保存する。ファイルパスが条件（C の演習では `main.c` だけ）を満たさないときは、
 /// 何も書かずに `invalid_argument` を返す。演習の無いレッスンでも `invalid_argument` を返す。
 #[tauri::command(rename_all = "snake_case")]
 pub fn save_draft(
@@ -160,22 +167,24 @@ pub fn save_draft(
     lesson_id: String,
     files: BTreeMap<String, String>,
 ) -> Result<(), CommandError> {
-    if !has_exercise(&content.lesson_kind(&lesson_id)?) {
+    let lesson = lesson_source(&content, &data_dir, &lesson_id)?;
+    if !has_exercise(&lesson.kind()?) {
         return Err(no_exercise(&lesson_id));
     }
-    let language = content.lesson_language(&lesson_id)?;
-    data_dir.save_draft(&lesson_id, language, files)?;
+    data_dir.save_draft(&lesson_id, lesson.language(), files)?;
     Ok(())
 }
 
-/// 下書きを教材の初期コードで上書きし、上書きした後の下書きを返す。演習の無いレッスンでは `invalid_argument` を返す。
+/// 下書きを初期コード（生成問題では `generated/{generation_id}/exercise/starter/`）で上書きし、上書きした後の下書きを
+/// 返す。演習の無いレッスンでは `invalid_argument` を返す。
 #[tauri::command(rename_all = "snake_case")]
 pub fn reset_draft(
     data_dir: State<'_, AppDataDir>,
     content: State<'_, ContentDir>,
     lesson_id: String,
 ) -> Result<Draft, CommandError> {
-    let Some(starter_files) = content.starter_files(&lesson_id)? else {
+    let Some(starter_files) = lesson_source(&content, &data_dir, &lesson_id)?.starter_files()?
+    else {
         return Err(no_exercise(&lesson_id));
     };
     Ok(data_dir.reset_draft(&lesson_id, starter_files)?)

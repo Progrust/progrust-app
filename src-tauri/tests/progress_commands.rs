@@ -1579,3 +1579,149 @@ fn generated_problems_are_neither_recommended_nor_the_next_lesson() {
     assert_eq!(dashboard["next_lesson"]["lesson_id"], "v");
     assert_eq!(dashboard["next_lesson"]["started"], false);
 }
+
+// ---- 生成問題の下書きと試行セッションの終了（spec/lesson-flow/drafts.md、spec/architecture/commands/progress.md）----
+
+#[test]
+fn drafts_of_a_generated_problem_are_saved_restored_and_reset_to_its_starter_code() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), GENERATION_ID, "ready", 2);
+    let (_app, window) = app_with(content.path(), data.path());
+    open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+
+    let files = json!({ "src/main.rs": "fn main() {\n    println!(\"途中\");\n}\n" });
+    assert_eq!(
+        save_draft(&window, GENERATED_LESSON_ID, files.clone()).unwrap(),
+        Value::Null
+    );
+    // 下書きは drafts/gen-{generation_id}.json に保存し、開き直すと戻る。
+    assert_eq!(
+        draft_dir_names(data.path()),
+        [format!("{GENERATED_LESSON_ID}.json")]
+    );
+    let draft = open_lesson(&window, GENERATED_LESSON_ID).unwrap()["draft"].clone();
+    assert_eq!(draft["schema_version"], 1);
+    assert_eq!(draft["lesson_id"], GENERATED_LESSON_ID);
+    assert_eq!(draft["files"], files);
+    let saved: Value = serde_json::from_str(
+        &fs::read_to_string(draft_path(data.path(), GENERATED_LESSON_ID)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved, draft);
+
+    // 「初期コードに戻す」は、生成問題の exercise/starter/ で上書きする。
+    let reset = reset_draft(&window, GENERATED_LESSON_ID).unwrap();
+    assert_eq!(reset["lesson_id"], GENERATED_LESSON_ID);
+    assert_eq!(reset["files"], json!({ "src/main.rs": "fn main() {}\n" }));
+    assert_eq!(
+        open_lesson(&window, GENERATED_LESSON_ID).unwrap()["draft"],
+        reset
+    );
+    // 生成問題の進捗は progress.json に書かない。
+    assert!(!data.path().join("progress.json").exists());
+}
+
+#[test]
+fn a_passed_generated_session_is_ended_and_its_draft_deleted_without_progress() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    let meta = add_generated(data.path(), GENERATION_ID, "ready", 2);
+    let (_app, window) = app_with(content.path(), data.path());
+    let opened = open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+    const RIGHT: &str = "fn main() { println!(\"正解\"); }\n";
+    save_draft(
+        &window,
+        GENERATED_LESSON_ID,
+        json!({ "src/main.rs": RIGHT }),
+    )
+    .unwrap();
+
+    // 提出のコマンドが、正解したときにすること（submit イベントの追記と、正解の記録）。
+    let dir = AppDataDir::new(data.path());
+    let session_id = dir
+        .append_submit(
+            GENERATED_LESSON_ID,
+            SessionKind::Generated,
+            SubmitRecord {
+                at: "2026-10-31T15:00:00+09:00".into(),
+                files: one_file(RIGHT),
+                status: SubmitStatus::Passed,
+                error_codes: Vec::new(),
+                passed: 1,
+                total: 1,
+                failed_cases: Vec::new(),
+                build: BuildOutput::default(),
+                program_stderr: String::new(),
+            },
+        )
+        .unwrap();
+    assert_eq!(json!(session_id), opened["session_id"]);
+    // 生成問題では、進捗を返さず、progress.json に書かない（submit_code の progress は null）。
+    assert_eq!(
+        dir.record_pass(
+            GENERATED_LESSON_ID,
+            &session_id,
+            "2026-10-31T15:00:00+09:00"
+        )
+        .unwrap(),
+        None
+    );
+    assert!(!data.path().join("progress.json").exists());
+    let attempt = saved_attempt(data.path(), &session_id);
+    assert_eq!(attempt["passed_at"], "2026-10-31T15:00:00+09:00");
+    assert_eq!(attempt["ended_at"], Value::Null);
+
+    // 「生成問題一覧へ」で終えると、ended_at を書き、下書きを消す。
+    assert_eq!(
+        end_session(&window, GENERATED_LESSON_ID).unwrap(),
+        Value::Null
+    );
+    let attempt = saved_attempt(data.path(), &session_id);
+    assert!(attempt["ended_at"].is_string(), "{attempt}");
+    assert!(!draft_path(data.path(), GENERATED_LESSON_ID).exists());
+    assert!(!data.path().join("progress.json").exists());
+    // meta.json は、このタスクの範囲では書き換えない。
+    let saved_meta: Value = serde_json::from_str(
+        &fs::read_to_string(
+            data.path()
+                .join(format!("generated/{GENERATION_ID}/meta.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved_meta, meta);
+}
+
+#[test]
+fn draft_commands_for_generated_problems_that_cannot_be_opened_return_not_found() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), "20261031T140001", "generating", 2);
+    add_generated(data.path(), "20261031T140002", "failed", 2);
+    let (_app, window) = app_with(content.path(), data.path());
+    for lesson_id in [
+        "gen-20261031T140001",
+        "gen-20261031T140002",
+        "gen-20261031T149999",
+        "gen-../20261031T140001",
+    ] {
+        let files = json!({ "src/main.rs": "fn main() {}\n" });
+        assert_eq!(
+            save_draft(&window, lesson_id, files).unwrap_err()["code"],
+            "not_found",
+            "{lesson_id}"
+        );
+        assert_eq!(
+            reset_draft(&window, lesson_id).unwrap_err()["code"],
+            "not_found",
+            "{lesson_id}"
+        );
+        assert_eq!(
+            end_session(&window, lesson_id).unwrap_err()["code"],
+            "not_found",
+            "{lesson_id}"
+        );
+    }
+    assert!(!data.path().join("drafts").exists());
+}

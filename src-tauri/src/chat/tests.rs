@@ -535,7 +535,7 @@ fn explanation_input_has_problem_explanation_solution_and_learner_code() {
     let input = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-04",
+        &fixture.content.lesson_source("ch02-04").unwrap(),
         &attempt_log("ch02-04", true),
         &turns(1),
         "もっと良い書き方は？",
@@ -584,7 +584,7 @@ fn explanation_input_for_chapter_review() {
     let input = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-review",
+        &fixture.content.lesson_source("ch02-review").unwrap(),
         &attempt_log("ch02-review", true),
         &[],
         "質問",
@@ -603,7 +603,7 @@ fn explanation_input_fails_without_passed_submit_or_exercise() {
     let not_passed = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-04",
+        &fixture.content.lesson_source("ch02-04").unwrap(),
         &attempt_log("ch02-04", false),
         &[],
         "質問",
@@ -616,7 +616,7 @@ fn explanation_input_fails_without_passed_submit_or_exercise() {
     let other = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-04",
+        &fixture.content.lesson_source("ch02-04").unwrap(),
         &attempt_log("ch02-05", true),
         &[],
         "質問",
@@ -629,7 +629,7 @@ fn explanation_input_fails_without_passed_submit_or_exercise() {
     let video_only = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-03",
+        &fixture.content.lesson_source("ch02-03").unwrap(),
         &attempt_log("ch02-03", true),
         &[],
         "質問",
@@ -934,7 +934,7 @@ fn c_explanation_input_has_title_language_code_and_terms() {
     let input = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "c02-01",
+        &fixture.content.lesson_source("c02-01").unwrap(),
         &c_attempt_log("c02-01"),
         &turns(1),
         "メモリの扱いは？",
@@ -977,7 +977,7 @@ fn rust_explanation_input_has_terms_before_history() {
     let input = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "ch02-04",
+        &fixture.content.lesson_source("ch02-04").unwrap(),
         &attempt_log("ch02-04", true),
         &[],
         "質問",
@@ -1002,7 +1002,7 @@ fn prompts_have_policies_for_each_language_and_terms() {
     let explanation = build_explanation_input(
         &fixture.content,
         &fixture.prompts,
-        "c02-01",
+        &fixture.content.lesson_source("c02-01").unwrap(),
         &c_attempt_log("c02-01"),
         &[],
         "質問",

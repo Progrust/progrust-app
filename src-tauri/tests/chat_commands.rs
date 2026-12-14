@@ -1041,3 +1041,174 @@ fn a_rust_video_question_has_the_c_lessons() {
         "{stdin}"
     );
 }
+
+// ---- 生成問題（spec/qa-chat/availability.md、spec/qa-chat/ai-input.md「解説表示中」） ----
+
+/// 生成問題の `generation_id`。
+const GENERATION_ID: &str = "20261214T100000";
+/// 生成問題のレッスン ID。
+const GENERATED: &str = "gen-20261214T100000";
+
+/// 学習者データに、生成問題 `generation_id` を `status` で作る（spec/exercise-generation/storage.md）。`ready` のときは
+/// `lesson.json`（主要素 `a1`）と、問題文・解説・模範解答を書く。
+fn add_generated(data: &Path, generation_id: &str, status: &str) {
+    let ready = status == "ready";
+    let dir = format!("generated/{generation_id}");
+    write_json(
+        data,
+        &format!("{dir}/meta.json"),
+        json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": status,
+            "settings": { "focus_weak": false, "elements": ["a1"], "difficulty": 3, "message": "" },
+            "created_at": "2026-12-14T10:00:00+09:00",
+            "ready_at": if ready { json!("2026-12-14T10:02:00+09:00") } else { Value::Null },
+            "title": if ready { json!("在庫リストの集計") } else { Value::Null },
+            "summary": if ready { json!("ベクタを集計する") } else { Value::Null },
+            "error": null,
+            "completion_count": 0,
+            "last_completed_at": null,
+            "last_passed_session_id": null,
+        }),
+    );
+    if !ready {
+        return;
+    }
+    write_json(
+        data,
+        &format!("{dir}/lesson.json"),
+        json!({
+            "id": format!("gen-{generation_id}"),
+            "kind": "generated",
+            "title": "在庫リストの集計",
+            "summary": "ベクタを集計する",
+            "primary_elements": ["a1"],
+            "secondary_elements": [],
+            "exercise": {
+                "layout": "single",
+                "judge": { "mode": "stdout", "target": "src/main.rs" },
+                "dependencies": [],
+                "readonly_files": [],
+                "case_labels": {},
+            },
+        }),
+    );
+    write(
+        data,
+        &format!("{dir}/exercise/problem.md"),
+        "## 問題\n\nGEN_PROBLEM_MARKER\n",
+    );
+    write(
+        data,
+        &format!("{dir}/exercise/explanation.md"),
+        "## 考え方\n\nGEN_EXPLANATION_MARKER\n",
+    );
+    write(
+        data,
+        &format!("{dir}/exercise/solution/src/main.rs"),
+        "fn main() {\n    println!(\"GEN_SOLUTION_MARKER\");\n}\n",
+    );
+}
+
+impl Fixture {
+    /// 生成問題を開いたときのように試行セッションを始め、正解した提出を記録する（`passed` が `false` なら記録しない）。
+    fn open_generated_session(&self, lesson_id: &str, passed: bool) {
+        self.data_dir()
+            .start_or_continue_session(lesson_id, SessionKind::Generated, Some(3))
+            .unwrap();
+        if !passed {
+            return;
+        }
+        self.data_dir()
+            .append_submit(
+                lesson_id,
+                SessionKind::Generated,
+                SubmitRecord {
+                    at: "2026-12-14T10:20:00+09:00".into(),
+                    files: BTreeMap::from([("src/main.rs".to_string(), LEARNER_CODE.to_string())]),
+                    status: SubmitStatus::Passed,
+                    error_codes: Vec::new(),
+                    passed: 1,
+                    total: 1,
+                    failed_cases: Vec::new(),
+                    build: BuildOutput::default(),
+                    program_stderr: String::new(),
+                },
+            )
+            .unwrap();
+    }
+}
+
+/// 生成問題の解説表示中にも質問でき、`explanation` で記録される。入力には、生成問題のタイトル・レッスンの言語（Rust）・
+/// 要素の説明と、生成問題の問題文・解説・模範解答、正解したときのコードが入る。
+#[test]
+fn an_explanation_question_in_a_generated_problem_is_answered_and_recorded() {
+    let fixture = Fixture::new();
+    add_generated(fixture.data.path(), GENERATION_ID, "ready");
+    fixture.open_generated_session(GENERATED, true);
+    fixture.fake.set_stdout(&stream_json::answer(&["はい。"]));
+    assert_eq!(
+        fixture.send(explanation_args("q1", GENERATED, "集計の別の書き方は？")),
+        Ok(Value::Null)
+    );
+    assert_eq!(fixture.answer().finished["status"], "completed");
+
+    let events = fixture.chat_events(GENERATED);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].context, "explanation");
+    assert_eq!(events[0].question, "集計の別の書き方は？");
+
+    let stdin = fixture.stdin(1);
+    assert!(
+        stdin.contains(
+            "タイトル: 在庫リストの集計\n言語: Rust\n\n## 主要素\n\n- 要素a1: 説明\n\n## 副要素\n\nなし"
+        ),
+        "{stdin}"
+    );
+    for marker in [
+        "GEN_PROBLEM_MARKER",
+        "GEN_EXPLANATION_MARKER",
+        "GEN_SOLUTION_MARKER",
+        "LEARNER_CODE_MARKER",
+        "TERM_NOTE_MARKER",
+        "集計の別の書き方は？",
+    ] {
+        assert!(stdin.contains(marker), "{marker} が無い: {stdin}");
+    }
+    // 教材のレッスンの問題文・模範解答は入れない。
+    assert!(!stdin.contains("\nPROBLEM_MARKER"), "{stdin}");
+    assert!(!stdin.contains("\"SOLUTION_MARKER"), "{stdin}");
+}
+
+/// 生成問題でも、正解する前の解説表示中と、動画の再生中は質問できない。開けない生成問題は `not_found`。
+#[test]
+fn questions_in_generated_problems_that_cannot_be_answered_are_rejected() {
+    let fixture = Fixture::new();
+    add_generated(fixture.data.path(), GENERATION_ID, "ready");
+    add_generated(fixture.data.path(), "20261214T100001", "generating");
+    fixture.open_generated_session(GENERATED, false);
+    let cases = [
+        (explanation_args("q", GENERATED, "質問"), "invalid_state"),
+        (video_args("q", GENERATED, "m1", "質問"), "invalid_state"),
+        (
+            explanation_args("q", "gen-20261214T100001", "質問"),
+            "not_found",
+        ),
+        (
+            video_args("q", "gen-20261214T100001", "m1", "質問"),
+            "not_found",
+        ),
+        (
+            explanation_args("q", "gen-20261214T109999", "質問"),
+            "not_found",
+        ),
+    ];
+    for (args, code) in cases {
+        let error = fixture.send(args.clone()).unwrap_err();
+        assert_eq!(error["code"], json!(code), "{args}");
+    }
+    assert!(fixture.fake.calls().is_empty());
+    assert_eq!(fixture.chat_events(GENERATED), []);
+    fixture.assert_no_more_events();
+}

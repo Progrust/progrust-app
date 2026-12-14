@@ -354,11 +354,17 @@ impl ContentDir {
 
     /// 演習の問題文・解説・模範解答を読む。レッスンが無いときの扱いは `get_lesson` と同じ。
     pub fn exercise_answer(&self, lesson_id: &str) -> Result<ExerciseAnswer, ContentError> {
-        let dir = self.existing_lesson_dir(lesson_id)?.join("exercise");
-        Ok(ExerciseAnswer {
-            problem_md: read_text(&dir.join("problem.md"))?,
-            explanation_md: read_text(&dir.join("explanation.md"))?,
-            solution_files: read_exercise_files(&dir.join("solution"))?,
+        self.lesson_source(lesson_id)?.exercise_answer()
+    }
+
+    /// 教材のレッスン `lesson_id` を読む先（[`LessonSource`]）。レッスンが無いときの扱いは `get_lesson` と同じで、
+    /// 生成問題（`gen-` で始まる ID）も `LessonNotFound` にする。生成問題も読むときは [`lesson_source`] を使う。
+    pub fn lesson_source(&self, lesson_id: &str) -> Result<LessonSource, ContentError> {
+        let dir = self.existing_lesson_dir(lesson_id)?;
+        Ok(LessonSource {
+            lesson_id: lesson_id.to_string(),
+            dir,
+            language: self.lesson_language(lesson_id)?,
         })
     }
 
@@ -415,16 +421,14 @@ impl ContentDir {
     /// 演習が使う許可クレートの名前（`lesson.json` の `exercise.dependencies`）を読む。書かれていないときは空。
     /// レッスンが無いときの扱いは `get_lesson` と同じ。
     pub fn exercise_dependencies(&self, lesson_id: &str) -> Result<Vec<String>, ContentError> {
-        self.lesson_kind(lesson_id)?;
-        read_exercise_dependencies(&self.lesson_dir(lesson_id))
+        self.lesson_source(lesson_id)?.exercise_dependencies()
     }
 
     /// 演習の判定方式と、判定に使うもの（`lesson.json` の `exercise.judge`・`exercise.case_labels` と、
     /// `exercise/cases.json`・`exercise/judge_tests.rs`）を読む（spec/content-format/lesson-json.md、
     /// spec/content-format/exercise.md「判定方式」）。レッスンが無いときの扱いは `get_lesson` と同じ。
     pub fn exercise_judge(&self, lesson_id: &str) -> Result<ExerciseJudge, ContentError> {
-        self.lesson_kind(lesson_id)?;
-        read_exercise_judge(&self.lesson_dir(lesson_id))
+        self.lesson_source(lesson_id)?.exercise_judge()
     }
 
     /// 演習の初期コード（`exercise/starter/` の全ファイル）を読む。キーは cargo パッケージのルートからの相対パス
@@ -434,11 +438,7 @@ impl ContentDir {
         &self,
         lesson_id: &str,
     ) -> Result<Option<BTreeMap<String, String>>, ContentError> {
-        if !has_exercise(&self.lesson_kind(lesson_id)?) {
-            return Ok(None);
-        }
-        let starter = self.lesson_dir(lesson_id).join("exercise").join("starter");
-        read_exercise_files(&starter).map(Some)
+        self.lesson_source(lesson_id)?.starter_files()
     }
 
     /// レッスンの定義・台本・音声のディレクトリ・演習の内容を読む。
@@ -595,6 +595,86 @@ pub fn get_generated_lesson(
         voice_dir: None,
         exercise: Some(read_exercise(&dir.join("exercise"))?),
     })
+}
+
+/// レッスン `lesson_id` を読む先（[`LessonSource`]）。生成問題（`gen-{generation_id}`）は学習者データの
+/// `generated/{generation_id}/` で、開けない生成問題の扱いは [`ready_generated_meta`] と同じ。それ以外は教材の
+/// レッスンで、無いときの扱いは `get_lesson` と同じ（[`ContentDir::lesson_source`]）。
+pub fn lesson_source(
+    content: &ContentDir,
+    data_dir: &AppDataDir,
+    lesson_id: &str,
+) -> Result<LessonSource, ContentError> {
+    if !is_generated_lesson_id(lesson_id) {
+        return content.lesson_source(lesson_id);
+    }
+    let (generation_id, _) = ready_generated(data_dir, lesson_id)?;
+    Ok(LessonSource {
+        lesson_id: lesson_id.to_string(),
+        dir: data_dir.generated_problem_path(generation_id)?,
+        // 生成問題は Rust の演習である（spec/exercise-generation/storage.md）。
+        language: Language::Rust,
+    })
+}
+
+/// レッスン（教材の `content/lessons/{lesson_id}/`）か生成問題（学習者データの `generated/{generation_id}/`）の、
+/// `lesson.json` と `exercise/` を読む先。どちらも同じ形式なので、実行・提出・下書き・質疑応答は、これを通して
+/// レッスンと生成問題を同じに読む。作るのは [`lesson_source`] と [`ContentDir::lesson_source`]。
+#[derive(Debug, Clone)]
+pub struct LessonSource {
+    lesson_id: String,
+    dir: PathBuf,
+    language: Language,
+}
+
+impl LessonSource {
+    /// レッスン ID（生成問題は `gen-{generation_id}`）。
+    pub fn lesson_id(&self) -> &str {
+        &self.lesson_id
+    }
+
+    /// レッスンの言語。生成問題は Rust。
+    pub fn language(&self) -> Language {
+        self.language
+    }
+
+    /// `lesson.json` の内容を読む。
+    pub fn definition(&self) -> Result<Value, ContentError> {
+        read_json(&self.dir.join("lesson.json"))
+    }
+
+    /// `lesson.json` の `kind`（生成問題は `generated`）を読む。`kind` が無いときは空文字列。
+    pub fn kind(&self) -> Result<String, ContentError> {
+        read_lesson_kind(&self.dir)
+    }
+
+    /// 演習が使う許可クレートの名前（[`ContentDir::exercise_dependencies`]）を読む。
+    pub fn exercise_dependencies(&self) -> Result<Vec<String>, ContentError> {
+        read_exercise_dependencies(&self.dir)
+    }
+
+    /// 演習の判定方式と、判定に使うもの（[`ContentDir::exercise_judge`]）を読む。
+    pub fn exercise_judge(&self) -> Result<ExerciseJudge, ContentError> {
+        read_exercise_judge(&self.dir)
+    }
+
+    /// 演習の初期コード（[`ContentDir::starter_files`]）を読む。演習の無いレッスン（動画のみのレッスン）では `None`。
+    pub fn starter_files(&self) -> Result<Option<BTreeMap<String, String>>, ContentError> {
+        if !has_exercise(&self.kind()?) {
+            return Ok(None);
+        }
+        read_exercise_files(&self.dir.join("exercise").join("starter")).map(Some)
+    }
+
+    /// 演習の問題文・解説・模範解答（[`ContentDir::exercise_answer`]）を読む。
+    pub fn exercise_answer(&self) -> Result<ExerciseAnswer, ContentError> {
+        let dir = self.dir.join("exercise");
+        Ok(ExerciseAnswer {
+            problem_md: read_text(&dir.join("problem.md"))?,
+            explanation_md: read_text(&dir.join("explanation.md"))?,
+            solution_files: read_exercise_files(&dir.join("solution"))?,
+        })
+    }
 }
 
 /// [`ready_generated_meta`] の、`generation_id` も返すもの。

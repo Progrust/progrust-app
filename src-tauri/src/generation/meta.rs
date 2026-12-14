@@ -66,6 +66,16 @@ pub struct GenerationMeta {
     pub last_passed_session_id: Option<String>,
 }
 
+impl GenerationMeta {
+    /// この生成問題の試行セッションの `difficulty`（spec/learning-record-and-analysis/attempt-log.md）。
+    /// 難易度は、生成設定を確かめたときに 1〜5 にしてある。範囲の外の値（手で書き換えたものなど）は記録しない。
+    pub fn session_difficulty(&self) -> Option<u8> {
+        u8::try_from(self.settings.difficulty)
+            .ok()
+            .filter(|difficulty| (1..=5).contains(difficulty))
+    }
+}
+
 /// 生成問題の `lesson.json`（spec/content-format/lesson-json.md）。`kind` は `generated` で、`chapter`・`tags`・
 /// `estimated_minutes` は持たない（ADR 0314）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

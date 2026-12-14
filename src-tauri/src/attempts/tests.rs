@@ -520,6 +520,10 @@ fn session_kinds_follow_the_lesson_kind() {
         SessionKind::for_lesson_kind("chapter_review"),
         Some(SessionKind::ChapterReview)
     );
+    assert_eq!(
+        SessionKind::for_lesson_kind("generated"),
+        Some(SessionKind::Generated)
+    );
 }
 
 #[test]

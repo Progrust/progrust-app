@@ -1343,3 +1343,157 @@ fn lessons_without_an_exercise_and_unknown_lessons_are_rejected() {
     );
     assert!(fx.runs().current().is_none());
 }
+
+// ---- 生成問題（spec/architecture/commands/run.md「run_code」） ----
+
+/// 生成問題の `generation_id`。
+const GENERATION_ID: &str = "20261214T100000";
+/// 生成問題のレッスン ID。
+const GENERATED_LESSON: &str = "gen-20261214T100000";
+
+/// 学習者データに、`ready` の生成問題 `generation_id` を、難易度 `difficulty`、許可クレート `dependencies` で作る
+/// （spec/exercise-generation/storage.md）。
+fn add_generated(data: &Path, generation_id: &str, difficulty: u64, dependencies: Value) {
+    let dir = format!("generated/{generation_id}");
+    write(
+        data,
+        &format!("{dir}/meta.json"),
+        &json!({
+            "schema_version": 1,
+            "generation_id": generation_id,
+            "status": "ready",
+            "settings": {
+                "focus_weak": false,
+                "elements": ["ownership.move"],
+                "difficulty": difficulty,
+                "message": "",
+            },
+            "created_at": "2026-12-14T10:00:00+09:00",
+            "ready_at": "2026-12-14T10:02:00+09:00",
+            "title": "あいさつ",
+            "summary": "hello を出力する",
+            "error": null,
+            "completion_count": 0,
+            "last_completed_at": null,
+            "last_passed_session_id": null,
+        })
+        .to_string(),
+    );
+    write(
+        data,
+        &format!("{dir}/lesson.json"),
+        &json!({
+            "id": format!("gen-{generation_id}"),
+            "kind": "generated",
+            "title": "あいさつ",
+            "summary": "hello を出力する",
+            "primary_elements": ["ownership.move"],
+            "secondary_elements": [],
+            "exercise": {
+                "layout": "multi",
+                "judge": { "mode": "stdout", "target": "src/main.rs" },
+                "dependencies": dependencies,
+                "readonly_files": [],
+                "case_labels": {},
+            },
+        })
+        .to_string(),
+    );
+}
+
+#[test]
+fn a_generated_problem_is_run_and_test_run_and_both_are_recorded() {
+    let fx = Fixture::new();
+    add_generated(fx.data.path(), GENERATION_ID, 2, json!([]));
+    let opened = fx
+        .invoke("open_lesson", json!({ "lesson_id": GENERATED_LESSON }))
+        .unwrap();
+
+    fx.run_lesson("r1", GENERATED_LESSON, "main", &[("src/main.rs", HELLO)])
+        .unwrap();
+    let finished = fx.wait_finished("r1");
+    assert_eq!(
+        finished.payload["run"],
+        json!({ "mode": "main", "status": "success", "exit_code": 0 })
+    );
+    assert_eq!(finished.payload["progress"], Value::Null);
+    assert_eq!(finished.text("stdout"), "hello\n");
+    assert_eq!(finished.started, 1);
+
+    let lib = "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n\n\
+               #[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn adds() {\n        \
+               assert_eq!(add(1, 2), 3);\n    }\n}\n";
+    let files = [("src/main.rs", "fn main() {}\n"), ("src/lib.rs", lib)];
+    fx.run_lesson("r2", GENERATED_LESSON, "test", &files)
+        .unwrap();
+    let finished = fx.wait_finished("r2");
+    assert_eq!(
+        finished.payload["run"],
+        json!({ "mode": "test", "status": "success", "exit_code": 0 })
+    );
+    assert!(strip_colors(&finished.text("stdout")).contains("test tests::adds ... ok"));
+
+    // 試行ログの、open_lesson で始めた生成問題のセッションに、実行とテスト実行の run イベントが入る。
+    let log = AppDataDir::new(fx.data.path())
+        .unfinished_session(GENERATED_LESSON)
+        .unwrap()
+        .expect("試行ログが無い");
+    assert_eq!(json!(log.session_id), opened["session_id"]);
+    assert_eq!(log.kind, SessionKind::Generated);
+    assert_eq!(log.difficulty, Some(2));
+    let events = run_events(Some(log));
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].mode, progrust_lib::attempts::RunMode::Main);
+    assert_eq!(events[0].result.stdout, "hello\n");
+    assert_eq!(events[1].mode, progrust_lib::attempts::RunMode::Test);
+    assert_eq!(events[1].files["src/lib.rs"], lib);
+
+    // 実行の前に、下書きを drafts/gen-{generation_id}.json に保存した。
+    let draft = AppDataDir::new(fx.data.path())
+        .read_draft(GENERATED_LESSON)
+        .unwrap()
+        .unwrap();
+    assert_eq!(draft.files["src/lib.rs"], lib);
+    // 生成問題の進捗は progress.json に書かない。
+    assert!(!fx.data.path().join("progress.json").exists());
+}
+
+#[test]
+fn a_generated_problem_with_crates_reads_its_dependencies_from_its_lesson_json() {
+    let fx = Fixture::new();
+    add_generated(fx.data.path(), GENERATION_ID, 2, json!(["rand"]));
+    // 許可クレートを使う生成問題は、初回準備の状態が ready でないと断る。
+    assert_eq!(
+        error_code(fx.run_lesson("r1", GENERATED_LESSON, "main", &[("src/main.rs", HELLO)])),
+        "crates_not_ready"
+    );
+    assert!(fx.runs().current().is_none());
+}
+
+#[test]
+fn generated_problems_that_are_not_ready_are_not_found() {
+    let fx = Fixture::new();
+    add_generated(fx.data.path(), GENERATION_ID, 2, json!([]));
+    let meta = fx
+        .data
+        .path()
+        .join(format!("generated/{GENERATION_ID}/meta.json"));
+    let mut generating: Value = serde_json::from_slice(&fs::read(&meta).unwrap()).unwrap();
+    generating["status"] = json!("generating");
+    fs::write(&meta, generating.to_string()).unwrap();
+
+    for lesson_id in [GENERATED_LESSON, "gen-20261214T109999"] {
+        assert_eq!(
+            error_code(fx.run_lesson("r1", lesson_id, "main", &[("src/main.rs", HELLO)])),
+            "not_found",
+            "{lesson_id}"
+        );
+        assert_eq!(
+            AppDataDir::new(fx.data.path())
+                .read_draft(lesson_id)
+                .unwrap(),
+            None
+        );
+    }
+    assert!(fx.runs().current().is_none());
+}

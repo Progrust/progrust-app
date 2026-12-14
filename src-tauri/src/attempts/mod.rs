@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 pub use output::{BuildOutput, OUTPUT_LIMIT_CHARS};
 
+use crate::generation::generation_id_of;
 use crate::storage::{AppDataDir, StorageError};
 
 /// 試行ログの `schema_version`。
@@ -48,10 +49,12 @@ pub enum SessionKind {
 impl SessionKind {
     /// `lesson.json` の `kind` のレッスンを開いたときに始めるセッションの種類。
     /// 動画のみのレッスン（`video_only`）では、セッションを作らないので `None`（ADR 0120）。
+    /// 生成問題の `lesson.json` の `kind` は `generated`（spec/exercise-generation/storage.md）。
     pub fn for_lesson_kind(kind: &str) -> Option<Self> {
         match kind {
             "video_only" => None,
             "chapter_review" => Some(Self::ChapterReview),
+            "generated" => Some(Self::Generated),
             _ => Some(Self::Lesson),
         }
     }
@@ -471,10 +474,32 @@ impl AppDataDir {
         event: Event,
     ) -> Result<String, StorageError> {
         let _guard = lock_sessions();
-        let mut log = self.start_or_continue_session_at(lesson_id, kind, Local::now())?;
+        let mut log = match self.find_unfinished_session(lesson_id)? {
+            Some(log) => log,
+            None => {
+                // レッスンを開いたときと同じく始める（spec/exercise-runner/attempt-log.md）。生成問題のセッションには、
+                // `open_lesson` と同じく `meta.json` の難易度を入れる。
+                let difficulty = match kind {
+                    SessionKind::Generated => self.generated_session_difficulty(lesson_id)?,
+                    SessionKind::Lesson | SessionKind::ChapterReview => None,
+                };
+                self.start_or_continue_session_with(lesson_id, kind, difficulty, Local::now())?
+            }
+        };
         log.events.push(event);
         self.write_json(attempt_file(&log.session_id), &log)?;
         Ok(log.session_id)
+    }
+
+    /// 生成問題 `lesson_id`（`gen-{generation_id}`）の試行セッションの `difficulty`。`meta.json` が無いか
+    /// 読み込めないときは `None`。
+    fn generated_session_difficulty(&self, lesson_id: &str) -> Result<Option<u8>, StorageError> {
+        let Some(generation_id) = generation_id_of(lesson_id) else {
+            return Ok(None);
+        };
+        Ok(self
+            .read_generation_meta(generation_id)?
+            .and_then(|meta| meta.session_difficulty()))
     }
 
     fn update_attempt_log(
@@ -494,8 +519,9 @@ impl AppDataDir {
         Ok(Some(log))
     }
 
-    /// [`AppDataDir::start_or_continue_session_with`] の、`difficulty` が `None` のもの。
-    /// 呼ぶ側が [`SESSION_LOCK`] を持っていること。
+    /// [`AppDataDir::start_or_continue_session_with`] の、`difficulty` が `None` のもの。テストで開始日時を決めて
+    /// セッションを始めるのに使う。
+    #[cfg(test)]
     fn start_or_continue_session_at(
         &self,
         lesson_id: &str,
