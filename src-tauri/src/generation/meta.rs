@@ -129,6 +129,23 @@ pub struct GeneratedProblem {
     pub lesson: Option<GeneratedLesson>,
 }
 
+/// [`AppDataDir::list_generated_with_unreadable`] の結果。
+#[derive(Debug, Default)]
+pub struct GeneratedListing {
+    /// [`AppDataDir::list_generated`] と同じ一覧。
+    pub problems: Vec<GeneratedProblem>,
+    /// ファイルとして読めなかった（読み込みの権限が無い、`meta.json` の場所にディレクトリがあるなど）生成問題。
+    /// `generation_id` の順に並べる。
+    pub unreadable: Vec<UnreadableGenerated>,
+}
+
+/// ファイルとして読めなかった生成問題 1 件。
+#[derive(Debug)]
+pub struct UnreadableGenerated {
+    pub generation_id: String,
+    pub error: StorageError,
+}
+
 /// `meta.json` の、`{app_data_dir}` からの相対パス。
 pub(super) fn meta_file(generation_id: &str) -> String {
     format!("{}/meta.json", problem_dir(generation_id))
@@ -225,14 +242,24 @@ impl AppDataDir {
 
     /// 生成問題の一覧を、新しい順（`created_at` の新しい順。同じ日時なら `generation_id` の番号の大きい順）に返す。
     /// `meta.json` が無いか読み込めない生成問題と、名前が `generation_id` の形でないディレクトリは含めない。
+    /// ファイルとして読めない（読み込みの権限が無いなど）生成問題も含めず、ほかの生成問題を返す（ADR 0327）。
+    /// 読めなかった生成問題を知りたいときは [`Self::list_generated_with_unreadable`] を使う。
     pub fn list_generated(&self) -> Result<Vec<GeneratedProblem>, StorageError> {
+        Ok(self.list_generated_with_unreadable()?.problems)
+    }
+
+    /// [`Self::list_generated`] と同じ一覧と、ファイルとして読めなかった生成問題を返す。`Err` は、`generated/` の
+    /// ディレクトリそのものを読めなかったときだけ返す。
+    pub fn list_generated_with_unreadable(&self) -> Result<GeneratedListing, StorageError> {
         let dir = self.path(GENERATED_DIR)?;
         let entries = match fs::read_dir(&dir) {
             Ok(entries) => entries,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                return Ok(GeneratedListing::default());
+            }
             Err(source) => return Err(StorageError::Io { path: dir, source }),
         };
-        let mut problems = Vec::new();
+        let mut listing = GeneratedListing::default();
         for entry in entries {
             let entry = entry.map_err(|source| StorageError::Io {
                 path: dir.clone(),
@@ -244,28 +271,42 @@ impl AppDataDir {
             if !is_generation_id(&name) {
                 continue;
             }
-            let is_dir = entry
-                .file_type()
-                .map_err(|source| StorageError::Io {
-                    path: entry.path(),
-                    source,
-                })?
-                .is_dir();
+            let is_dir = match entry.file_type() {
+                Ok(file_type) => file_type.is_dir(),
+                Err(source) => {
+                    listing.unreadable.push(UnreadableGenerated {
+                        generation_id: name,
+                        error: StorageError::Io {
+                            path: entry.path(),
+                            source,
+                        },
+                    });
+                    continue;
+                }
+            };
             if !is_dir {
                 continue;
             }
-            if let Some(problem) = self.read_generated(&name)? {
-                problems.push(problem);
+            match self.read_generated(&name) {
+                Ok(Some(problem)) => listing.problems.push(problem),
+                Ok(None) => {}
+                Err(error) => listing.unreadable.push(UnreadableGenerated {
+                    generation_id: name,
+                    error,
+                }),
             }
         }
-        problems.sort_by_cached_key(|problem| {
+        listing.problems.sort_by_cached_key(|problem| {
             std::cmp::Reverse((
                 DateTime::parse_from_rfc3339(&problem.meta.created_at).ok(),
                 id::parse(&problem.meta.generation_id)
                     .map(|(stamp, number)| (stamp.to_string(), number)),
             ))
         });
-        Ok(problems)
+        listing
+            .unreadable
+            .sort_by(|a, b| a.generation_id.cmp(&b.generation_id));
+        Ok(listing)
     }
 
     /// 生成問題を `failed` にし、`error` に理由を書いて、書いた内容を返す。`meta.json` が無いか読み込めないときは、
@@ -643,6 +684,61 @@ mod tests {
             ]
         );
         assert!(list.iter().all(|problem| problem.lesson.is_none()));
+    }
+
+    /// ファイルとして読めない生成問題（`meta.json` や `lesson.json` の場所にディレクトリがあるなど）は一覧から外し、
+    /// ほかの生成問題を返す（ADR 0327）。読めなかった生成問題は `list_generated_with_unreadable` で分かる。
+    #[test]
+    fn problems_that_cannot_be_read_as_files_are_left_out_of_the_list() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        let id = |meta: GenerationMeta| meta.generation_id;
+        let first = id(dir
+            .create_generation(settings(), at("2026-10-31T14:00:00+09:00"))
+            .unwrap());
+        let blocked_meta = id(dir
+            .create_generation(settings(), at("2026-10-31T15:00:00+09:00"))
+            .unwrap());
+        let blocked_lesson = id(dir
+            .create_generation(settings(), at("2026-10-31T16:00:00+09:00"))
+            .unwrap());
+        let last = id(dir
+            .create_generation(settings(), at("2026-10-31T17:00:00+09:00"))
+            .unwrap());
+        let meta_path = temp
+            .path()
+            .join(format!("generated/{blocked_meta}/meta.json"));
+        fs::remove_file(&meta_path).unwrap();
+        fs::create_dir(&meta_path).unwrap();
+        fs::create_dir(
+            temp.path()
+                .join(format!("generated/{blocked_lesson}/lesson.json")),
+        )
+        .unwrap();
+
+        assert_eq!(
+            ids(&dir.list_generated().unwrap()),
+            vec![last.as_str(), first.as_str()]
+        );
+        let listing = dir.list_generated_with_unreadable().unwrap();
+        assert_eq!(ids(&listing.problems), vec![last.as_str(), first.as_str()]);
+        let unreadable: Vec<&str> = listing
+            .unreadable
+            .iter()
+            .map(|problem| problem.generation_id.as_str())
+            .collect();
+        assert_eq!(
+            unreadable,
+            vec![blocked_meta.as_str(), blocked_lesson.as_str()]
+        );
+        assert!(
+            listing
+                .unreadable
+                .iter()
+                .all(|problem| matches!(problem.error, StorageError::Io { .. }))
+        );
+        // 1 件を開くときは、これまでどおり失敗を返す。
+        assert!(dir.read_generated(&blocked_meta).is_err());
     }
 
     #[test]

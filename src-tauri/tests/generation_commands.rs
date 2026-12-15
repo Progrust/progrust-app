@@ -10,7 +10,7 @@ use std::{fs, path::Path, sync::mpsc, time::Duration};
 use chrono::DateTime;
 use common::{LOCAL_URL, app, invoke};
 use progrust_lib::content::ContentDir;
-use progrust_lib::environment::{ClaudeTool, DetectedTools, Environment};
+use progrust_lib::environment::{ClaudeTool, DetectedTools, Environment, RustTools};
 use progrust_lib::generation::{GenerationSettings, GenerationStatus};
 use progrust_lib::jobs::events::JOB_UPDATED;
 use progrust_lib::jobs::{Job, JobStatus, JobType, JobsFile, SCHEMA_VERSION};
@@ -107,15 +107,25 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `claude` が見つかった（`claude_found` が `true`）か、見つからない環境を置いたアプリ。
+    /// `claude` が見つかった（`claude_found` が `true`）か、見つからない環境を置いたアプリ。`cargo` は見つかっている。
     fn new(claude_found: bool) -> Self {
+        Self::with_tools(claude_found, true)
+    }
+
+    /// `claude` と `cargo` が、それぞれ見つかったか、見つからない環境を置いたアプリ。ツールは起動しないので、
+    /// パスは実在しなくてよい。
+    fn with_tools(claude_found: bool, cargo_found: bool) -> Self {
         let content = make_content();
         let data = tempfile::tempdir().unwrap();
         let (app, window) = app();
         app.manage(ContentDir::new(content.path()));
         app.manage(AppDataDir::new(data.path()));
         app.manage(Environment::detected(DetectedTools {
-            cargo: None,
+            cargo: cargo_found.then(|| RustTools {
+                cargo: Path::new("/usr/local/bin/cargo").to_path_buf(),
+                rustc: Path::new("/usr/local/bin/rustc").to_path_buf(),
+                rustc_version: "1.100.0".parse().unwrap(),
+            }),
             claude: claude_found.then(|| ClaudeTool {
                 path: Path::new("/usr/local/bin/claude").to_path_buf(),
                 version: "2.1.329".into(),
@@ -353,6 +363,30 @@ fn without_claude_the_request_fails_and_creates_nothing() {
         .expect_err("失敗するはず");
     assert_eq!(error["code"], "claude_unavailable");
     fixture.assert_nothing_created();
+}
+
+/// `cargo` が見つからないときは `cargo_unavailable` になり、`meta.json` もジョブも作られない。`claude` も見つから
+/// ないときは `claude_unavailable` を返し、設定の誤りはツールより先に `invalid_argument` になる（ADR 0329）。
+#[test]
+fn without_cargo_the_request_fails_and_creates_nothing() {
+    let fixture = Fixture::with_tools(true, false);
+    let error = fixture
+        .request(settings(false, &["ownership.move"], 2, ""))
+        .expect_err("失敗するはず");
+    assert_eq!(error["code"], "cargo_unavailable");
+    fixture.assert_nothing_created();
+
+    let invalid = fixture
+        .request(settings(false, &["ownership.move"], 6, ""))
+        .expect_err("失敗するはず");
+    assert_eq!(invalid["code"], "invalid_argument");
+
+    let neither = Fixture::with_tools(false, false);
+    let error = neither
+        .request(settings(false, &["ownership.move"], 2, ""))
+        .expect_err("失敗するはず");
+    assert_eq!(error["code"], "claude_unavailable");
+    neither.assert_nothing_created();
 }
 
 /// 記録ジョブ 1 件。

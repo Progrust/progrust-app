@@ -257,6 +257,7 @@
 * [ADR 0322](0322-generate-job-failure-meta-details.md) - generate ジョブが failed になるときは、jobs.json より先に meta.json を failed にし、error に last_error の detail（無ければ分類の表示の文）を書き、生成中でない生成問題は変えず、meta.json をファイルとして読めないときは通常のリトライに従い、起動時の整えは起動した後に依頼した生成問題を対象にしない
 * [ADR 0323](0323-generate-job-validation-order-and-missing-cargo.md) - generate ジョブで、生成問題の検証の 1 で外れたら 2〜9 を、2〜6 か 9 で外れたら 7・8 の判定を行わずに修正を依頼し、cargo が見つからないときは claude を呼ばずに通常のリトライに従う
 * [ADR 0324](0324-count-lost-crates-again-per-generated-output.md) - 生成問題の検証のビルドが初回準備のやり直しが要る失敗に「もう一度」当てはまったかは、1 つの出力の検証ごとに数え、初回準備が済んでいないために判定を始めずに待った後の検証は、やり直した検証として数えない
+* [ADR 0327](0327-skip-generated-problems-unreadable-as-files-in-list.md) - meta.json か lesson.json をファイルとして読めない生成問題は、生成問題一覧から外してほかの生成問題を出し、起動時の整えと学習履歴のリセットと問題生成の入力でも飛ばしてほかの生成問題を扱う
 
 # 画面仕様
 
@@ -305,6 +306,7 @@
 * [ADR 0295](0295-stop-running-jobs-on-reset.md) - 学習履歴をすべてリセットするときは、実行中のジョブを止めて出力を保存せず、分析のみリセットするときは、実行中の analysis・rebuild のジョブだけを止めて出力を保存せずに pending に戻す
 * [ADR 0298](0298-merge-attention-elements-into-one-list.md) - トップページの苦手分野・定着度が低下した要素・復習推奨を「気をつけたい要素」の 1 つの一覧にまとめ、この順に並べ、同じ要素は最初に当てはまったところに 1 行だけ出し、1 つも無いときは「いまは、気をつけたい要素はありません」と表示する
 * [ADR 0311](0311-fail-generating-problems-on-history-reset.md) - 学習履歴をすべてリセットしたときは、生成中の問題の生成を止めて失敗にし、「再生成」で作り直せるようにする
+* [ADR 0329](0329-disable-generation-without-cargo.md) - cargo が見つからないときは、生成設定画面の「生成」と生成問題一覧の「再生成」を無効にして rustup の導入手順を案内し、request_generation は cargo_unavailable を返して生成を受け付けない
 
 # 非機能要件
 
@@ -358,6 +360,8 @@
 * [ADR 0277](0277-make-sample-lesson-voice-in-loop.md) - 見本の教材の音声を、実装のループのタスクで、作者の Mac の VOICEPEAK を使って作ってよいことにし、VOICEPEAK が要ることを理由に `ループ対象外` にしない
 * [ADR 0286](0286-deny-timer-tools-in-loop.md) - 実装のループが呼ぶ claude に、時刻を決めて後から会話を動かすツール（ScheduleWakeup・CronCreate・CronDelete・RemoteTrigger）を、権限の設定でツールの名前で禁止する
 * [ADR 0325](0325-clear-loop-build-output-and-check-disk-space.md) - 実装のループは、タスクを始める前に、作業ツリーの Rust のビルド結果（`src-tauri/target`）が 30 GB を超えているか、ディスクの空きが 20 GB 未満なら丸ごと消し、消しても空きが 20 GB 未満なら仕組みの失敗として止まり、ファイルの読み書きの失敗でも、まとめを出して止まる
+* [ADR 0326](0326-check-spec-to-decision-references.md) - ドキュメントの検査で、仕様の文書から ADR への参照（本文のリンクと、コードブロック・インラインコードの中のパス）を指摘する
+* [ADR 0328](0328-test-document-checker-in-ci.md) - ドキュメントの検査のスクリプトに、一時ディレクトリの小さなバンドルを検査する unittest のテストを置き、スクリプトを変えたときと CI で実行し、テストのファイルを実装のループが変えないパスにする
 
 # 置き換え済み・廃止
 

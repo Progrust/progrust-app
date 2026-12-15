@@ -148,7 +148,15 @@ pub fn reset_all<R: Runtime>(app: &AppHandle<R>) -> Result<(), ResetError> {
 /// 出力に書く）。1 件のために、ほかの生成問題が生成中のまま残らないようにするためである。
 fn reset_generated(data_dir: &AppDataDir) -> Result<(), StorageError> {
     let mut first_error = None;
-    for problem in data_dir.list_generated()? {
+    let listing = data_dir.list_generated_with_unreadable()?;
+    for unreadable in listing.unreadable {
+        eprintln!(
+            "生成問題 {} の meta.json を読めないので、リセットできない: {}",
+            unreadable.generation_id, unreadable.error
+        );
+        first_error.get_or_insert(unreadable.error);
+    }
+    for problem in listing.problems {
         let generation_id = problem.meta.generation_id;
         if let Err(error) = reset_generated_problem(data_dir, &generation_id) {
             eprintln!("生成問題 {generation_id} の meta.json をリセットできない: {error}");
@@ -293,6 +301,25 @@ mod tests {
             "{\"status\": \"generating\"}"
         );
         assert_eq!(meta(&dir, &generating).status, GenerationStatus::Failed);
+    }
+
+    /// 1 件の `meta.json` をファイルとして読めなくても、ほかの生成問題を書き換えてから、失敗を返す（ADR 0327）。
+    #[test]
+    fn one_problem_that_cannot_be_read_as_a_file_does_not_stop_the_others() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        let first = create(&dir, "2026-10-31T14:00:00+09:00");
+        let blocked = create(&dir, "2026-10-31T15:00:00+09:00");
+        let last = create(&dir, "2026-10-31T16:00:00+09:00");
+        let blocked_meta = temp.path().join(format!("generated/{blocked}/meta.json"));
+        fs::remove_file(&blocked_meta).unwrap();
+        fs::create_dir(&blocked_meta).unwrap();
+
+        assert!(reset_generated(&dir).is_err());
+        assert!(blocked_meta.is_dir());
+        for id in [&first, &last] {
+            assert_eq!(meta(&dir, id).status, GenerationStatus::Failed, "{id}");
+        }
     }
 
     /// 1 件の `meta.json` を書けなくても、ほかの生成問題を書き換えてから、失敗を返す。

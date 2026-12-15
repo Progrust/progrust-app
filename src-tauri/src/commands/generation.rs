@@ -67,8 +67,9 @@ pub struct GenerationRequested {
 /// generate ジョブを登録する（`job_updated` を送る）。生成の経過と完了は、generate ジョブの `job_updated` で知らせる。
 ///
 /// `settings` の形が違うときと、条件を満たさないときは `invalid_argument`。`claude` が見つからないときは
-/// `claude_unavailable` で、`meta.json` もジョブも作らない。`claude` の検出が終わるのを待つことがあるので、async の
-/// コマンドにして、別のスレッドで行う。
+/// `claude_unavailable`、`cargo` が見つからないときは `cargo_unavailable`（どちらも無いときは `claude_unavailable`）で、
+/// `meta.json` もジョブも作らない。ツールの検出が終わるのを待つことがあるので、async のコマンドにして、別のスレッドで
+/// 行う。
 #[tauri::command(rename_all = "snake_case")]
 pub async fn request_generation<R: Runtime>(
     app: AppHandle<R>,
@@ -83,7 +84,7 @@ pub async fn request_generation<R: Runtime>(
         })?
 }
 
-/// 確かめる順は、設定の形 → 設定の条件 → `claude` → `meta.json` の作成 → generate ジョブの登録。
+/// 確かめる順は、設定の形 → 設定の条件 → `claude` → `cargo` → `meta.json` の作成 → generate ジョブの登録。
 fn request<R: Runtime>(
     app: &AppHandle<R>,
     settings: Value,
@@ -98,13 +99,17 @@ fn request<R: Runtime>(
     check_settings(&settings, &master, focus_weak_available(&analysis))
         .map_err(|error| invalid_argument(error.message(), error))?;
 
-    if app.state::<Environment>().claude().is_none() {
+    let environment = app.state::<Environment>();
+    if environment.claude().is_none() {
         return Err(CommandError {
             code: ErrorCode::ClaudeUnavailable,
             message: "Claude Code が見つかりません。".into(),
             detail: None,
         });
     }
+    // 生成した問題は cargo で判定して確かめるので、cargo が無いと生成を終えられない（ADR 0329）。
+    // rustc のバージョンが足りないだけのときは、Rust の演習と同じく受け付ける。
+    environment.rust_tools()?;
 
     // 依頼した日時は、ジョブの実行の仕組みと同じ時計から得る（起動時の整えが、依頼した日時と比べるため）。
     let meta = data_dir.create_generation(settings, executor::now(app))?;

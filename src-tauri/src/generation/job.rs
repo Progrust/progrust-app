@@ -65,7 +65,8 @@ impl AppDataDir {
     /// - 対象は、`started_at`（起動時の整えを始めた時刻）の秒より前に依頼した（`created_at` の）生成問題だけである。
     ///   起動した後に依頼した問題は、`meta.json` を作ってから generate ジョブを登録するまでの間に、ジョブが無いように
     ///   見えるからである（ADR 0322）。`created_at` が日時として読めない問題は、前に依頼したものとする。
-    /// - 1 件の `meta.json` を書けなくても、ほかの問題を続ける（書けなかったことは標準エラー出力に書く）。
+    /// - 1 件の `meta.json` を読み書きできなくても、ほかの問題を続ける（読み書きできなかったことは標準エラー出力に
+    ///   書く。ADR 0327）。
     pub fn fail_interrupted_generations(
         &self,
         started_at: DateTime<FixedOffset>,
@@ -79,7 +80,14 @@ impl AppDataDir {
         };
         let started_second = started_at.with_nanosecond(0).unwrap_or(started_at);
         let mut failed = Vec::new();
-        for problem in self.list_generated()? {
+        let listing = self.list_generated_with_unreadable()?;
+        for unreadable in &listing.unreadable {
+            eprintln!(
+                "生成問題 {} の meta.json を読めないので、中断されたものか確かめられない: {}",
+                unreadable.generation_id, unreadable.error
+            );
+        }
+        for problem in listing.problems {
             let meta = problem.meta;
             let requested_before = DateTime::parse_from_rfc3339(&meta.created_at)
                 .ok()
@@ -312,5 +320,34 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// `meta.json` をファイルとして読めない生成問題が 1 件あっても、ほかの生成中の問題を失敗にする（ADR 0327）。
+    #[test]
+    fn startup_skips_a_problem_whose_meta_cannot_be_read_as_a_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        let created = |time: &str| {
+            dir.create_generation(settings(), at(time))
+                .unwrap()
+                .generation_id
+        };
+        let first = created("2026-10-31T14:00:00+09:00");
+        let blocked = created("2026-10-31T14:01:00+09:00");
+        let last = created("2026-10-31T14:02:00+09:00");
+        let blocked_meta = temp.path().join(format!("generated/{blocked}/meta.json"));
+        fs::remove_file(&blocked_meta).unwrap();
+        fs::create_dir(&blocked_meta).unwrap();
+
+        let failed = dir
+            .fail_interrupted_generations(at("2026-10-31T15:00:00+09:00"))
+            .unwrap();
+        let mut ids: Vec<&str> = failed
+            .iter()
+            .map(|meta| meta.generation_id.as_str())
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [first.as_str(), last.as_str()]);
+        assert!(blocked_meta.is_dir());
     }
 }

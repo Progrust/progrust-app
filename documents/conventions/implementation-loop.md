@@ -124,7 +124,7 @@ python3 tools/implement-loop.py
   - `.gitleaks.toml`、`.gitleaksignore`
   - `documents/conventions/`
   - `tools/check-documents.py`、`tools/check-secrets.py`、`tools/design-system.py`、`tools/okf/`
-  - `tools/implement-loop.py`、`tools/tests/test_implement_loop.py`、`tools/tests/test_check_secrets.py`
+  - `tools/implement-loop.py`、`tools/tests/test_implement_loop.py`、`tools/tests/test_check_secrets.py`、`tools/tests/test_check_documents.py`
 - ループは、タスクのブランチの差分にこれらのパスがあると、origin の main の状態に戻す（「直しと行き詰まり」）。戻しても差分に残るときは、マージしない。
 - これらを変える作業は、ユーザーのいる会話で行う。実装計画のタスクなら `ループ対象外` にする（[実装計画とタスクの Issue](implementation-plan.md)「タスクの切り方」）。
 

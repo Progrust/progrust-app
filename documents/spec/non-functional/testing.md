@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "テストの方針"
-description: "テストの種類と道具（`cargo test`、Vitest、秘密の情報の検査のテスト、教材チェックツール、人が操作して確かめること）、自動テストで確かめるもの（実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストを macOS のときだけ実行することを含む）、決まった出力を返す偽の `claude`・`cargo`・`clang` の作り方と使い方、受け入れ条件の確かめ方の区分、AI の出力に左右される条件の扱い、画面を自動で操作するテスト（E2E）を行わないこと、テストを実行するとき（コミット前、push の前の秘密の情報の検査、教材やデザインシステムを変えたとき、仕様の文書を移したり名前や小見出しを変えたとき、本番ビルド）、CI で実行するもの（秘密の情報の検査とそのテスト、`npm run check`、教材チェックツール、デザインシステムの検査）と、CI の秘密の情報の検査の限界と、CI の実行環境を定める。"
+description: "テストの種類と道具（`cargo test`、Vitest、秘密の情報の検査のテスト、ドキュメントの検査のテスト、教材チェックツール、人が操作して確かめること）、自動テストで確かめるもの（実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストを macOS のときだけ実行することを含む）、決まった出力を返す偽の `claude`・`cargo`・`clang` の作り方と使い方、受け入れ条件の確かめ方の区分、AI の出力に左右される条件の扱い、画面を自動で操作するテスト（E2E）を行わないこと、テストを実行するとき（コミット前、push の前の秘密の情報の検査、ドキュメントの検査のスクリプトを変えたとき、教材やデザインシステムを変えたとき、仕様の文書を移したり名前や小見出しを変えたとき、本番ビルド）、CI で実行するもの（秘密の情報の検査とそのテスト、`npm run check`、教材チェックツール、デザインシステムの検査、ドキュメントの検査のテスト）と、CI の秘密の情報の検査の限界と、CI の実行環境を定める。"
 ---
 
 ## テストの種類と道具
@@ -12,6 +12,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 | フロントエンドの自動テスト | `src/` の関数・フック・部品 | Vitest。React の部品は React Testing Library と jsdom で描画する |
 | 開発用ツールの自動テスト | `tools/` の Node.js で動くツール（教材チェックツール、音声を作るツール） | Vitest |
 | 秘密の情報の検査のテスト | `tools/check-secrets.py`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」） | Python の `unittest`（`tools/tests/test_check_secrets.py`）。一時ディレクトリに作った git のリポジトリで、本物の git と gitleaks を使う。gitleaks が無いときと版が違うときは、飛ばさずに失敗する |
+| ドキュメントの検査のテスト | `tools/check-documents.py`（[ドキュメントの検査](../../conventions/checks.md)） | Python の `unittest`（`tools/tests/test_check_documents.py`）。一時ディレクトリに作った小さな OKF のバンドルを検査する |
 | 教材のチェック | `content/` | 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)） |
 | 人が操作して確かめること | アプリの画面 | 開発時の起動か本番ビルドのアプリ（[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」） |
 
@@ -82,6 +83,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 - コミットする前に、`npm run check`（[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」）を実行し、通ることを確かめる。AI エージェントがコミットするときも同じにする。
 - push する前に、`npm run secrets:check`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」）を実行し、通ることを確かめる。AI エージェントが push するときも同じにする。実装のループは、機械のチェックと push の直前に実行する（[実装のループ](../../conventions/implementation-loop.md)「機械のチェック」）。
 - `tools/check-secrets.py`・`.gitleaks.toml`・gitleaks の版を変えたときは、`python3 -I tools/tests/test_check_secrets.py` を実行する。
+- `tools/check-documents.py` を変えたときは、`python3 -I tools/tests/test_check_documents.py` を実行する（[ドキュメントの検査](../../conventions/checks.md)「テスト」）。
 - 教材を追加・変更したときは、教材チェックツールを実行する（[教材チェックツール](../content-guidelines/check-tool.md)）。
 - デザインシステムか画面デザインを変えたときは、`python3 tools/design-system.py check` を実行する（[デザインシステムのファイルと変更の手順](../screens/design-system-files.md)「検査」、[画面デザインのファイルと変更の手順](../screens/ui-design-files.md)「検査」）。仕様の文書（`documents/spec/`）を移したり、名前や小見出しを変えたりしたときも実行する。デザインシステムの README などからの、仕様への参照を確かめるためである。
 - 本番ビルドを人が操作して確かめることは、次のときに行う。
@@ -97,6 +99,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
   - `npm ci` の後の `npm run check`。`cargo` のコマンドは、`src-tauri/Cargo.lock` のとおりの依存で実行する（`--locked`）
   - 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)）
   - デザインシステムと画面デザインの検査（`python3 tools/design-system.py check`。[デザインシステムのファイルと変更の手順](../screens/design-system-files.md)「検査」、[画面デザインのファイルと変更の手順](../screens/ui-design-files.md)「検査」）
+  - ドキュメントの検査のスクリプトのテスト（`python3 -I tools/tests/test_check_documents.py`）
 - CI の秘密の情報の検査には、次の限界がある。push の前の検査（上の「実行するとき」）と、GitHub の設定（[リポジトリ構成](../architecture/repository.md)「GitHub の設定」の、fork からの pull request のワークフローの承認と Interaction limits）で補う。
   - 衝突のある pull request では、`pull_request` のワークフローが走らない。
   - `pull_request` のワークフローは、pull request のマージのコミットで動くので、その pull request で変えたワークフロー・スクリプト・設定が使われる。fork からの pull request も同じである。

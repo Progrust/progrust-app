@@ -124,6 +124,7 @@ PROTECTED_PATHS = (
     "tools/design-system.py",
     "tools/implement-loop.py",
     "tools/okf/",
+    "tools/tests/test_check_documents.py",
     "tools/tests/test_check_secrets.py",
     "tools/tests/test_implement_loop.py",
 )

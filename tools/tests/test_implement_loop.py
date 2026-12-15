@@ -577,7 +577,8 @@ class PureFunctionTest(unittest.TestCase):
         protected = self.mod.is_protected
         for path in ("CLAUDE.md", ".claude/skills/x/SKILL.md", ".github/workflows/ci.yml", "documents/conventions/issues.md",
                      "tools/implement-loop.py", "tools/okf/validate.py", "tools/tests/test_implement_loop.py",
-                     ".gitleaks.toml", ".gitleaksignore", "tools/check-secrets.py", "tools/tests/test_check_secrets.py"):
+                     ".gitleaks.toml", ".gitleaksignore", "tools/check-secrets.py", "tools/tests/test_check_secrets.py",
+                     "tools/check-documents.py", "tools/tests/test_check_documents.py"):
             self.assertTrue(protected(path), path)
         for path in ("src/main.ts", "documents/spec/overview.md", "tools/check-content.ts", "docs/CLAUDE.md", "src/.gitleaks.toml"):
             self.assertFalse(protected(path), path)

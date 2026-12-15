@@ -37,6 +37,14 @@
       </section>
     </sc-if>
 
+    <sc-if value="{{noCargo}}" hint-placeholder-val="{{false}}">
+      <div class="pg-banner" role="alert">
+        <svg class="pg-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+        <p><b>Rust ツールチェーンが見つかりません。</b>生成した問題を確かめられないため、失敗した問題は再生成できません。rustup の導入手順に従って導入してから、設定画面の「環境」で「再検出」してください。</p>
+        <a class="pg-btn pg-btn--sm pg-btn--outline" href="#">rustup の導入手順</a>
+      </div>
+    </sc-if>
+
     <sc-if value="{{hasItems}}" hint-placeholder-val="{{true}}">
       <ul class="pg-gen-list">
         <li>
@@ -84,7 +92,7 @@
               </div>
             </div>
             <div class="pg-gen-actions">
-              <button class="pg-btn">再生成</button>
+              <button class="pg-btn" disabled="{{regenDisabled}}">再生成</button>
               <button class="pg-icon-btn pg-icon-btn--md" aria-label="失敗した生成を削除"><svg class="pg-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>
             </div>
             <div class="pg-gen-error" role="note">
@@ -135,11 +143,12 @@
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["normal","empty"],"default":"normal"},"$preview":{"width":1280,"height":980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"variant":{"editor":"enum","options":["normal","empty"],"default":"normal"},"noCargo":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":980}}'>
 class Component extends DCLogic {
   renderVals() {
     const empty = (this.props.variant ?? 'normal') === 'empty';
-    return { theme: this.props.theme ?? 'light', isEmpty: empty, hasItems: !empty, jobs: empty ? 0 : 1 };
+    const noCargo = !empty && !!this.props.noCargo;
+    return { theme: this.props.theme ?? 'light', isEmpty: empty, hasItems: !empty, jobs: empty ? 0 : 1, noCargo, regenDisabled: noCargo ? 'true' : undefined };
   }
 }
 </script>

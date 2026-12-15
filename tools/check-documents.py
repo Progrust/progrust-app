@@ -518,9 +518,19 @@ class Checker:
             resolved = self.resolve("", path)
             if resolved is None:
                 self.add(doc.rel, number, "bundle-path", f"{where}のパス `{path}` はバンドルの外を指しています。バンドルのルートからの、実在する文書のパスを書いてください。")
-            elif resolved not in self.paths or resolved in self.dirs:
+                continue
+            if resolved not in self.paths or resolved in self.dirs:
                 hint = self.closest_hint(resolved, from_root=True)
                 self.add(doc.rel, number, "bundle-path", f"{where}のパス `{path}` がバンドルにありません（バンドルのルートから探しました）。リンクの書けない場所では、他の文書をバンドルのルートからの実在するパスで書いてください。{hint}")
+            self.check_spec_to_decision(doc, number, path, resolved, where=f"{where}のパス")
+
+    def check_spec_to_decision(self, doc: Doc, number: int, shown: str, resolved: str, where: str) -> None:
+        """規則 spec-to-decision: 仕様（spec/）の文書が ADR（decisions/）を参照しないこと。"""
+        if not doc.rel.startswith("spec/"):
+            return
+        if resolved != "decisions" and not resolved.startswith("decisions/"):
+            return
+        self.add(doc.rel, number, "spec-to-decision", f"{where} `{shown}` は、仕様から ADR への参照です。仕様と ADR のリンクは、ADR から仕様への片方向だけにします（conventions/links.md「仕様と ADR のリンクの向き」）。この参照を消し、その ADR の「関連仕様」にこの仕様が無ければ足してください。")
 
     def check_link(self, doc: Doc, number: int, target: str) -> None:
         """規則 15: リンク先がバンドルの中に実在すること。"""
@@ -544,9 +554,11 @@ class Checker:
         resolved = self.resolve(doc.dir, target)
         if resolved is None:
             self.add(doc.rel, number, rule, f"リンク先 `{target}` はバンドル（documents/）の外を指しています。バンドルの中の文書へのリンクにするか、リンクを消してください。")
-        elif resolved not in self.paths:
+            return
+        if resolved not in self.paths:
             hint = self.closest_hint(resolved)
             self.add(doc.rel, number, rule, f"リンク先 `{target}` が見つかりません（`{resolved or '/'}` を探しました）。{hint}")
+        self.check_spec_to_decision(doc, number, target, resolved, where="リンク先")
 
     def resolve(self, base_dir: str, target: str) -> Optional[str]:
         """リンク先をバンドルのルートからの相対パスにする。外に出るなら None。"""

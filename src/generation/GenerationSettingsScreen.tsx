@@ -1,12 +1,6 @@
 // 生成設定画面。画面の配置は design-system/ui-design/GenSettings.dc.html、
 // 決まりは documents/spec/screens/generation-screens.md「生成設定画面」と documents/spec/exercise-generation/settings.md。
-import {
-  ChevronDown,
-  ChevronLeft,
-  TriangleAlert,
-  Wand2,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   getGenerationOptions,
@@ -32,6 +26,10 @@ import {
   messageLength,
 } from "./generationForm";
 import type { GenerationInitial } from "./generationForm";
+import {
+  GenerationToolBanners,
+  generationToolsMissing,
+} from "./GenerationToolBanners";
 import "./generation.css";
 
 // 習熟レベル（0〜4）の表示。
@@ -92,7 +90,9 @@ function GenerationSettingsForm({
 }) {
   const { navigate } = useNavigation();
   const environment = useEnvironmentStatus();
-  const noClaude = environment?.claude.status === "not_found";
+  // 生成した問題は cargo で判定して確かめるので、cargo が無いときも生成できない（ADR 0329）。
+  const { noClaude, noCargo, unavailable } =
+    generationToolsMissing(environment);
   const [settings, setSettings] = useState<GenerationSettings>(() =>
     initialSettings(options, initial),
   );
@@ -156,7 +156,7 @@ function GenerationSettingsForm({
   };
 
   const submit = () => {
-    if (noClaude || submitting) {
+    if (unavailable || submitting) {
       return;
     }
     setSubmitting(true);
@@ -201,27 +201,11 @@ function GenerationSettingsForm({
         </div>
       </div>
 
-      {noClaude && (
-        <div className="pg-banner" role="alert">
-          <TriangleAlert
-            className="pg-icon"
-            aria-hidden="true"
-            size={16}
-            strokeWidth={2.2}
-          />
-          <p>
-            <b>Claude Code が見つかりません。</b>
-            問題は生成できません。設定は残しておけます。
-          </p>
-          <button
-            type="button"
-            className="pg-btn pg-btn--sm pg-btn--outline"
-            onClick={() => navigate({ name: "settings" })}
-          >
-            設定を開く
-          </button>
-        </div>
-      )}
+      <GenerationToolBanners
+        noClaude={noClaude}
+        noCargo={noCargo}
+        what="問題は生成できません。設定は残しておけます。"
+      />
 
       <form
         className="pg-form"
@@ -485,7 +469,7 @@ function GenerationSettingsForm({
           <button
             type="submit"
             className="pg-btn pg-btn--ink pg-btn--lg"
-            disabled={noClaude || submitting}
+            disabled={unavailable || submitting}
           >
             <Wand2
               className="pg-icon"
