@@ -39,7 +39,7 @@ description: "アプリの開発に要るもの（Node.js、npm、Rust ツール
 | `typescript` | 6.0 系 |
 | `monaco-editor` | 0.58 系 |
 | `@monaco-editor/react` | 4.7 系 |
-| `remotion` と `@remotion/` で始まるすべてのパッケージ | 4.0.545 |
+| `remotion` と `@remotion/` で始まるすべてのパッケージ | 4.0.550 |
 | `eslint` | 10.15 系 |
 | `typescript-eslint` | 8.73 系 |
 | `stylelint` | 17.16 系 |

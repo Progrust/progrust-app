@@ -15,7 +15,7 @@ import { computeTimeline, type Durations } from "./timeline";
 
 beforeEach(() => {
   mockConvertFileSrc("macos");
-  // remotion 4.0.545 は、NODE_ENV が test のとき、Html5Audio をタイムラインに登録しようとし、
+  // remotion 4.0.550 は、NODE_ENV が test のとき、Html5Audio をタイムラインに登録しようとし、
   // Player が登録先を用意していないので、描画時にエラーになる（アプリでは NODE_ENV が test にならない）。
   vi.stubEnv("NODE_ENV", "development");
 });

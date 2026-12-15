@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "~4.7.0",
-    "@remotion/player": "4.0.545",
+    "@remotion/player": "4.0.550",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-opener": "~2.7.3",
     "lucide-react": "^1.77.0",
@@ -36,12 +36,12 @@
     "react": "~19.3.1",
     "react-dom": "~19.3.1",
     "react-markdown": "^10.1.0",
-    "remotion": "4.0.545"
+    "remotion": "4.0.550"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@remotion/bundler": "4.0.545",
-    "@remotion/renderer": "4.0.545",
+    "@remotion/bundler": "4.0.550",
+    "@remotion/renderer": "4.0.550",
     "@tauri-apps/cli": "~2.12.6",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.10.0",
