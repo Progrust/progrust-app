@@ -5,7 +5,7 @@ description: "C の演習を学習者の Mac の clang でビルドし、実行�
 ---
 
 - 日付: 2026-11-28
-- 関連仕様: [C のコードの提出（submit）](../spec/exercise-runner/c-submit.md)、[C のコードの実行（run）](../spec/exercise-runner/c-run.md)、[C の演習の作業領域とビルド](../spec/exercise-runner/c-project-assembly.md)、[C のツール（clang）への依存](../spec/architecture/c-toolchain.md)、[演習のファイル形式](../spec/content-format/exercise.md)「C の演習」、[レッスン定義の形式（lesson.json）](../spec/content-format/lesson-json.md)「C のレッスン」、[実行・判定の制限値](../spec/exercise-runner/limits.md)、[コード実行・判定の概要](../spec/exercise-runner/overview.md)、[コード実行・判定の未決事項](../spec/exercise-runner/open-questions.md)、[実行のコマンドとイベント](../spec/architecture/commands/run.md)、[環境のコマンドとイベント](../spec/architecture/commands/environment.md)、[コマンドとイベントの共通の決まり](../spec/architecture/commands/conventions.md)、[アーキテクチャの未決事項](../spec/architecture/open-questions.md)、[演習画面](../spec/screens/exercise-screen.md)、[初回起動画面](../spec/screens/first-launch.md)、[設定画面と settings.json](../spec/screens/settings-screen.md)、[演習コードの下書き](../spec/lesson-flow/drafts.md)、[対応環境](../spec/non-functional/environments.md)、[テストの方針](../spec/non-functional/testing.md)、[セキュリティとプライバシー](../spec/non-functional/security-privacy.md)、[教材チェックツール](../spec/content-guidelines/check-tool.md)
+- 関連仕様: [C のコードの提出（submit）](../spec/exercise-runner/c-submit.md)、[C のコードの実行（run）](../spec/exercise-runner/c-run.md)、[C の演習の作業領域とビルド](../spec/exercise-runner/c-project-assembly.md)、[C のツール（clang）への依存](../spec/architecture/c-toolchain.md)、[演習のファイル形式](../spec/content-format/exercise.md)「C の演習」、[レッスン定義の形式（lesson.json）](../spec/content-format/lesson-json.md)「C のレッスン」、[実行・判定の制限値](../spec/exercise-runner/limits.md)、[コード実行・判定の概要](../spec/exercise-runner/overview.md)、[コード実行・判定の未決事項](../spec/exercise-runner/open-questions.md)、[実行のコマンドとイベント](../spec/architecture/commands/run.md)、[環境のコマンドとイベント](../spec/architecture/commands/environment.md)、[コマンドとイベントの共通の決まり](../spec/architecture/commands/conventions.md)、アーキテクチャの未決事項（いまは無い文書）、[演習画面](../spec/screens/exercise-screen.md)、[初回起動画面](../spec/screens/first-launch.md)、[設定画面と settings.json](../spec/screens/settings-screen.md)、[演習コードの下書き](../spec/lesson-flow/drafts.md)、[対応環境](../spec/non-functional/environments.md)、[テストの方針](../spec/non-functional/testing.md)、[セキュリティとプライバシー](../spec/non-functional/security-privacy.md)、[教材チェックツール](../spec/content-guidelines/check-tool.md)
 - 置き換え: なし
 
 ## 背景
@@ -53,7 +53,7 @@ Claude は、「実行」ボタンでメモリの検査をするかどうかに�
   - C の演習には「テスト」ボタンを置かない。[ADR 0112](0112-run-learner-tests-with-test-button.md) の「決定」の「どの演習でも表示する」を、Rust の演習に限る、に変える（[演習画面](../spec/screens/exercise-screen.md)）。理由: テスト実行は `cargo test` を動かす機能で、C には当たるものが無い。
   - 実行・提出を同時に 1 つだけ行う制約は、C と Rust で共通にする（[コード実行・判定の概要](../spec/exercise-runner/overview.md)）。
   - C のコードも、サンドボックスに入れずに実行する（[セキュリティとプライバシー](../spec/non-functional/security-privacy.md)）。理由: Rust の演習と同じ考え方である（[ADR 0014](0014-run-learner-code-without-sandbox.md)）。
-  - 確かめていないこと（検査の報告から種類と行を取り出す方法、メモリリークの検査のライブラリの作り方と置き方、Command Line Tools が無い Mac での `clang` の検出、ほかの環境での動作、CI での扱い）は、未決事項に残した（[コード実行・判定の未決事項](../spec/exercise-runner/open-questions.md)、[アーキテクチャの未決事項](../spec/architecture/open-questions.md)）。実装計画を作る前に決める。
+  - 確かめていないこと（検査の報告から種類と行を取り出す方法、メモリリークの検査のライブラリの作り方と置き方、Command Line Tools が無い Mac での `clang` の検出、ほかの環境での動作、CI での扱い）は、未決事項に残した（[コード実行・判定の未決事項](../spec/exercise-runner/open-questions.md)、アーキテクチャの未決事項（いまは無い文書））。実装計画を作る前に決める。
 
 ## 検討した他の案
 

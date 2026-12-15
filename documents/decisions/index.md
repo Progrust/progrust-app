@@ -308,6 +308,9 @@
 * [ADR 0298](0298-merge-attention-elements-into-one-list.md) - トップページの苦手分野・定着度が低下した要素・復習推奨を「気をつけたい要素」の 1 つの一覧にまとめ、この順に並べ、同じ要素は最初に当てはまったところに 1 行だけ出し、1 つも無いときは「いまは、気をつけたい要素はありません」と表示する
 * [ADR 0311](0311-fail-generating-problems-on-history-reset.md) - 学習履歴をすべてリセットしたときは、生成中の問題の生成を止めて失敗にし、「再生成」で作り直せるようにする
 * [ADR 0329](0329-disable-generation-without-cargo.md) - cargo が見つからないときは、生成設定画面の「生成」と生成問題一覧の「再生成」を無効にして rustup の導入手順を案内し、request_generation は cargo_unavailable を返して生成を受け付けない
+* [ADR 0331](0331-pause-video-screen-when-search-modal-opens.md) - 動画画面で再生している間にレッスン検索のモーダルを開いたら、動画画面の動画を一時停止し、閉じても自動では再開しない。モーダルを開いている間は下の画面のショートカットを効かせず、フォーカスをモーダルに移して、閉じたら戻す
+* [ADR 0332](0332-notify-recovered-files-with-toasts.md) - 読み込めない settings.json・progress.json・jobs.json・下書きを退避したことをトーストで知らせ、試行ログの退避はログにだけ記録する。知らせる道として take_recovered_files・files_recovered と open_lesson の recovered_draft_file_name を作る
+* [ADR 0334](0334-open-logs-folder-from-settings-app-section.md) - 設定画面の「アプリ」の区分に「ログのフォルダを開く」を置き、open_in_os の logs で logs/ を開く
 
 # 非機能要件
 
@@ -321,6 +324,8 @@
 * [ADR 0168](0168-write-fake-claude-in-perl-and-place-by-symlink.md) - 偽の claude を、受け取った環境変数をそのまま書き残せるように sh ではなく perl で書き、偽のツールは原本を指すシンボリックリンクとしてテストごとの一時ディレクトリに置く
 * [ADR 0276](0276-skip-c-judging-outside-macos.md) - CI（ubuntu-latest）では C の演習の判定のテストを実行せず、教材チェックツールも macOS でないときは C のレッスンの模範解答・初期コードを判定せずに警告を出し、C の判定は作者の Mac のコミット前の確認と実装のループの機械のチェックで確かめる
 * [ADR 0278](0278-name-and-write-version-backups-before-migrating.md) - 古い版の変換で残す `.v{旧バージョン}.bak` を元のファイル名の後ろに付け（重なるときは `-2`…）、変換をメモリの中で済ませてから、変換前の内容を写して残し、元のファイルを書き換え、変換できないファイルは読み込めないファイルとして退避する
+* [ADR 0333](0333-log-file-name-line-format-and-exclusions.md) - ログを現地時刻の日付ごとの progrust-{YYYY-MM-DD}.log に、日時・レベル・領域・本文の 1 行ずつ書き足し、起動時と日付が変わったときに 7 日より古いファイルを消し、学習者のコード・質問・AI の入力と出力の本文と、コードを含みうる出力を記録しない
+* [ADR 0335](0335-log-csp-violations.md) - ページで起きた CSP の違反を、フロントエンドがコマンド log_csp_violation でバックエンドに渡し、違反した指令と拒否された読み込み先をログに記録する。違反の受け取りを始めたことも log_csp_listening で記録する
 
 # ドキュメントの運用ルール
 

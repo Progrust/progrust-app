@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "設定画面と settings.json"
-description: "設定画面の設定項目（表示、動画、AI、環境、学習データ、アプリ）と、環境の項目（Rust ツールチェーン、Claude Code、C コンパイラ（clang））の表示とパスの手動指定と再検出、リセット操作の確認ダイアログと実行中のジョブの扱い、`settings.json` の形式（`schema_version` と版 1 からの変換を含む）と初期値を定める。"
+description: "設定画面の設定項目（表示、動画、AI、環境、学習データ、アプリ（バージョン情報とログのフォルダ））と、環境の項目（Rust ツールチェーン、Claude Code、C コンパイラ（clang））の表示とパスの手動指定と再検出、リセット操作の確認ダイアログと実行中のジョブの扱い、`settings.json` の形式（`schema_version` と版 1 からの変換を含む）と初期値を定める。"
 ---
 
 ## 設定項目
@@ -27,6 +27,7 @@ description: "設定画面の設定項目（表示、動画、AI、環境、学�
 | 学習データ | 失敗したジョブ | `failed` のジョブの一覧（種類・対象・エラー内容）と再実行ボタン。`generate` のジョブは出さない（[ジョブキュー（jobs.json）](../claude-integration/job-queue.md)「手動の再実行」） |
 | 学習データ | 読み込めない学習記録 | frontmatter を解析できず集計から除外された記録の一覧（[学習記録・分析ファイルの手動編集への対応](../learning-record-and-analysis/manual-edit.md)）。記録ごとに、その記録を OS の既定アプリで開くボタンを置く |
 | アプリ | バージョン情報 | 現在のバージョン |
+| アプリ | ログのフォルダを開く | `logs/` ディレクトリを OS の既定アプリで開く（[アプリのログ](../non-functional/logging.md)） |
 
 ## 環境
 

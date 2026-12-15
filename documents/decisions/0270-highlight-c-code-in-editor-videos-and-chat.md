@@ -5,7 +5,7 @@ description: "エディタ・動画・質疑応答の回答で C のコードも
 ---
 
 - 日付: 2026-11-28
-- 関連仕様: [動画でのコードの表示](../spec/content-format/video/code-display.md)、[演習画面](../spec/screens/exercise-screen.md)、[質疑応答の画面](../spec/qa-chat/screen.md)、[アプリの技術構成](../spec/architecture/tech-stack.md)、[教材データ形式の未決事項](../spec/content-format/open-questions.md)、[画面仕様の未決事項](../spec/screens/open-questions.md)
+- 関連仕様: [動画でのコードの表示](../spec/content-format/video/code-display.md)、[演習画面](../spec/screens/exercise-screen.md)、[質疑応答の画面](../spec/qa-chat/screen.md)、[アプリの技術構成](../spec/architecture/tech-stack.md)、[教材データ形式の未決事項](../spec/content-format/open-questions.md)、画面仕様の未決事項（いまは無い文書）
 - 置き換え: なし
 
 ## 背景
@@ -27,7 +27,7 @@ description: "エディタ・動画・質疑応答の回答で C のコードも
 - エディタは、C の演習では C の構文を色分けする。[ADR 0225](0225-lean-monaco-entry-rust-tokens-and-theme-from-css-variables.md) の「決定」の理由の「言語は Rust だけを使い」を、この点で変える（[演習画面](../spec/screens/exercise-screen.md)、[アプリの技術構成](../spec/architecture/tech-stack.md)）。
   - 理由: 上と同じ。
 - 質疑応答の回答の中の C のコードブロックも色分けする（[質疑応答の画面](../spec/qa-chat/screen.md)）。
-- C の字句をどの色の区分に当てるか（プリプロセッサの行など）と、clang・メモリの検査の出力の色付けを、デザインシステムに足すことは、未決事項に残す（[教材データ形式の未決事項](../spec/content-format/open-questions.md)、[画面仕様の未決事項](../spec/screens/open-questions.md)）。
+- C の字句をどの色の区分に当てるか（プリプロセッサの行など）と、clang・メモリの検査の出力の色付けを、デザインシステムに足すことは、未決事項に残す（[教材データ形式の未決事項](../spec/content-format/open-questions.md)、画面仕様の未決事項（いまは無い文書））。
   - 理由: デザインシステムのファイルは、今回は変えない。区分と色はデザインシステムが決めるもので、仕様では決めない。実装計画を作る前に決める。
 - 色分けの作り方（自作の走査に C を足すか、Monaco の C の定義を使うか など）は、ここでは決めない。実装するときに決める。
 

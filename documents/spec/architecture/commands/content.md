@@ -132,4 +132,5 @@ description: "教材のコマンド `list_chapters`（章とレッスンの一�
 | `matched_tags` | `{ tag: string, highlights: { start: number, end: number }[] }[]` | 一致した検索ワード（`lesson.json` の `tags`）と、その中で一致した範囲 |
 
 - 範囲の `start`・`end`（整数）は、照合のための正規化（[レッスン検索](../../screens/lesson-search.md)）をかける前の、元の文字列の位置で表す。位置は JavaScript の文字列の添字（UTF-16 の単位）で数え、`end` は範囲の直後の位置とする。
+- 1 つの文字列の範囲は、重なる範囲と接する範囲を 1 つにまとめ、`start` の小さい順に並べる。
 - 語が無いとき（空白だけのときを含む）は、`results` を空にする。

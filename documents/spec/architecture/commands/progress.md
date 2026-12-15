@@ -32,6 +32,7 @@ description: "進捗のコマンド `get_progress`（進捗と推奨レッスン
 | `progress` | [進捗（progress.json）](../../lesson-flow/progress.md) の `lessons` の 1 件 `\| null` | 更新した後の進捗。生成問題では `null` |
 | `generated` | [生成問題の保存](../../exercise-generation/storage.md) の `meta.json` `\| null` | 生成問題の `meta.json`。レッスンでは `null` |
 | `draft` | [演習コードの下書き](../../lesson-flow/drafts.md) の形 `\| null` | 下書き。無いときと、演習の無いレッスンでは `null` |
+| `recovered_draft_file_name` | `string \| null` | この呼び出しで、読み込めない下書きを退避したときの、退避した後のファイル名（例: `ch04-04.json.broken-20261216T143205`）。退避しなかったときは `null`。画面はトーストで知らせる（[画面の通知（トースト）](../../screens/notifications.md)） |
 
 - 進捗の `status`・`last_opened_at` の更新は [進捗（progress.json）](../../lesson-flow/progress.md) に、試行セッションの開始と継続は [試行ログ（attempts/*.json）](../../learning-record-and-analysis/attempt-log.md)「試行セッションのライフサイクル」に従う。
 

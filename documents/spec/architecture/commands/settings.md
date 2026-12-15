@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "設定のコマンド"
-description: "設定のコマンド `get_settings`・`update_settings`（`settings.json` の全体）、`open_in_os`（開く対象 `records`・`record`（読み込めない学習記録の 1 件）・`analysis`・`logs`）、`test_claude_connection`（接続テストの結果）、`get_app_version` の引数と戻り値を定める。"
+description: "設定のコマンド `get_settings`・`update_settings`（`settings.json` の全体）、`open_in_os`（開く対象 `records`・`record`（読み込めない学習記録の 1 件）・`analysis`・`logs`）、`test_claude_connection`（接続テストの結果）、`get_app_version`、`take_recovered_files`（読み込めないファイルを退避したことの受け取り）、`log_csp_listening`・`log_csp_violation`（CSP の違反の受け取りを始めたことと、違反の記録）の引数と戻り値と、イベント `files_recovered` の内容を定める。"
 ---
 
 設定の項目と動作は [設定画面と settings.json](../../screens/settings-screen.md) と [Claude Code 連携](../../claude-integration/index.md) に従う。共通の決まりは [コマンドとイベントの共通の決まり](conventions.md) に従う。
@@ -41,7 +41,7 @@ description: "設定のコマンド `get_settings`・`update_settings`（`settin
 | `records` | `records/` ディレクトリ | 設定画面の「学習記録をエディタで開く」 |
 | `record` | `records/{file_name}` | 設定画面の「読み込めない学習記録」の、記録ごとのボタン |
 | `analysis` | `analysis/analysis.md` | 設定画面の「分析ファイルをエディタで開く」 |
-| `logs` | `logs/` ディレクトリ | ログのフォルダを開く（[アプリのログ](../../non-functional/logging.md)） |
+| `logs` | `logs/` ディレクトリ | 設定画面の「ログのフォルダを開く」（[アプリのログ](../../non-functional/logging.md)） |
 
 - パスは [データの保存場所](../data-locations.md)「学習者データ（`{app_data_dir}`）」による。
 - 戻り値: `null`。
@@ -71,3 +71,37 @@ description: "設定のコマンド `get_settings`・`update_settings`（`settin
 
 - 引数: なし。
 - 戻り値: `{ version: string }`。アプリのバージョン（例: `0.1.0`）。
+
+## take_recovered_files
+
+読み込めない `settings.json`・`progress.json`・`jobs.json` を退避したこと（[データの保存場所](../data-locations.md)「書き込みの規則」）を受け取る。画面は、受け取ったものをトーストで知らせる（[画面の通知（トースト）](../../screens/notifications.md)）。
+
+- バックエンドは、アプリを起動してから退避したものを、このコマンドで渡すまで覚えておく。渡したものは忘れる。同じものを 2 度は渡さない。
+- フロントエンドは、イベント `files_recovered` の受け取りを始めてから、起動の直後に 1 度このコマンドを呼ぶ。その後は、`files_recovered` を受け取るたびに呼ぶ。
+- 引数: なし。
+- 戻り値: `{ files: { file: "settings" | "progress" | "jobs", backup_file_name: string }[] }`。退避した順に並べる。`backup_file_name` は、退避した後のファイル名（例: `settings.json.broken-20261216T143205`）。無ければ `files` を空にする。
+
+**イベント `files_recovered`**
+
+- 内容: `{}`。
+- `settings.json`・`progress.json`・`jobs.json` を退避するたびに送る。退避したものは、このイベントでは渡さず、`take_recovered_files` で渡す。
+
+## log_csp_listening
+
+フロントエンドが、ページの CSP の違反の受け取り（`securitypolicyviolation`）を始めたことを、ログに記録する（[アプリのログ](../../non-functional/logging.md)「CSP の違反」）。起動の後に 1 度呼ぶ。
+
+- 引数: なし。
+- 戻り値: `null`。アプリを起動している間の 2 度目からは記録しない。ログに書けなかったときも、エラーにしない。
+
+## log_csp_violation
+
+ページで起きた CSP の違反を、ログに記録する（[アプリのログ](../../non-functional/logging.md)「CSP の違反」）。フロントエンドは、`securitypolicyviolation` を受けるたびに呼ぶ。
+
+- 引数:
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `directive` | `string` | 違反した指令（`SecurityPolicyViolationEvent` の `effectiveDirective`） |
+| `blocked_uri` | `string` | 拒否された読み込み先（`SecurityPolicyViolationEvent` の `blockedURI`） |
+
+- 戻り値: `null`。ログに書けなかったときも、エラーにしない。

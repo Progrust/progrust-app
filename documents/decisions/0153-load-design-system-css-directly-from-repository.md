@@ -5,7 +5,7 @@ description: "アプリは、リポジトリの `design-system/` にあるデザ
 ---
 
 - 日付: 2026-11-22
-- 関連仕様: [画面の見た目とテーマ](../spec/screens/appearance.md)「デザインシステムの CSS とアイコン」、[リポジトリ構成](../spec/architecture/repository.md)、[開発環境と依存の版](../spec/architecture/development-environment.md)「lint と整形」、[画面仕様の未決事項](../spec/screens/open-questions.md)
+- 関連仕様: [画面の見た目とテーマ](../spec/screens/appearance.md)「デザインシステムの CSS とアイコン」、[リポジトリ構成](../spec/architecture/repository.md)、[開発環境と依存の版](../spec/architecture/development-environment.md)「lint と整形」、画面仕様の未決事項（いまは無い文書）
 - 置き換え: [ADR 0151](0151-copy-design-system-css-into-repository.md)
 
 ## 背景
@@ -24,7 +24,7 @@ description: "アプリは、リポジトリの `design-system/` にあるデザ
   - 理由: ADR 0151 が写しを置くとしたのは、デザインシステムがリポジトリの外にあり、アプリがビルドに含めたファイルだけを読み込むからだった。デザインシステムがリポジトリに入ったので（ADR 0152）、同じリポジトリの中に同じファイルを 2 つ持つ理由が無くなった。写しを持つと、取り直しの作業と、取り直し忘れによる食い違いが残る。
 - 書体を外部から読み込む `@import` の行（`components/bundle.css` の先頭）は、デザインシステムのファイルからは取り除かず、アプリがビルドのときに取り除いて読み込む。
   - 理由: アプリは外部のサイトから読み込まない（ADR 0111）。書体は同梱したファイルから読む（[ADR 0116](0116-bundle-upstream-variable-fonts-unmodified.md)）。一方、この行は、アーティファクトのページの見本が書体を読み込むのに使っている（「背景」を参照）。
-  - 取り除く方法（ビルドの仕組みのどこで行うか）は、実装のときに決める。それまでは、未決事項として残す（[画面仕様の未決事項](../spec/screens/open-questions.md)）。
+  - 取り除く方法（ビルドの仕組みのどこで行うか）は、実装のときに決める。それまでは、未決事項として残す（画面仕様の未決事項（いまは無い文書））。
 - アプリの画面のための CSS と、動画の共通部品のための CSS は、`design-system/` の中には書かず、`src/` の下に書く。ADR 0151 の「アプリのための CSS は、写しとは別のファイルに書く」を引き継ぐ。
   - 理由: デザインシステムのファイルは、アーティファクトへそのまま送る。アプリだけのための CSS を混ぜない。
 - `design-system/` は、lint と整形の対象から外す（[開発環境と依存の版](../spec/architecture/development-environment.md)「lint と整形」）。[ADR 0148](0148-pin-dependencies-to-verified-versions-and-app-identifier.md) の「影響」が写しについて書いていたことの対象が、写しから `design-system/` に変わる。

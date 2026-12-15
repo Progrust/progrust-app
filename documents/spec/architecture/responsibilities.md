@@ -29,7 +29,7 @@ description: "フロントエンドがファイルシステムや子プロセス
 | 問題生成 | `list_generated`、`get_generation_options`（生成設定画面の要素と初期値の材料）、`request_generation`、`delete_generated` | [問題生成のコマンド](commands/generation.md) | [演習問題生成](../exercise-generation/index.md) |
 | 学習記録・分析 | `get_dashboard`、`list_unreadable_records`、`rebuild_analysis`、`reset_analysis`、`reset_all` | [学習記録・分析のコマンド](commands/learning-record.md) | [学習記録・分析](../learning-record-and-analysis/index.md)、[画面仕様](../screens/index.md) |
 | ジョブ | `list_jobs`、`retry_job` | [ジョブのコマンドとイベント](commands/jobs.md) | [Claude Code 連携](../claude-integration/index.md) |
-| 設定 | `get_settings`、`update_settings`、`open_in_os`、`test_claude_connection`、`get_app_version` | [設定のコマンド](commands/settings.md) | [画面仕様](../screens/index.md)、[Claude Code 連携](../claude-integration/index.md) |
+| 設定 | `get_settings`、`update_settings`、`open_in_os`、`test_claude_connection`、`get_app_version`、`take_recovered_files`（読み込めないファイルを退避したことの受け取り）、`log_csp_listening`・`log_csp_violation`（CSP の違反の受け取りを始めたことと、違反の記録） | [設定のコマンド](commands/settings.md) | [画面仕様](../screens/index.md)、[Claude Code 連携](../claude-integration/index.md) |
 
 **イベント（バックエンド → フロントエンド）**
 
@@ -42,3 +42,4 @@ description: "フロントエンドがファイルシステムや子プロセス
 | `chat_delta` / `chat_finished` | 質疑応答の回答（ストリーミング） | [質疑応答のコマンドとイベント](commands/chat.md) | [質疑応答](../qa-chat/index.md) |
 | `job_updated` | ジョブの状態変化 | [ジョブのコマンドとイベント](commands/jobs.md) | [Claude Code 連携](../claude-integration/index.md) |
 | `environment_updated` | ツール検出結果・初回準備の状態変化 | [環境のコマンドとイベント](commands/environment.md) | 本書 [外部ツール（cargo・claude）への依存](external-tools.md)、[C のツール（clang）への依存](c-toolchain.md)、[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md) |
+| `files_recovered` | 読み込めない `settings.json`・`progress.json`・`jobs.json` を退避したこと | [設定のコマンド](commands/settings.md) | [データの保存場所](data-locations.md)、[画面仕様](../screens/index.md) |

@@ -7,7 +7,7 @@ description: "音声・フォント・フロントエンド JS・Tauri の実行
 - 日付: 2026-11-21
 - Issue: [#20](https://github.com/Progrust/progrust-app/issues/20)
 - 確かめた OS: macOS 27.2.1（Apple Silicon、aarch64）
-- 関連仕様: [公開範囲と配布](../spec/non-functional/distribution.md)、[ナレーション音声](../spec/content-format/video/voice.md)、[画面の未決事項](../spec/screens/open-questions.md)、[ADR 0037](../decisions/0037-bundle-content-and-auto-update.md)、[ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md)、[ADR 0004](../decisions/0004-monaco-without-completion.md)
+- 関連仕様: [公開範囲と配布](../spec/non-functional/distribution.md)、[ナレーション音声](../spec/content-format/video/voice.md)、画面の未決事項（いまは無い文書）、[ADR 0037](../decisions/0037-bundle-content-and-auto-update.md)、[ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md)、[ADR 0004](../decisions/0004-monaco-without-completion.md)
 
 ## 環境
 
@@ -95,7 +95,7 @@ Issue の約 200MB は、仕様の 64kbps（ffmpeg）で 217MB となり、ほ�
 
 ### フォント: 仕様で使う書体は Murecho と Red Hat Mono
 
-- [画面の未決事項](../spec/screens/open-questions.md) に「書体（Murecho、Red Hat Mono）のファイルをアプリに同梱する方法。ライセンスと、日本語の書体を同梱したときのファイルの大きさを確認する」とある。和文フォントは Noto Sans JP ではなく Murecho。書体の値の定義はデザインシステム（claude.ai の artifact）にあり、documents/ にはないので、デザインシステムそのものは読んでいない。
+- 画面の未決事項（いまは無い文書） に「書体（Murecho、Red Hat Mono）のファイルをアプリに同梱する方法。ライセンスと、日本語の書体を同梱したときのファイルの大きさを確認する」とある。和文フォントは Noto Sans JP ではなく Murecho。書体の値の定義はデザインシステム（claude.ai の artifact）にあり、documents/ にはないので、デザインシステムそのものは読んでいない。
 - 試作の TTF は、Murecho が 1,430,664 B（可変フォント、wght 100〜900、4,450 コードポイント）、Red Hat Mono が 68,356 B（可変、wght 300〜700）。
 - JIS 第一水準は、第 1 水準漢字 2,965 字と記号・かな・ASCII（619 字）。第二水準は第 2 水準漢字 3,390 字。
 
@@ -205,5 +205,5 @@ Finished 2 bundles at:
 
 - [ナレーション音声](../spec/content-format/video/voice.md) は「AAC、モノラル、64kbps」とだけ書き、エンコーダーと、1 文 1 ファイルのオーバーヘッドを書いていない。afconvert の出力は 1 ファイル 4KB のオーバーヘッドがあり、6,248 ファイルで約 25MB になる。ffmpeg の標準 AAC なら 1.6KB。エンコーダーと、詰め直しの有無を書くとよい。
 - [ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md) の「64kbps に圧縮すると約 0.8MB」は、1 分 44 秒の動画全体に対する概算で、音声だけの 85.9 秒では 0.73MB（ffmpeg 64k）。1 本 3 分の見積もりにはほぼ影響しない。「WAV は 7.9MB」は、実測の 8,248,986 B（7.87MiB）と合っている。
-- [画面の未決事項](../spec/screens/open-questions.md) の「書体の同梱方法」「日本語の書体を同梱したときのファイルの大きさ」は、Murecho の可変フォントの woff2 が約 0.62MB、Red Hat Mono が約 0.03MB、サブセット化の効果は約 0.1MB と分かった。決まったら ADR を追加する。
+- 画面の未決事項（いまは無い文書） の「書体の同梱方法」「日本語の書体を同梱したときのファイルの大きさ」は、Murecho の可変フォントの woff2 が約 0.62MB、Red Hat Mono が約 0.03MB、サブセット化の効果は約 0.1MB と分かった。決まったら ADR を追加する。
 - 検証した時点の仕様（配布と更新）には、更新サイズの見込みの記述が無かった。一般公開をする場合に、Tauri の自動更新でアプリごと更新する方法（[ADR 0037](../decisions/0037-bundle-content-and-auto-update.md) で採っていた方法）を選ぶなら、更新のサイズがインストーラーのサイズとほぼ同じになることを踏まえる。音声の形式の決定しだいで、[ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md) を見直す可能性がある。

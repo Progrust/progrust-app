@@ -61,7 +61,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 - JSON・Markdown ファイルの書き込みは、一時ファイルに書いてからリネームする。
   - 一時ファイルは、書き込むファイルと同じディレクトリに、`.{ファイル名}.{プロセス ID}.tmp` の名前で置く。
 - 同じファイルへの書き込みはバックエンド内で直列化する。
-- アプリが管理する JSON ファイル（`settings.json`・`progress.json`・`jobs.json`）は `schema_version` を持つ。読み込めない場合は `.broken-{日時}` を付けてファイルを退避し、初期状態で作り直したうえで、ユーザーに通知する。
+- アプリが管理する JSON ファイル（`settings.json`・`progress.json`・`jobs.json`）は `schema_version` を持つ。読み込めない場合は `.broken-{日時}` を付けてファイルを退避し、初期状態で作り直したうえで、トーストでユーザーに知らせる（[画面の通知（トースト）](../screens/notifications.md)）。退避したことは、ログにも記録する（[アプリのログ](../non-functional/logging.md)）。
   - 読み込めない場合とは、JSON として読めない（UTF-8 でない場合を含む）、そのファイルの形に合わない、`schema_version` が無い、`schema_version` がアプリの読める版（いまの版と、[データの互換性](../non-functional/data-compatibility.md) で変換する古い版）でない、のどれかである。
   - ファイルの読み込みそのものに失敗した場合（権限が無いなど）は、退避せず、失敗として扱う（コマンドのエラーは `io_error`。[コマンドとイベントの共通の決まり](commands/conventions.md)「エラー」）。
   - ファイルが無い場合は、初期状態として扱う。退避も通知もせず、ファイルは次に書き込むときに作る。
@@ -70,4 +70,4 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
   - `{YYYYMMDDTHHMMSS}` は、退避したときの現地時刻である。同じ名前のファイルが既にある場合は、`.md` の前に `-2`、`-3`…を付けて（例: `analysis_20261123T142500-2.md`）、既にあるファイルを上書きしない。
   - 直近の 20 件を残すとき（[学習記録・分析の AI ジョブ](../learning-record-and-analysis/ai-jobs.md)「分析セッション」）は、名前の日時と、付けた番号（付けていないものは 1）で新しさを比べる。名前がこの形に合わないファイルは、数えず、消さない。
 - 生成問題の `meta.json`（`generated/{generation_id}/meta.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、退避も作り直しもせず、その生成問題を無いものとして扱う（[生成問題の保存](../exercise-generation/storage.md)）。
-- 下書き（`drafts/*.json`）と試行ログ（`attempts/*.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、同じく `.broken-{日時}` を付けて退避する。ただし、作り直さずに、そのファイルが無いものとして扱う（[演習コードの下書き](../lesson-flow/drafts.md)、[試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「読み込めない試行ログ」）。
+- 下書き（`drafts/*.json`）と試行ログ（`attempts/*.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、同じく `.broken-{日時}` を付けて退避する。ただし、作り直さずに、そのファイルが無いものとして扱う（[演習コードの下書き](../lesson-flow/drafts.md)、[試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「読み込めない試行ログ」）。下書きを退避したときはトーストで知らせ、試行ログを退避したときはログにだけ記録する。
