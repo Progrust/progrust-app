@@ -62,6 +62,7 @@ let requests: GenerationSettings[];
 let listCalls: number;
 let jobsCalls: number;
 let deleteError: unknown;
+let environment: unknown;
 
 beforeEach(() => {
   items = [];
@@ -70,6 +71,7 @@ beforeEach(() => {
   listCalls = 0;
   jobsCalls = 0;
   deleteError = null;
+  environment = undefined;
   mockIPC(
     (command, args) => {
       switch (command) {
@@ -119,6 +121,8 @@ beforeEach(() => {
               (args as { generation_id: string }).generation_id,
           );
           return null;
+        case "get_environment_status":
+          return environment;
         case "request_generation":
           requests.push((args as { settings: GenerationSettings }).settings);
           return { generation_id: "new", job_id: "j" };
@@ -315,6 +319,74 @@ it("「再生成」で、失敗した問題の settings のまま request_genera
   await renderScreen();
   fireEvent.click(screen.getByRole("button", { name: "再生成" }));
   await waitFor(() => expect(requests).toEqual([SETTINGS]));
+});
+
+function environmentWith(
+  cargo: "found" | "not_found" | "version_too_old",
+  claude: "found" | "not_found",
+) {
+  return {
+    cargo: {
+      status: cargo,
+      rustc_version: "1.90.0",
+      required_rustc_version: "1.100.0",
+    },
+    claude: { status: claude, path: null, version: null },
+    clang: { status: "found" },
+    crates: { status: "ready" },
+  };
+}
+
+it("cargo が見つからないときは、「再生成」が無効になり、rustup の導入手順を案内する", async () => {
+  environment = environmentWith("not_found", "found");
+  items = [item("fail1", "failed")];
+  await renderScreen();
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "再生成" })
+        .disabled,
+    ).toBe(true),
+  );
+  expect(
+    screen.getByText("Rust ツールチェーンが見つかりません。"),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "rustup の導入手順" }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "再生成" }));
+  expect(requests).toEqual([]);
+});
+
+it("claude が見つからないときは、「再生成」が無効になり、案内が出る", async () => {
+  environment = environmentWith("found", "not_found");
+  items = [item("fail1", "failed")];
+  await renderScreen();
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "再生成" })
+        .disabled,
+    ).toBe(true),
+  );
+  expect(screen.getByText("Claude Code が見つかりません。")).toBeTruthy();
+});
+
+it("失敗した問題が無ければ、ツールが見つからなくても案内を出さない", async () => {
+  environment = environmentWith("not_found", "not_found");
+  items = [item("rdy1", "ready")];
+  await renderScreen();
+  await screen.findByText("問題 rdy1");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("rustc が古いだけのときは、「再生成」を無効にしない", async () => {
+  environment = environmentWith("version_too_old", "found");
+  items = [item("fail1", "failed")];
+  await renderScreen();
+  fireEvent.click(screen.getByRole("button", { name: "再生成" }));
+  await waitFor(() => expect(requests).toEqual([SETTINGS]));
+  expect(
+    screen.queryByText("Rust ツールチェーンが見つかりません。"),
+  ).toBeNull();
 });
 
 it("job_updated を受けると、生成中の問題が未着手に変わる", async () => {

@@ -50,8 +50,9 @@ pub use judge::{
     BuildValidation, BuildValidationFailure, BuildValidationRequest, judge_generation_output,
 };
 pub use meta::{
-    FailGenerating, GeneratedLesson, GeneratedLessonExercise, GeneratedProblem, GenerationMeta,
-    GenerationSettings, GenerationStatus, LessonJudge, SCHEMA_VERSION,
+    FailGenerating, GeneratedLesson, GeneratedLessonExercise, GeneratedListing, GeneratedProblem,
+    GenerationMeta, GenerationSettings, GenerationStatus, LessonJudge, SCHEMA_VERSION,
+    UnreadableGenerated,
 };
 pub use output::{
     GeneratedCase, GenerationOutput, JudgeMode, Layout, OutputError, OutputJudge,

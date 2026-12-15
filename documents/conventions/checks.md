@@ -1,7 +1,7 @@
 ---
 type: Convention
 title: "ドキュメントの検査"
-description: "`documents/` を変更したときに `python3 tools/check-documents.py` を実行すること、仕様の文書を移したり名前や小見出しを変えたりしたときに `python3 tools/design-system.py check` も実行すること、出力と終了コードの読み方、検査する項目と規則名、指摘の直し方、公式の validator（`tools/okf/validate.py`）の置き場所を定める。"
+description: "`documents/` を変更したときに `python3 tools/check-documents.py` を実行すること、仕様の文書を移したり名前や小見出しを変えたりしたときに `python3 tools/design-system.py check` も実行すること、出力と終了コードの読み方、検査する項目と規則名、指摘の直し方、検査のスクリプトのテスト（`tools/tests/test_check_documents.py`）と実行するとき、公式の validator（`tools/okf/validate.py`）の置き場所を定める。"
 ---
 
 ## 実行
@@ -27,7 +27,8 @@ python3 tools/check-documents.py
 - 指摘の説明には、直し方が書いてある。それに従って、指摘された文書を直す。
 - `index-entry-text` の指摘は、`index.md` の行を concept の `title`・`description` に合わせて直す。
 - `link-target` と `bundle-path` の指摘は、リンク先とパスを実在するファイルに直す。ファイルを移動・改名したときの直し方は [参照とリンクの書き方](links.md) に従う。
-- 指摘が無くても、運用ルールをすべて満たしたことにはならない。検査しない決まり（本文のリンクを相対パスで書くこと、ADR から仕様への片方向のリンク、ADR の `title` の形、見出しの番号、`description` の文の形など）は、各運用ルールを読んで守る。
+- `spec-to-decision` の指摘は、仕様から ADR への参照を消す。その ADR の「関連仕様」にその仕様が無ければ足す（[参照とリンクの書き方](links.md)「仕様と ADR のリンクの向き」）。
+- 指摘が無くても、運用ルールをすべて満たしたことにはならない。検査しない決まり（本文のリンクを相対パスで書くこと、ADR の「関連仕様」に載せる仕様、仕様から技術検証の結果へのリンクを書かないこと、ADR の `title` の形、見出しの番号、`description` の文の形など）は、各運用ルールを読んで守る。
 
 ## 検査する項目
 
@@ -51,6 +52,7 @@ python3 tools/check-documents.py
 | `index-entry-text` | concept の項目の名前と説明が、その concept の `title`・`description` と一致すること |
 | `link-target` | 本文のリンク先がバンドルの中に実在すること。外部へのリンクは `http:`・`https:`・`mailto:` だけであること |
 | `bundle-path` | コードブロックの中とインラインコードの中（`title`・`description` のインラインコードを含む）に書いた `spec/`・`decisions/`・`conventions/`・`verification/` で始まる `.md` のパスが、バンドルのルートから見て実在すること。`*`・`{`・`<`・`…` を含むパスは調べない |
+| `spec-to-decision` | 仕様（`spec/`）の文書が、ADR（`decisions/`）を参照していないこと。本文のリンク先と、`bundle-path` で調べるパスを見る |
 | `section-sign` | 節番号の記号（`§`）が、本文・`title`・`description`・コードブロックの中に無いこと。インラインコードの中は調べない |
 | `footnote` | 脚注の記法（`[^1]` など）が無いこと |
 | `work-reference` | 一時作業用ディレクトリを `./` から始まる相対パスで書いた参照が無いこと（それ以外の書き方は検出しない） |
@@ -58,6 +60,15 @@ python3 tools/check-documents.py
 | `fence-unclosed` | コードフェンスが閉じていること |
 
 - 名前が `.` で始まるファイルとディレクトリは検査しない。
+
+## テスト
+
+- 検査のスクリプトのテストは `tools/tests/test_check_documents.py` にある。一時ディレクトリに作った小さなバンドルで、決まりに合うバンドルで指摘が出ないことと、決まりに合わないところで規則ごとの指摘が出ることを確かめる。
+- `tools/check-documents.py` を変えたときは、次のコマンドを実行し、通ることを確かめる。規則を足したり変えたりしたときは、テストも足す。CI でも実行する（[テストの方針](../spec/non-functional/testing.md)「CI」）。
+
+```bash
+python3 -I tools/tests/test_check_documents.py
+```
 
 ## 公式の validator
 

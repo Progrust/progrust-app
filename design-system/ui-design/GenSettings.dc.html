@@ -35,6 +35,14 @@
       </div>
     </sc-if>
 
+    <sc-if value="{{noCargo}}" hint-placeholder-val="{{false}}">
+      <div class="pg-banner" role="alert">
+        <svg class="pg-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+        <p><b>Rust ツールチェーンが見つかりません。</b>生成した問題を確かめられないため、問題は生成できません。設定は残しておけます。rustup の導入手順に従って導入してから、設定画面の「環境」で「再検出」してください。</p>
+        <a class="pg-btn pg-btn--sm pg-btn--outline" href="#">rustup の導入手順</a>
+      </div>
+    </sc-if>
+
     <form class="pg-form" onsubmit="return false">
       <div class="pg-form-row">
         <div><h2>苦手分野を中心にする</h2><p>分析で苦手とされた要素を初期値として選び、繰り返し躓いているところを克服できる問題にします。</p></div>
@@ -117,7 +125,7 @@
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"noClaude":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":2370}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"noClaude":{"editor":"boolean","default":false},"noCargo":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":2370}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { diff: 2 }; }
   renderVals() {
@@ -159,7 +167,8 @@ class Component extends DCLogic {
     const diff = this.state.diff;
     const levels = [1, 2, 3, 4, 5].map((n) => ({ n, rec: n === 2, checked: n === diff ? 'true' : 'false', pick: () => this.setState({ diff: n }) }));
     const noClaude = !!this.props.noClaude;
-    return { theme: this.props.theme ?? 'light', zero: 0, yes: true, groups, levels, diff, diffText: texts[diff], noClaude, genDisabled: noClaude ? 'true' : undefined };
+    const noCargo = !!this.props.noCargo;
+    return { theme: this.props.theme ?? 'light', zero: 0, yes: true, groups, levels, diff, diffText: texts[diff], noClaude, noCargo, genDisabled: noClaude || noCargo ? 'true' : undefined };
   }
 }
 </script>

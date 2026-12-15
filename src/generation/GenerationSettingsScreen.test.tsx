@@ -54,12 +54,18 @@ function makeOptions(
 
 let options: GenerationOptions;
 let claudeStatus: "found" | "not_found";
+let cargoStatus: "found" | "not_found" | "version_too_old";
+let opened: string[];
+let environmentReads: number;
 let requests: GenerationSettings[];
 let requestError: unknown;
 
 beforeEach(() => {
   options = makeOptions();
   claudeStatus = "found";
+  cargoStatus = "found";
+  opened = [];
+  environmentReads = 0;
   requests = [];
   requestError = null;
   mockIPC(
@@ -68,12 +74,20 @@ beforeEach(() => {
         case "get_generation_options":
           return options;
         case "get_environment_status":
+          environmentReads += 1;
           return {
-            cargo: { status: "found" },
+            cargo: {
+              status: cargoStatus,
+              rustc_version: "1.90.0",
+              required_rustc_version: "1.100.0",
+            },
             claude: { status: claudeStatus, path: null, version: null },
             clang: { status: "found" },
             crates: { status: "ready" },
           };
+        case "plugin:opener|open_url":
+          opened.push((args as { url: string }).url);
+          return undefined;
         case "request_generation":
           if (requestError !== null) {
             return Promise.reject(requestError);
@@ -270,6 +284,40 @@ it("claude が見つからないときは、「生成」が無効になり、案
     ).toBe(true),
   );
   expect(screen.getByText("Claude Code が見つかりません。")).toBeTruthy();
+});
+
+it("cargo が見つからないときは、「生成」が無効になり、rustup の導入手順を開ける", async () => {
+  cargoStatus = "not_found";
+  await renderScreen();
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "生成" }).disabled,
+    ).toBe(true),
+  );
+  expect(
+    screen.getByText("Rust ツールチェーンが見つかりません。"),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "rustup の導入手順" }));
+  await waitFor(() => expect(opened).toEqual(["https://rustup.rs"]));
+  fireEvent.click(screen.getByRole("button", { name: "生成" }));
+  expect(requests).toEqual([]);
+});
+
+it("rustc が古いだけのときは、「生成」を無効にしない", async () => {
+  cargoStatus = "version_too_old";
+  await renderScreen();
+  await screen.findByRole("button", { name: "生成" });
+  // 環境の状態を読み込み、画面に反映されるまで待つ。
+  await waitFor(() => expect(environmentReads).toBeGreaterThan(0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(
+    screen.queryByText("Rust ツールチェーンが見つかりません。"),
+  ).toBeNull();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "生成" }).disabled,
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "生成" }));
+  await waitFor(() => expect(requests).toHaveLength(1));
 });
 
 it("初期値として渡した設定が、画面の初期の選択になる", async () => {

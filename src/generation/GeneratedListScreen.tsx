@@ -14,8 +14,13 @@ import {
 } from "../commands/generation";
 import type { GeneratedItem, GenerationOptions } from "../commands/generation";
 import { listenJobUpdated } from "../commands/jobs";
+import { useEnvironmentStatus } from "../environment/useEnvironmentStatus";
 import { useJobs } from "../jobs/JobsProvider";
 import { useNavigation } from "../router";
+import {
+  GenerationToolBanners,
+  generationToolsMissing,
+} from "./GenerationToolBanners";
 import "./generation.css";
 
 // 日時（RFC 3339）を「10/31 15:10」の形にする。読めない値は、そのまま返す。
@@ -47,6 +52,10 @@ function elementTable(options: GenerationOptions | null) {
 export function GeneratedListScreen() {
   const { navigate } = useNavigation();
   const { refreshJobs } = useJobs();
+  // 生成に要るツールが見つからないときは、「再生成」を無効にする（ADR 0329）。
+  const { noClaude, noCargo, unavailable } = generationToolsMissing(
+    useEnvironmentStatus(),
+  );
   const [items, setItems] = useState<GeneratedItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [options, setOptions] = useState<GenerationOptions | null>(null);
@@ -154,7 +163,7 @@ export function GeneratedListScreen() {
   };
 
   const regenerate = (item: GeneratedItem) => {
-    if (regenerating !== null) {
+    if (regenerating !== null || unavailable) {
       return;
     }
     const id = item.meta.generation_id;
@@ -207,6 +216,14 @@ export function GeneratedListScreen() {
         </div>
       </div>
 
+      {items?.some((i) => i.meta.status === "failed") === true && (
+        <GenerationToolBanners
+          noClaude={noClaude}
+          noCargo={noCargo}
+          what="失敗した問題は再生成できません。"
+        />
+      )}
+
       {failed && items === null && (
         <p role="alert">生成問題を読み込めませんでした。</p>
       )}
@@ -244,6 +261,7 @@ export function GeneratedListScreen() {
                 item={item}
                 elements={elements}
                 regenerating={regenerating === item.meta.generation_id}
+                regenerateUnavailable={unavailable}
                 regenerateError={
                   regenerateError?.id === item.meta.generation_id
                     ? regenerateError.message
@@ -302,6 +320,7 @@ function GeneratedRow({
   item,
   elements,
   regenerating,
+  regenerateUnavailable,
   regenerateError,
   onOpen,
   onSame,
@@ -311,6 +330,7 @@ function GeneratedRow({
   item: GeneratedItem;
   elements: Map<string, ElementInfo>;
   regenerating: boolean;
+  regenerateUnavailable: boolean;
   regenerateError: string | null;
   onOpen: () => void;
   onSame: () => void;
@@ -430,7 +450,7 @@ function GeneratedRow({
           <button
             type="button"
             className="pg-btn"
-            disabled={regenerating}
+            disabled={regenerating || regenerateUnavailable}
             onClick={onRegenerate}
           >
             再生成

@@ -1,4 +1,5 @@
-# push と pull request のたびに、秘密の情報の検査、コミット前の確認、教材チェックツール、デザインシステムの検査を実行する
+# push と pull request のたびに、秘密の情報の検査、コミット前の確認、教材チェックツール、デザインシステムの検査、
+# ドキュメントの検査のスクリプトのテストを実行する
 # （documents/spec/non-functional/testing.md「CI」）。
 # 実行環境は ubuntu-latest で、対応環境（作者の Mac）ではない。本番ビルドは作らない。
 name: CI
@@ -112,6 +113,9 @@ jobs:
       - run: npm run content:check
 
       - run: python3 tools/design-system.py check
+
+      # ドキュメントの検査のスクリプトのテスト（documents/conventions/checks.md「テスト」）。
+      - run: python3 -I tools/tests/test_check_documents.py
 
       - name: ディスクの空き（最後）
         if: always()

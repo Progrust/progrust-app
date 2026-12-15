@@ -79,7 +79,7 @@ description: "問題生成のコマンド `list_generated`（生成問題一覧�
 | `job_id` | `string` | 登録した generate ジョブの ID |
 
 - `meta.json` の作成と generate ジョブの登録は [演習問題生成の流れ](../../exercise-generation/flow.md) に従う。
-- エラー: `settings` が [演習問題の生成設定](../../exercise-generation/settings.md) の条件（要素は要素マスタにある最大 5 件、難易度は 1〜5、AI へのメッセージは最大 1,000 文字、`focus_weak_available` が `false` のときの「苦手分野を中心にする」はオフ）を満たさないときは `invalid_argument`。`claude` が見つからないときは `claude_unavailable`。
+- エラー: `settings` が [演習問題の生成設定](../../exercise-generation/settings.md) の条件（要素は要素マスタにある最大 5 件、難易度は 1〜5、AI へのメッセージは最大 1,000 文字、`focus_weak_available` が `false` のときの「苦手分野を中心にする」はオフ）を満たさないときは `invalid_argument`。`claude` が見つからないときは `claude_unavailable`、`cargo` が見つからないときは `cargo_unavailable`。どちらも見つからないときは `claude_unavailable` を返す。設定の誤りは、ツールより先に確かめる。`rustc` のバージョンが足りないだけのときは、エラーにしない。
 
 ## delete_generated
 
