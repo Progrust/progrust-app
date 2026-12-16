@@ -115,7 +115,7 @@ description: "教材のコマンド `list_chapters`（章とレッスンの一�
       "language": "rust",
       "chapter_number": 4,
       "title": "所有権のムーブ",
-      "title_highlights": [{ "start": 3, "end": 6 }],
+      "title_highlights": [{ "start": 4, "end": 7 }],
       "matched_tags": [{ "tag": "ムーブ", "highlights": [{ "start": 0, "end": 3 }] }]
     }
   ]
@@ -132,5 +132,8 @@ description: "教材のコマンド `list_chapters`（章とレッスンの一�
 | `matched_tags` | `{ tag: string, highlights: { start: number, end: number }[] }[]` | 一致した検索ワード（`lesson.json` の `tags`）と、その中で一致した範囲 |
 
 - 範囲の `start`・`end`（整数）は、照合のための正規化（[レッスン検索](../../screens/lesson-search.md)）をかける前の、元の文字列の位置で表す。位置は JavaScript の文字列の添字（UTF-16 の単位）で数え、`end` は範囲の直後の位置とする。
+- 正規化で長さが変わる部分（1 文字が複数の文字になる `㍿`（「株式会社」）、2 文字が 1 文字にまとまる半角の「ﾌﾞ」（「ブ」）など）の途中で一致が始まる・終わるときは、範囲を、その部分の元の文字全体に広げる（例: 「株式」で検索したときの `㍿`）。
 - 1 つの文字列の範囲は、重なる範囲と接する範囲を 1 つにまとめ、`start` の小さい順に並べる。
+- `matched_tags` には、検索の語のどれかを含む検索ワードを、`tags` の順に入れる。
 - 語が無いとき（空白だけのときを含む）は、`results` を空にする。
+- 起動時に検索の索引を作れなかったときは、アプリの起動を止めず、`search_lessons` が、そのときのエラーを返す。`code` は、準備中でないレッスンの `lesson.json` をファイルとして読めないとき（レッスンのディレクトリがあり、`lesson.json` が無いときを含む）は `io_error`、`chapters.json` か `lesson.json` が JSON として読めないか、期待する形でないとき（`kind`・`title` が文字列でない、`kind` が `lesson`・`video_only` のレッスンの `tags` が文字列の配列でないなど）は `internal` とする。

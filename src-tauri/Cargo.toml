@@ -57,6 +57,9 @@ tauri = { version = "~2.12.7", features = ["protocol-asset"] }
 # 導入手順の URL を OS の既定ブラウザで開く（spec/architecture/tauri-permissions.md）。npm の
 # `@tauri-apps/plugin-opener` と同じ系列にそろえる（spec/architecture/development-environment.md）。
 tauri-plugin-opener = "~2.7.3"
+# レッスン検索の照合で、検索の語とレッスンのタイトル・検索ワードに NFKC 正規化をかける
+# （spec/screens/lesson-search.md）。
+unicode-normalization = "0.1.26"
 
 [dev-dependencies]
 # Tauri のモックの実行環境（`tauri::test`）でコマンドを確かめる。

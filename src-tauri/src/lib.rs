@@ -24,6 +24,7 @@ use analysis::rebuild::RebuildJobHandler;
 use chat::PromptDir;
 use chat::answering::Chats;
 use content::ContentDir;
+use content::search::LessonSearch;
 use environment::ToolSearch;
 use generation::{GenerateJobHandler, GenerationRulesDir};
 use jobs::JobType;
@@ -45,6 +46,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::chat::send_chat,
             commands::content::list_chapters,
             commands::content::get_lesson,
+            commands::content::search_lessons,
             commands::environment::get_environment_status,
             commands::environment::redetect_tools,
             commands::environment::retry_crate_preparation,
@@ -108,7 +110,15 @@ pub fn run() {
             // `open_in_os` が、OS の既定アプリで開くための処理。テストでは、実際には開かない処理に差し替える。
             app.manage(commands::settings::PathOpener::system());
             // 教材のディレクトリは、アプリでは `resource_dir()` の下の `content/` にする。同じく、テストでは差し替える。
-            app.manage(ContentDir::from_app(app.handle())?);
+            let content = ContentDir::from_app(app.handle())?;
+            // レッスン検索の索引は、起動時に教材から作る（spec/screens/lesson-search.md）。作れなくても起動は止めず、
+            // `search_lessons` がその失敗を返す。
+            let search = LessonSearch::build(&content);
+            if let Some(error) = search.error() {
+                eprintln!("起動時にレッスン検索の索引を作れなかった: {error:?}");
+            }
+            app.manage(search);
+            app.manage(content);
             // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材でレッスンの言語を決め、
             // Rust のレッスンと生成問題なら記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。
             // 画面がレッスンを開く前に終えるように、ここで待って行う。終えられなくても、起動は止めない。
