@@ -27,7 +27,11 @@ pub fn validate_record_output(output: &str, elements: &[Element]) -> Result<Reco
     let map = frontmatter::parse_yaml(document.frontmatter, document.frontmatter_line)?;
     let fields = Fields::new(&map, &document);
     let ai = parse_ai_fields(&fields)?;
-    check_ai_elements(&fields, &ai, &known_elements(elements))?;
+    // 要素マスタに無い要素 ID の理由は、AI が書いた値を引く。1 行目は値を含まない文にし、値を引く理由を 2 行目に
+    // 回す。アプリのログには、理由の 1 行目だけを書く（JobFailure::invalid_output）。ほかの理由は、値を引かない。
+    check_ai_elements(&fields, &ai, &known_elements(elements)).map_err(|reason| {
+        format!("AI 管理フィールドに、要素マスタに無い要素 ID があります。\n{reason}")
+    })?;
 
     let headings = frontmatter::headings(document.body, 2);
     let missing: Vec<String> = RECORD_SECTIONS

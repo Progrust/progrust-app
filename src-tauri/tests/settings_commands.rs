@@ -1,5 +1,6 @@
 //! 設定のコマンド（spec/architecture/commands/settings.md）を、モックの実行環境で確かめる。
 
+mod app_log;
 #[path = "fake_tools/claude.rs"]
 mod claude;
 mod common;
@@ -534,6 +535,64 @@ fn the_command_without_claude_is_claude_unavailable() {
     app.manage(Environment::detected(DetectedTools::default()));
     let error = invoke(&window, LOCAL_URL, "test_claude_connection", json!({})).unwrap_err();
     assert_eq!(error["code"], json!("claude_unavailable"));
+}
+
+/// 接続テストの AI 呼び出しがエラーになると、アプリのログの `claude` の領域に、呼び出しの種類（接続テスト）と
+/// 分類・詳細が書かれる。`claude` が見つからないときは、未検出として書かれる。応答が返ったときは書かれない。
+#[test]
+fn connection_test_errors_are_logged() {
+    let temp = tempfile::tempdir().unwrap();
+    let (app, window) = app_with_data_dir(temp.path());
+    let logs = app_log::start(app.handle(), temp.path());
+    let mut settings = settings_json();
+    settings["models"] = json!({ "chat": "haiku", "background": "opus" });
+    update(&window, settings).unwrap();
+
+    let fake = FakeClaude::new();
+    fake.write_beside(
+        "stdout",
+        api_error("unknown", "There's an issue with the selected model", None),
+    );
+    fake.write_beside("stderr", "STDERR_HEAD\n");
+    fake.write_beside("exit-code", "1");
+    app.manage(Environment::detected(DetectedTools {
+        cargo: None,
+        claude: Some(tool(&fake)),
+        clang: None,
+    }));
+    let response = invoke(&window, LOCAL_URL, "test_claude_connection", json!({})).unwrap();
+    assert_eq!(response["ok"], json!(false));
+    // 応答が返ったときは、書かない。
+    fake.write_beside("stdout", success_output());
+    fake.write_beside("stderr", "");
+    fake.write_beside("exit-code", "0");
+    let response = invoke(&window, LOCAL_URL, "test_claude_connection", json!({})).unwrap();
+    assert_eq!(response["ok"], json!(true));
+
+    let temp_without = tempfile::tempdir().unwrap();
+    let (app_without, window_without) = app_with_data_dir(temp_without.path());
+    let logs_without = app_log::start(app_without.handle(), temp_without.path());
+    app_without.manage(Environment::detected(DetectedTools::default()));
+    invoke(
+        &window_without,
+        LOCAL_URL,
+        "test_claude_connection",
+        json!({}),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [
+            "ERROR claude 接続テストの AI 呼び出しがエラーになった（モデル: haiku）: 分類: other, \
+             詳細: There's an issue with the selected model\\n\\n標準エラー出力:\\nSTDERR_HEAD"
+        ]
+    );
+    assert_eq!(
+        app_log::lines_of(&logs_without, "claude"),
+        ["ERROR claude 接続テストの AI 呼び出しができなかった: 分類: claude_unavailable"]
+    );
+    assert!(!app_log::text(&logs).contains(CONNECTION_TEST_PROMPT));
 }
 
 // ---- open_in_os ----

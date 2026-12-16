@@ -20,6 +20,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::settings::LOGS_DIR;
 pub use crate::jobs::executor::{Clock, SystemClock};
+use crate::jobs::{FailureCategory, JobFailure};
 use crate::storage::AppDataDir;
 
 /// ログのファイル名の前の部分と後ろの部分。間に現地時刻の日付（`YYYY-MM-DD`）が入る。
@@ -208,6 +209,34 @@ pub fn record_exit<R: Runtime>(app: &AppHandle<R>) {
         Area::App,
         &format!("終了する（バージョン: {}）", app.package_info().version),
     );
+}
+
+/// AI 呼び出しのエラーを、`claude` の領域に `ERROR` で書く（spec/non-functional/logging.md「記録する内容」）。
+///
+/// - `call`: 呼び出しの種類（`質疑応答`、`接続テスト`、`record ジョブ` など）。
+/// - `context`: 呼び出しを見分けるもの（`request_id: q1, lesson_id: ch01-01` など）。括弧に入れて書く。
+/// - `failure`: 分類と詳細（[`JobFailure::log_text`]。出力不正では、検証に通らなかった理由の 1 行目だけ）。
+pub fn record_claude_error<R: Runtime>(
+    app: &AppHandle<R>,
+    call: &str,
+    context: &str,
+    failure: &JobFailure,
+) {
+    log(
+        app,
+        Level::Error,
+        Area::Claude,
+        &claude_error_line(call, context, failure),
+    );
+}
+
+/// [`record_claude_error`] が書く本文。
+pub fn claude_error_line(call: &str, context: &str, failure: &JobFailure) -> String {
+    let what = match failure.category {
+        FailureCategory::InvalidOutput => "AI の出力が検証に通らなかった",
+        _ => "AI 呼び出しがエラーになった",
+    };
+    format!("{call}の {what}（{context}）: {}", failure.log_text())
 }
 
 /// アプリのログに、領域 `area`・レベル `level` の 1 行を書く。[`Logger`] をアプリの状態に置いていないときは、

@@ -19,6 +19,7 @@ use crate::chat::{
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeRequest};
 use crate::content::{ContentDir, has_exercise, is_generated_lesson_id, lesson_source};
 use crate::environment::Environment;
+use crate::logging::{self, Area, Level};
 use crate::progress::now_string;
 use crate::storage::AppDataDir;
 
@@ -167,14 +168,23 @@ fn start_chat<R: Runtime>(app: &AppHandle<R>, args: SendChatArgs) -> Result<(), 
         }
     };
 
-    let claude = app
-        .state::<Environment>()
-        .claude()
-        .ok_or_else(|| CommandError {
+    let Some(claude) = app.state::<Environment>().claude() else {
+        // 未検出も、AI 呼び出しのエラーの分類の 1 つなので、ログに書く（spec/claude-integration/errors.md「分類」）。
+        logging::log(
+            app,
+            Level::Error,
+            Area::Claude,
+            &format!(
+                "{CHAT_CALL}の AI 呼び出しができなかった（{}）: 分類: claude_unavailable",
+                chat_context(&args.request_id, &args.lesson_id)
+            ),
+        );
+        return Err(CommandError {
             code: ErrorCode::ClaudeUnavailable,
             message: "Claude Code が見つかりません。".into(),
             detail: None,
-        })?;
+        });
+    };
     // モデルの値が正しくないときは、呼び出しの部品が `claude` を起動せず、`chat_finished` の「その他」のエラーにする。
     let model = data_dir.read_settings()?.models.chat;
     let call = ClaudeCall::new(ClaudeRequest {
@@ -202,7 +212,10 @@ fn start_chat<R: Runtime>(app: &AppHandle<R>, args: SendChatArgs) -> Result<(), 
         }
     }
 
-    let events = AppEvents(app.clone());
+    let events = AppEvents {
+        app: app.clone(),
+        lesson_id: args.lesson_id.clone(),
+    };
     std::thread::spawn(move || answering::answer(call, chat, &chats, &events));
     Ok(())
 }
@@ -276,17 +289,39 @@ fn input_error(error: ChatInputError) -> CommandError {
 }
 
 /// イベントを、アプリのウィンドウに `emit` で送る。
-struct AppEvents<R: Runtime>(AppHandle<R>);
+struct AppEvents<R: Runtime> {
+    app: AppHandle<R>,
+    /// 質問したレッスン。エラーをログに書くときに使う。
+    lesson_id: String,
+}
 
 impl<R: Runtime> ChatEvents for AppEvents<R> {
     fn delta(&self, delta: ChatDelta) {
         // 送れなくても（ウィンドウが無いなど）、回答は続ける。
-        let _ = self.0.emit(CHAT_DELTA, delta);
+        let _ = self.app.emit(CHAT_DELTA, delta);
     }
 
     fn finished(&self, finished: ChatFinished) {
-        let _ = self.0.emit(CHAT_FINISHED, finished);
+        // AI 呼び出しのエラーは、`chat_finished` を送る前に、アプリのログに書く（spec/non-functional/logging.md
+        // 「記録する内容」）。質問の本文と回答は書かない。
+        if let Some(error) = &finished.error {
+            logging::record_claude_error(
+                &self.app,
+                CHAT_CALL,
+                &chat_context(&finished.request_id, &self.lesson_id),
+                &error.clone().into(),
+            );
+        }
+        let _ = self.app.emit(CHAT_FINISHED, finished);
     }
+}
+
+/// アプリのログの `claude` の領域に書く、質疑応答の呼び出しの種類。
+const CHAT_CALL: &str = "質疑応答";
+
+/// 質疑応答の呼び出しを見分けるもの（`request_id: …, lesson_id: …`）。
+fn chat_context(request_id: &str, lesson_id: &str) -> String {
+    format!("request_id: {request_id}, lesson_id: {lesson_id}")
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@
 //! で確かめる。生成中の問題の削除（`delete_generated`。ADR 0312）で、実行中の `claude` と検証のビルドが止まることも、
 //! ここで確かめる。
 
+mod app_log;
 #[path = "fake_tools/claude.rs"]
 mod claude;
 #[path = "fake_tools/claude_job.rs"]
@@ -572,6 +573,7 @@ fn a_problem_that_fails_after_two_fixes_fails_without_retry() {
     // 4 回目を呼んだら、検証に通る出力を返す（呼ばないことを確かめる）。
     fake.set_stdout_for_call(4, &job_result(&good_output("整数の和")));
     let fixture = Fixture::new(fake.path(), real_cargo());
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
     let job_id = "job_20261213T095900_001";
     let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
     let clock = ManualClock::new();
@@ -590,6 +592,31 @@ fn a_problem_that_fails_after_two_fixes_fails_without_retry() {
         "{detail}"
     );
     assert!(detail.contains("負の数"), "{detail}");
+
+    // アプリのログには、`failed` になったことと、検証に通らなかった理由の 1 行目だけが書かれる。2 行目からの検証の
+    // 結果（AI が書いたテストケースの名前、判定の詳細）と、AI の出力は書かれない（spec/non-functional/logging.md）。
+    let target = format!("job_id: {job_id}, generation_id: {generation_id}");
+    let error =
+        "分類: invalid_output, 詳細: 修正を 2 回依頼しても、生成した問題が検証に通りませんでした。";
+    assert_eq!(
+        app_log::lines_of(&logs, "jobs"),
+        [
+            format!("INFO jobs generate ジョブを開始した（{target}）"),
+            format!(
+                "ERROR jobs generate ジョブが失敗し、failed になった（{target}, attempts: 1）: {error}"
+            ),
+        ]
+    );
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude generate ジョブの AI の出力が検証に通らなかった（{target}）: {error}"
+        )]
+    );
+    let text = app_log::text(&logs);
+    for marker in ["負の数", "検証の 7", "問題を作りました。", "a - b"] {
+        assert!(!text.contains(marker), "{marker} がログにある:\n{text}");
+    }
 
     let meta = fixture.meta(&generation_id);
     assert_eq!(meta.status, GenerationStatus::Failed);

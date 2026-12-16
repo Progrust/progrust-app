@@ -226,6 +226,8 @@ impl GenerateJobHandler {
                     Checked::Failed(failures) => failures,
                 };
             if fixes == MAX_FIXES {
+                // 1 行目は決まった文にする。アプリのログには 1 行目だけを書き、2 行目からの検証の結果（ビルドの出力や
+                // 判定の詳細、AI の出力の値を含む）は書かない（JobFailure::invalid_output）。
                 return Err(JobOutcome::FailedWithoutRetry(JobFailure::invalid_output(
                     format!(
                         "修正を {MAX_FIXES} 回依頼しても、生成した問題が検証に通りませんでした。\n{}",

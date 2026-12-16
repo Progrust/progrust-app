@@ -11,6 +11,7 @@ use super::error::{CommandError, ErrorCode};
 use crate::analysis::ANALYSIS_FILE;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeError, ClaudeOutcome, ClaudeRequest};
 use crate::environment::{ClaudeTool, Environment};
+use crate::logging::{self, Area, Level};
 use crate::records::RECORDS_DIR;
 use crate::settings::Settings;
 use crate::storage::AppDataDir;
@@ -83,14 +84,16 @@ pub fn run_connection_test(
 
 /// 設定の質疑応答のモデルで、短い指示文を実際の `claude` に実行させ、応答が返るかを確かめる。
 /// 終わるまで最大 120 秒かかるので、async のコマンドにして、別のスレッドで呼ぶ。
+/// AI 呼び出しのエラーと、`claude` が見つからないことは、返す前にアプリのログに書く。
 #[tauri::command(rename_all = "snake_case")]
-pub async fn test_claude_connection(
+pub async fn test_claude_connection<R: Runtime>(
+    app: AppHandle<R>,
     data_dir: State<'_, AppDataDir>,
     environment: State<'_, Environment>,
 ) -> Result<ConnectionTestResult, CommandError> {
     let model = data_dir.read_settings()?.models.chat;
     let environment = environment.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let result = tauri::async_runtime::spawn_blocking(move || {
         run_connection_test(
             environment.claude(),
             model,
@@ -104,7 +107,41 @@ pub async fn test_claude_connection(
         code: ErrorCode::Internal,
         message: "接続テストを実行できませんでした。".into(),
         detail: Some(error.to_string()),
-    })?
+    })?;
+    log_connection_test(&app, &result);
+    result
+}
+
+/// アプリのログの `claude` の領域に書く、接続テストの呼び出しの種類。
+const CONNECTION_TEST_CALL: &str = "接続テスト";
+
+/// 接続テストの結果のうち、AI 呼び出しのエラーと、`claude` が見つからないことを、アプリのログの `claude` の領域に
+/// 書く（spec/non-functional/logging.md「記録する内容」）。応答が返ったときは書かない。
+fn log_connection_test<R: Runtime>(
+    app: &AppHandle<R>,
+    result: &Result<ConnectionTestResult, CommandError>,
+) {
+    match result {
+        Ok(ConnectionTestResult {
+            model,
+            error: Some(error),
+            ..
+        }) => logging::record_claude_error(
+            app,
+            CONNECTION_TEST_CALL,
+            &format!("モデル: {model}"),
+            &error.clone().into(),
+        ),
+        Err(error) if error.code == ErrorCode::ClaudeUnavailable => logging::log(
+            app,
+            Level::Error,
+            Area::Claude,
+            &format!(
+                "{CONNECTION_TEST_CALL}の AI 呼び出しができなかった: 分類: claude_unavailable"
+            ),
+        ),
+        _ => {}
+    }
 }
 
 /// `get_app_version` の戻り値。

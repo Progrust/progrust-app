@@ -2,6 +2,7 @@
 //! （spec/architecture/commands/chat.md、spec/qa-chat/attempt-log.md、spec/qa-chat/history.md）を、
 //! モックの実行環境と偽の `claude` で確かめる。
 
+mod app_log;
 #[path = "fake_tools/claude.rs"]
 mod claude;
 #[path = "fake_tools/claude_print.rs"]
@@ -1211,4 +1212,90 @@ fn questions_in_generated_problems_that_cannot_be_answered_are_rejected() {
     assert!(fixture.fake.calls().is_empty());
     assert_eq!(fixture.chat_events(GENERATED), []);
     fixture.assert_no_more_events();
+}
+
+// ---- アプリのログ（spec/non-functional/logging.md） ----
+
+/// 質問の AI 呼び出しがエラーになると、`claude` の領域に、呼び出しの種類（質疑応答）と分類・詳細（`result` の文と
+/// 標準エラー出力の先頭）が書かれる。質問の本文と、AI に渡した学習者のコードは書かれない。
+#[test]
+fn a_chat_error_is_logged_without_the_question_or_the_code() {
+    let fixture = Fixture::new();
+    let logs = app_log::start(fixture.app.handle(), fixture.data.path());
+    fixture.open_passed_session(LESSON);
+    fixture.fake.set_stdout(&stream_json::api_error(
+        "server_error",
+        "API Error: 529 Overloaded",
+        Some(529),
+    ));
+    fixture.fake.set_stderr("STDERR_HEAD\n");
+    fixture.fake.set_exit_code(1);
+    fixture
+        .send(explanation_args(
+            "q1",
+            LESSON,
+            "QUESTION_MARKER はどういう意味？",
+        ))
+        .unwrap();
+    let finished = fixture.answer().finished;
+    assert_eq!(finished["error"]["category"], "other");
+    // AI には、質問と学習者のコードを渡している。
+    let stdin = fixture.stdin(1);
+    assert!(stdin.contains("QUESTION_MARKER"), "{stdin}");
+    assert!(stdin.contains("LEARNER_CODE_MARKER"), "{stdin}");
+
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude 質疑応答の AI 呼び出しがエラーになった（request_id: q1, lesson_id: {LESSON}）: \
+             分類: other, 詳細: API Error: 529 Overloaded\\n\\n標準エラー出力:\\nSTDERR_HEAD"
+        )]
+    );
+    let text = app_log::text(&logs);
+    for marker in ["QUESTION_MARKER", "LEARNER_CODE_MARKER"] {
+        assert!(!text.contains(marker), "{marker} がログにある:\n{text}");
+    }
+}
+
+/// 分類だけのエラー（未ログイン）は、分類を書く。`claude` が見つからないときは、未検出として書く。
+#[test]
+fn a_not_logged_in_chat_and_a_chat_without_claude_are_logged() {
+    let fixture = Fixture::new();
+    let logs = app_log::start(fixture.app.handle(), fixture.data.path());
+    fixture.fake.set_stdout(&stream_json::api_error(
+        "authentication_failed",
+        "Not logged in · Please run /login",
+        None,
+    ));
+    fixture.fake.set_exit_code(1);
+    fixture
+        .send(video_args("q1", VIDEO_ONLY, "m1", "QUESTION_MARKER"))
+        .unwrap();
+    assert_eq!(fixture.answer().finished["status"], "error");
+
+    let without = Fixture::with_claude(false);
+    let without_logs = app_log::start(without.app.handle(), without.data.path());
+    without.open_session(LESSON);
+    let error = without
+        .send(video_args("q2", LESSON, "m1", "QUESTION_MARKER"))
+        .unwrap_err();
+    assert_eq!(error["code"], json!("claude_unavailable"));
+
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude 質疑応答の AI 呼び出しがエラーになった（request_id: q1, lesson_id: {VIDEO_ONLY}）: \
+             分類: not_logged_in"
+        )]
+    );
+    assert_eq!(
+        app_log::lines_of(&without_logs, "claude"),
+        [format!(
+            "ERROR claude 質疑応答の AI 呼び出しができなかった（request_id: q2, lesson_id: {LESSON}）: \
+             分類: claude_unavailable"
+        )]
+    );
+    for logs in [&logs, &without_logs] {
+        assert!(!app_log::text(logs).contains("QUESTION_MARKER"));
+    }
 }
