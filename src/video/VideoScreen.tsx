@@ -15,11 +15,13 @@ import { getLesson, listChapters } from "../commands/content";
 import type { Chapter, LessonDetail, LessonKind } from "../commands/content";
 import { openLesson, saveVideoPosition } from "../commands/progress";
 import type { LessonProgress } from "../commands/progress";
-import { getSettings, updateSettings } from "../commands/settings";
+import { getSettings } from "../commands/settings";
 import type { Settings } from "../commands/settings";
 import { useEnvironmentStatus } from "../environment/useEnvironmentStatus";
 import { lessonRoute, nextLesson } from "../lessons/nextLesson";
 import { useNavigation } from "../router";
+import { useLessonModal } from "../search/lessonModalContext";
+import { lessonVideoOf } from "./lessonVideoData";
 import { currentSentence, sentenceStarts } from "./playerMath";
 import { computeTimeline } from "./timeline";
 import {
@@ -29,16 +31,13 @@ import {
 } from "./videoScreenLogic";
 import type { SaveTrigger } from "./videoScreenLogic";
 import { VideoPlayer } from "./VideoPlayer";
-import type { VideoLoad, VideoSettings } from "./VideoPlayer";
+import type { VideoLoad } from "./VideoPlayer";
+import {
+  DEFAULT_VIDEO_SETTINGS,
+  toVideoSettings,
+  useSaveVideoSettings,
+} from "./videoSettings";
 import "./videoScreen.css";
-
-// 設定を読み込めなかったときに使う値（documents/spec/screens/settings-screen.md「settings.json」の既定値）。
-const DEFAULT_SETTINGS: VideoSettings = {
-  volume: 1,
-  muted: false,
-  playbackRate: 1,
-  captions: false,
-};
 
 // 読み込んだもの。
 type Loaded = {
@@ -70,15 +69,6 @@ type State =
   | { state: "loading" }
   | { state: "failed" }
   | { state: "ready"; loaded: Loaded };
-
-function toVideoSettings(settings: Settings): VideoSettings {
-  return {
-    volume: settings.video.volume,
-    muted: settings.video.muted,
-    playbackRate: settings.video.playback_rate,
-    captions: settings.video.captions,
-  };
-}
 
 // 教材・進捗・設定・動画のコードを読み込む。`open_lesson` は、画面を開いたときに 1 回だけ呼ぶ
 // （「もう一度読み込む」では、呼んでいない場合だけ呼ぶ）。
@@ -116,23 +106,7 @@ async function load(
     getSettings(),
     loadLessonVideo(lessonId),
   ]);
-  if (
-    detail.script === null ||
-    detail.voice_dir === null ||
-    detail.lesson.kind === "chapter_review" ||
-    detail.lesson.kind === "generated"
-  ) {
-    throw new Error(`レッスン ${lessonId} に動画が無い`);
-  }
-  const video = {
-    script: detail.script,
-    durations: code.durations,
-    cueReference: code.cueReference,
-    scenes: code.scenes,
-    voiceDir: detail.voice_dir,
-    chapters,
-    lesson: detail.lesson,
-  };
+  const video = lessonVideoOf(lessonId, detail, code, chapters);
   const timeline = computeTimeline(
     video.script,
     video.durations,
@@ -264,33 +238,11 @@ function VideoScreenBody({
     return () => saveRef.current("leave");
   }, [hasLoaded]);
 
-  // 音量・ミュート・再生速度・字幕の保存。続けて変えたときに順番が入れ替わらないよう、1 つずつ送る。
-  const settingsBase = useRef<Settings | null>(null);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  useEffect(() => {
-    settingsBase.current = loaded?.settings ?? null;
-  }, [loaded]);
-  const saveSettings = useCallback((next: VideoSettings) => {
-    queue.current = queue.current.then(async () => {
-      const base = settingsBase.current;
-      if (base === null) {
-        return;
-      }
-      try {
-        settingsBase.current = await updateSettings({
-          ...base,
-          video: {
-            volume: next.volume,
-            muted: next.muted,
-            playback_rate: next.playbackRate,
-            captions: next.captions,
-          },
-        });
-      } catch {
-        // 保存に失敗しても、いまの再生には使い続ける。
-      }
-    });
-  }, []);
+  // 音量・ミュート・再生速度・字幕の保存。
+  const saveSettings = useSaveVideoSettings(loaded?.settings ?? null);
+
+  // 上にレッスン検索の動画のモーダルが開いているか（ADR 0331）。
+  const { isOpen: covered } = useLessonModal();
 
   const chapters = known.chapters;
   const found = useMemo(
@@ -389,7 +341,7 @@ function VideoScreenBody({
           initialFrame={loaded?.initialFrame ?? 0}
           initialSettings={
             loaded === null
-              ? DEFAULT_SETTINGS
+              ? DEFAULT_VIDEO_SETTINGS
               : toVideoSettings(loaded.settings)
           }
           endAction={endAction}
@@ -409,6 +361,7 @@ function VideoScreenBody({
           }}
           onSettingsChange={saveSettings}
           onRetry={onRetry}
+          covered={covered}
         />
       </main>
       {chatOpen && (

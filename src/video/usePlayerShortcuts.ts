@@ -1,5 +1,7 @@
 // 動画画面のキーボードショートカット（documents/spec/screens/video-screen.md「キーボードショートカット」）。
 // Space で再生と一時停止、← / → で 5 秒戻る・進む。
+// レッスン検索の動画のモーダルを開いている間は、下の動画画面のプレーヤーには効かせない
+// （documents/spec/screens/lesson-search.md、ADR 0331）。呼び出し側が enabled で切る。
 import { useEffect, useRef } from "react";
 
 export type PlayerShortcutHandlers = {
@@ -21,16 +23,22 @@ function isTextInput(target: EventTarget | null): boolean {
   );
 }
 
-export function usePlayerShortcuts(handlers: PlayerShortcutHandlers): void {
-  // 毎回 window に付け直さないよう、最新の関数を ref に持つ。
+export function usePlayerShortcuts(
+  handlers: PlayerShortcutHandlers,
+  enabled = true,
+): void {
+  // 毎回 window に付け直さないよう、最新の関数と、効かせるかどうかを ref に持つ。
   const ref = useRef(handlers);
+  const enabledRef = useRef(enabled);
   useEffect(() => {
     ref.current = handlers;
+    enabledRef.current = enabled;
   });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
+        !enabledRef.current ||
         event.defaultPrevented ||
         event.ctrlKey ||
         event.metaKey ||
