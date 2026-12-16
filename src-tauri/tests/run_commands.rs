@@ -2,6 +2,7 @@
 //! （spec/architecture/commands/run.md、spec/exercise-runner/run.md、spec/exercise-runner/attempt-log.md）を、
 //! モックの実行環境と、実物の `cargo`（このテストを動かしている cargo）で確かめる。
 
+mod app_log;
 mod common;
 #[path = "fake_tools/cargo_behavior.rs"]
 mod fake_cargo;
@@ -10,6 +11,7 @@ mod fake_rust;
 #[cfg(target_os = "macos")]
 #[path = "fake_tools/offline_cargo.rs"]
 mod offline_cargo;
+mod runner_log;
 
 use std::{
     collections::BTreeMap,
@@ -1065,6 +1067,192 @@ fn test_mode_runs_unit_integration_and_doc_tests_without_stopping_at_a_failure()
     assert_eq!(events[0].mode, progrust_lib::attempts::RunMode::Test);
     assert_eq!(events[0].result.stdin, "");
     assert_eq!(events[0].result.exit_code, Some(101));
+}
+
+// ---- アプリのログ（spec/non-functional/logging.md） ----
+
+impl Fixture {
+    /// アプリのログを始める。返すのはログのディレクトリ。
+    fn start_log(&self) -> PathBuf {
+        app_log::start(self.app.handle(), self.data.path())
+    }
+}
+
+/// レッスン [`LESSON`] の Rust の演習の、`runner` の領域の開始と終了の行（かかった時間を除く）。
+fn logged_run(what: &str, request_id: &str, level: &str, result: &str) -> [String; 2] {
+    let context = format!("request_id: {request_id}, lesson_id: {LESSON}, 言語: rust");
+    [
+        format!("INFO runner {what}を開始した（{context}）"),
+        format!("{level} runner {what}が終わった（{context}, 結果: {result}）"),
+    ]
+}
+
+#[test]
+fn runs_and_test_runs_are_logged_with_the_lesson_language_kind_status_and_time() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+    fx.run_code("r1", "main", &[("src/main.rs", HELLO)])
+        .unwrap();
+    assert_eq!(fx.wait_finished("r1").status(), "success");
+    // run_finished を受け取った時点で、終了の行が書かれている。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_run("実行", "r1", "INFO", "success")
+    );
+
+    let failing_test = "fn main() {}\n\
+         #[test]\n\
+         fn fails() {\n\
+             assert_eq!(1 + 1, 3);\n\
+         }\n";
+    fx.run_code("r2", "test", &[("src/main.rs", failing_test)])
+        .unwrap();
+    assert_eq!(fx.wait_finished("r2").status(), "runtime_error");
+    let compile_error = "fn main() {\n    let x: i32 = \"a\";\n}\n";
+    fx.run_code("r3", "main", &[("src/main.rs", compile_error)])
+        .unwrap();
+    assert_eq!(fx.wait_finished("r3").status(), "compile_error");
+
+    assert_eq!(
+        runner_log::lines(&logs),
+        [
+            logged_run("実行", "r1", "INFO", "success"),
+            logged_run("テスト実行", "r2", "INFO", "runtime_error"),
+            logged_run("実行", "r3", "INFO", "compile_error"),
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn stopped_runs_are_logged_with_their_end() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+    fx.start_endless_run("r1");
+    // プログラムが動いている間は、開始の行だけがある。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_run("実行", "r1", "INFO", "stopped")[..1]
+    );
+    fx.invoke("stop_run", json!({ "request_id": "r1" }))
+        .unwrap();
+    assert_eq!(fx.wait_finished("r1").status(), "stopped");
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_run("実行", "r1", "INFO", "stopped")
+    );
+}
+
+#[test]
+fn runs_stopped_by_quitting_the_app_are_logged_with_their_end() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+    fx.start_endless_run("r1");
+    stop_runs_on_exit(fx.app.handle());
+    // run_finished を送らないので、要求が外れるのを待つ（終了の行は、外す前に書く）。
+    wait_until("実行が終わらない", || fx.runs().current().is_none());
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_run("実行", "r1", "INFO", "stopped（アプリの終了で止めた）")
+    );
+}
+
+#[test]
+fn failures_on_the_app_side_are_logged_with_the_error_code() {
+    // 同梱の Cargo.lock が無いので、project/ を組み立てられない。
+    let empty_runner = tempfile::tempdir().unwrap();
+    let fx = Fixture::with_runner(
+        RunLimits::default(),
+        Some(real_cargo()),
+        RunnerDir::new(empty_runner.path()),
+    );
+    let logs = fx.start_log();
+    fx.run_code("r1", "main", &[("src/main.rs", HELLO)])
+        .unwrap();
+    let finished = fx.wait_finished("r1");
+    assert_eq!(finished.payload["error"]["code"], "io_error");
+    // エラーの code だけを書き、message・detail（パスなど）は書かない。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_run("実行", "r1", "ERROR", "error（code: io_error）")
+    );
+    let message = finished.payload["error"]["message"].as_str().unwrap();
+    assert!(!app_log::text(&logs).contains(message));
+}
+
+#[test]
+fn requests_refused_before_starting_are_not_logged() {
+    let fx = Fixture::with(RunLimits::default(), None);
+    let logs = fx.start_log();
+    assert_eq!(
+        error_code(fx.run_code("r1", "main", &[("src/main.rs", HELLO)])),
+        "cargo_unavailable"
+    );
+    assert!(runner_log::lines(&logs).is_empty());
+}
+
+/// ログに書かれてはいけない目印。
+const MARKER: &str = "LOGMARK7f3a";
+
+#[test]
+fn the_log_has_no_code_stdin_build_output_or_program_output_of_runs() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+
+    // 1. 実行: コメント・文字列リテラル・標準入力・プログラムの出力（標準出力と標準エラー出力）に目印がある。
+    let program = format!(
+        "// {MARKER} コメント\n\
+         fn main() {{\n\
+             println!(\"{MARKER}-stdout\");\n\
+             let mut line = String::new();\n\
+             std::io::stdin().read_line(&mut line).unwrap();\n\
+             println!(\"got: {{}}\", line.trim_end());\n\
+             eprintln!(\"{MARKER}-stderr\");\n\
+         }}\n"
+    );
+    fx.run_code("r1", "main", &[("src/main.rs", &program)])
+        .unwrap();
+    let mut outputs = Vec::new();
+    fx.wait_started("r1", &mut outputs);
+    fx.invoke(
+        "send_stdin",
+        json!({ "request_id": "r1", "text": format!("{MARKER}-stdin\n") }),
+    )
+    .unwrap();
+    let run = fx.wait_finished("r1");
+    assert_eq!(run.status(), "success");
+    outputs.extend(run.outputs);
+    let stdout = text_of(&outputs, "stdout");
+    assert!(stdout.contains(&format!("got: {MARKER}-stdin")), "{stdout}");
+    assert!(text_of(&outputs, "stderr").contains(&format!("{MARKER}-stderr")));
+
+    // 2. コンパイルエラー: 診断が、目印のある行を引く。
+    let compile_error = format!("fn main() {{\n    let {MARKER}: i32 = \"{MARKER}\";\n}}\n");
+    fx.run_code("r2", "main", &[("src/main.rs", &compile_error)])
+        .unwrap();
+    let build = fx.wait_finished("r2");
+    assert_eq!(build.status(), "compile_error");
+    assert!(build.text("stderr").contains(MARKER));
+
+    // 3. テスト実行: 失敗するテストの assert のメッセージに目印がある。
+    let failing_test = format!(
+        "fn main() {{}}\n\
+         #[test]\n\
+         fn fails() {{\n\
+             assert_eq!(1 + 1, 3, \"{MARKER}-assert\");\n\
+         }}\n"
+    );
+    fx.run_code("r3", "test", &[("src/main.rs", &failing_test)])
+        .unwrap();
+    let test = fx.wait_finished("r3");
+    assert_eq!(test.status(), "runtime_error");
+    let console = test.text("stdout") + &test.text("stderr");
+    assert!(console.contains(&format!("{MARKER}-assert")), "{console}");
+
+    // 3 回の実行の開始と終了は書かれ、目印はどこにも無い。
+    assert_eq!(runner_log::lines(&logs).len(), 6);
+    let text = app_log::text(&logs);
+    assert!(!text.contains(MARKER), "目印がログにある:\n{text}");
 }
 
 // ---- 受け付ける前に断るもの ----

@@ -7,11 +7,15 @@
 //! - macOS のときだけ実行するテスト: 実物の `clang` でビルドし、メモリの検査つきで判定する提出
 //!   （spec/non-functional/testing.md「CI」）。
 
+#[cfg(target_os = "macos")]
+mod app_log;
 mod common;
 #[path = "fake_tools/cargo_behavior.rs"]
 mod fake_cargo;
 #[path = "fake_tools/rust.rs"]
 mod fake_rust;
+#[cfg(target_os = "macos")]
+mod runner_log;
 
 use std::{
     collections::BTreeMap,
@@ -865,6 +869,66 @@ mod macos {
             stderr,
             format!("{expected_report}解放されていない領域が 1 件あります（合計 4 バイト）。\n")
         );
+    }
+
+    /// ログに書かれてはいけない目印。
+    const MARKER: &str = "LOGMARKc4d1";
+
+    /// C の演習の提出は、言語を `c` として開始と終了が `runner` の領域に書かれる。学習者のコード、プログラムの出力、
+    /// 判定結果の `detail`、メモリの検査の報告（目印の名前の配列のあふれ）は書かれない（spec/non-functional/logging.md）。
+    #[test]
+    fn submits_are_logged_as_c_without_code_output_details_or_memory_reports() {
+        let fx = fixture();
+        let logs = app_log::start(fx.app.handle(), fx.data.path());
+        // ゼロのときだけ、目印の名前の配列の後ろに書く（スタックのあふれ）。検査の報告に、配列の名前が出る。
+        let overflow = format!(
+            "#include <stdio.h>\n\
+             /* {MARKER} コメント */\n\
+             int main(void) {{\n\
+                 int n;\n\
+                 int {MARKER}[4] = {{0}};\n\
+                 if (scanf(\"%d\", &n) != 1) {{\n\
+                     return 1;\n\
+                 }}\n\
+                 int *q = {MARKER};\n\
+                 q[n == 0 ? 4 : 0] = n;\n\
+                 fprintf(stderr, \"{MARKER}-stderr\\n\");\n\
+                 printf(\"%d\\n\", n + {MARKER}[0] * 0);\n\
+                 return 0;\n\
+             }}\n"
+        );
+        fx.submit("s1", &[("main.c", &overflow)]).unwrap();
+        let judged = fx.wait_finished("s1");
+        let submit = judged.submit();
+        assert_eq!(submit["status"], "wrong", "{submit}");
+        let zero = &submit["cases"][2];
+        assert_eq!(zero["status"], "memory_error", "{submit}");
+        let report = zero["detail"]["report"].as_str().unwrap();
+        assert!(report.contains(MARKER), "{report}");
+
+        let compile_error = format!("int main(void) {{\n    return {MARKER} + \"{MARKER}\";\n}}\n");
+        fx.submit("s2", &[("main.c", &compile_error)]).unwrap();
+        let build = fx.wait_finished("s2");
+        assert_eq!(build.submit()["status"], "compile_error");
+        assert!(build.text("stderr").contains(MARKER));
+
+        let logged = |request_id: &str, result: &str| {
+            let context = format!("request_id: {request_id}, lesson_id: {C_LESSON}, 言語: c");
+            [
+                format!("INFO runner 提出を開始した（{context}）"),
+                format!("INFO runner 提出が終わった（{context}, 結果: {result}）"),
+            ]
+        };
+        assert_eq!(
+            runner_log::lines(&logs),
+            [
+                logged("s1", "wrong（3 件のうち 2 件が通過）"),
+                logged("s2", "compile_error"),
+            ]
+            .concat()
+        );
+        let text = app_log::text(&logs);
+        assert!(!text.contains(MARKER), "目印がログにある:\n{text}");
     }
 
     /// 検査なしのビルドに失敗した提出は、`compile_error` になり、ビルドの出力を送って記録する。

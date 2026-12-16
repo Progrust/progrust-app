@@ -25,12 +25,14 @@
 //!     （ADR 0324）。
 //! - アプリの側の失敗（教材・指示文・設定を読めない、判定のためにファイルを書けないなど）は、ふつうの失敗にする。
 //! - 時刻（`ready_at`）は、ジョブを実行する仕組みの時計（[`now`]）から得る。
+//! - 検証の 7・8 の判定（ビルドと実行）の開始と終了は、アプリのログの `runner` の領域に書く（[`judge_logged`]）。
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Runtime};
 
+use super::id::LESSON_ID_PREFIX;
 use super::input::{
     GenerationRulesDir, GenerationSources, ValidationResultItem, build_fix_input,
     build_generation_input, learning_state, render_validation_result,
@@ -38,21 +40,25 @@ use super::input::{
 use super::job::{GenerateStart, start_generate_job};
 use super::judge::{
     BuildValidation, BuildValidationRequest, STOP_POLL_INTERVAL, judge_generation_output,
+    validation_log_result, waits_for_preparation,
 };
 use super::meta::GenerationMeta;
 use super::output::{GenerationOutput, parse_generation_output};
 use super::validate::{ValidationContext, validate_generation_output};
 use crate::chat::PromptDir;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeOutcome, ClaudeRequest};
-use crate::content::{ContentDir, Element};
+use crate::commands::error::CommandError;
+use crate::content::{ContentDir, Element, Language};
 use crate::environment::preparation::restart_crate_preparation;
 use crate::environment::{CratesState, Environment};
 use crate::jobs::executor::{JobContext, JobHandler, JobOutcome, now};
 use crate::jobs::{Job, JobFailure};
+use crate::logging::{self, Area, Level};
 use crate::records::job::state;
 use crate::runner::RunnerDir;
 use crate::runner::build::BUILD_TIME_LIMIT;
 use crate::runner::judge::CaseLimits;
+use crate::runner::log::{finished_line, language_name, started_line};
 use crate::runner::project::read_allowed_crates;
 use crate::runner::submit::JudgeHooks;
 use crate::runner::workspace::WorkspaceDir;
@@ -139,6 +145,8 @@ struct ValidationInputs {
 
 /// 検証の 7・8 の判定に使う、ジョブの中で変わらないもの。初回準備の状態は、判定のたびに `environment` から読む。
 struct Judging<'a> {
+    /// 生成問題のレッスン ID（`gen-{generation_id}`）。アプリのログに書く。
+    lesson_id: String,
     cargo: &'a Path,
     workspace: &'a WorkspaceDir,
     runner: &'a RunnerDir,
@@ -211,6 +219,7 @@ impl GenerateJobHandler {
             module_files_completed: inputs.module_files_completed,
         };
         let judging = Judging {
+            lesson_id: format!("{LESSON_ID_PREFIX}{}", meta.generation_id),
             cargo: &cargo,
             workspace: &workspace,
             runner: &runner,
@@ -317,7 +326,7 @@ fn check_with_prepared_crates<R: Runtime>(
             build_time: BUILD_TIME_LIMIT,
             case_limits: CaseLimits::default(),
         };
-        match check_output(text, validation, &request, context)? {
+        match check_output(app, text, validation, &request, judging, context)? {
             Attempt::Checked(checked) => return Ok(checked),
             Attempt::CratesNotReady => {}
             Attempt::CratesUnavailable => {
@@ -354,10 +363,12 @@ fn wait_for_crates(environment: &Environment, context: &JobContext) -> Result<()
 
 /// AI の出力 `text` を 1 回検証する（spec/exercise-generation/output-and-validation.md「検証」）。1 で外れたら 2〜6 と 9 を、
 /// 2〜6 と 9 で外れたら 7・8 を行わない（前の段階が通らないと、後の段階を確かめられないか、ビルドできないため）。
-fn check_output(
+fn check_output<R: Runtime>(
+    app: &AppHandle<R>,
     text: &str,
     validation: &ValidationContext<'_>,
     request: &BuildValidationRequest<'_>,
+    judging: &Judging<'_>,
     context: &JobContext,
 ) -> Result<Attempt, JobOutcome> {
     let output = match parse_generation_output(text) {
@@ -373,7 +384,7 @@ fn check_output(
             failures.iter().map(ValidationResultItem::from).collect(),
         )));
     }
-    match judge_generation_output(&output, request, &StopHooks(context)) {
+    match judge_logged(app, &output, request, judging, context) {
         Ok(BuildValidation::Passed) => Ok(Attempt::Checked(Checked::Passed(Box::new(output)))),
         Ok(BuildValidation::Failed(failures)) => Ok(Attempt::Checked(Checked::Failed(
             failures.iter().map(ValidationResultItem::from).collect(),
@@ -389,6 +400,42 @@ fn check_output(
             None => format!("生成した問題を判定できません: {}", error.message),
         })),
     }
+}
+
+/// 検証の 7・8 の判定（[`judge_generation_output`]）をし、判定の開始と終了を、アプリのログの `runner` の領域に書く
+/// （spec/non-functional/logging.md「記録する内容」）。初回準備を待つために判定しない（ビルドしない）ときは、書かない。
+fn judge_logged<R: Runtime>(
+    app: &AppHandle<R>,
+    output: &GenerationOutput,
+    request: &BuildValidationRequest<'_>,
+    judging: &Judging<'_>,
+    context: &JobContext,
+) -> Result<BuildValidation, CommandError> {
+    if waits_for_preparation(output, request) {
+        return judge_generation_output(output, request, &StopHooks(context));
+    }
+    const WHAT: &str = "生成問題の検証の判定";
+    let log_context = format!(
+        "lesson_id: {}, 言語: {}",
+        judging.lesson_id,
+        language_name(Language::Rust)
+    );
+    logging::log(
+        app,
+        Level::Info,
+        Area::Runner,
+        &started_line(WHAT, &log_context),
+    );
+    let started = Instant::now();
+    let result = judge_generation_output(output, request, &StopHooks(context));
+    let (level, result_text) = validation_log_result(&result);
+    logging::log(
+        app,
+        level,
+        Area::Runner,
+        &finished_line(WHAT, &log_context, &result_text, started.elapsed()),
+    );
+    result
 }
 
 /// 検証に通った出力を保存し、`meta.json` を `ready` にする。止めると決めた後は、保存しない（ADR 0312）。

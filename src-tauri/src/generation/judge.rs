@@ -27,11 +27,13 @@ use crate::attempts::BuildOutput;
 use crate::attempts::output::attempt_stderr;
 use crate::commands::error::CommandError;
 use crate::content::ExerciseJudge;
+use crate::logging::Level;
 use crate::runner::RunnerDir;
 use crate::runner::build::{BuildHandle, BuildOutcome, BuildOutputKind, BuildOutputPiece};
 use crate::runner::judge::{
     CaseDetail, CaseLimits, CaseResult, CaseStatus, JudgeStatus, StdoutCase,
 };
+use crate::runner::log::error_result;
 use crate::runner::prepared::{LOST_CRATES_ERROR, mark_prepared_failed};
 use crate::runner::process::Stopper;
 use crate::runner::project::uses_allowed_crates;
@@ -213,7 +215,7 @@ pub fn judge_generation_output(
     request: &BuildValidationRequest<'_>,
     hooks: &(dyn JudgeHooks + Sync),
 ) -> Result<BuildValidation, CommandError> {
-    if uses_allowed_crates(&output.dependencies) && !request.crates_ready {
+    if waits_for_preparation(output, request) {
         return Ok(BuildValidation::CratesNotReady);
     }
     let judge = exercise_judge(output);
@@ -280,6 +282,60 @@ pub fn judge_generation_output(
     } else {
         BuildValidation::Failed(failures)
     })
+}
+
+/// 許可クレートを使う問題で、初回準備が済んでいないので、判定しない（ビルドもしない）か。
+/// [`judge_generation_output`] は、このとき [`BuildValidation::CratesNotReady`] を返す。
+pub fn waits_for_preparation(
+    output: &GenerationOutput,
+    request: &BuildValidationRequest<'_>,
+) -> bool {
+    uses_allowed_crates(&output.dependencies) && !request.crates_ready
+}
+
+/// 判定の結果を、アプリのログの終了の行のレベルと結果の欄にする（spec/non-functional/logging.md「記録する内容」）。
+///
+/// 結果の欄は、`passed`（検証に通った）・`failed`（外れた項目がある）・`stopped`・`crates_unavailable`・
+/// `error（code: …）` のどれかにする（判定しなかった `crates_not_ready` は、呼ぶ側が書かないが、書くなら
+/// `crates_not_ready` にする）。`passed`・`failed` には、模範解答と初期コードの判定の状態（`passed`・`wrong`・
+/// `compile_error`。`wrong` の模範解答は件数も）を添える。ビルドの出力、テストケースの名前と詳細、外れた項目の説明の文は
+/// 書かない（AI が書いたコードや値を含むため）。
+pub fn validation_log_result(result: &Result<BuildValidation, CommandError>) -> (Level, String) {
+    let failures = match result {
+        Ok(BuildValidation::Passed) => &[][..],
+        Ok(BuildValidation::Failed(failures)) => failures.as_slice(),
+        Ok(BuildValidation::Stopped) => return (Level::Info, "stopped".into()),
+        Ok(BuildValidation::CratesUnavailable) => {
+            return (Level::Warn, "crates_unavailable".into());
+        }
+        Ok(BuildValidation::CratesNotReady) => return (Level::Info, "crates_not_ready".into()),
+        Err(error) => return (Level::Error, error_result(error)),
+    };
+    let mut solution = "passed".to_string();
+    let mut starter = "wrong".to_string();
+    for failure in failures {
+        match failure {
+            BuildValidationFailure::SolutionCompileError { .. } => {
+                solution = "compile_error".into();
+            }
+            BuildValidationFailure::SolutionWrong { passed, total, .. } => {
+                solution = format!("wrong（{total} 件のうち {passed} 件が通過）");
+            }
+            BuildValidationFailure::StarterPassed => starter = "passed".into(),
+            BuildValidationFailure::StarterCompileError { .. } => {
+                starter = "compile_error".into();
+            }
+        }
+    }
+    let outcome = if failures.is_empty() {
+        "passed"
+    } else {
+        "failed"
+    };
+    (
+        Level::Info,
+        format!("{outcome}, 模範解答: {solution}, 初期コード: {starter}"),
+    )
 }
 
 /// 出力の `judge`（と `case_labels`）を、判定の手順が使う形にする。
@@ -564,6 +620,73 @@ mod tests {
             (8, FileSet::Starter)
         );
         assert_eq!((starter.item(), starter.files()), (8, FileSet::Starter));
+    }
+
+    /// アプリのログの結果の欄は、状態の名前と件数だけで、ビルドの出力やテストケースの名前・詳細を含まない。
+    #[test]
+    fn the_log_result_has_only_the_statuses_and_counts() {
+        use crate::commands::error::ErrorCode;
+
+        let log = |result: Result<BuildValidation, CommandError>| validation_log_result(&result);
+        assert_eq!(
+            log(Ok(BuildValidation::Passed)),
+            (
+                Level::Info,
+                "passed, 模範解答: passed, 初期コード: wrong".into()
+            )
+        );
+        let failures = vec![
+            BuildValidationFailure::SolutionWrong {
+                passed: 1,
+                total: 3,
+                failed: vec![case(
+                    "MARKER_CASE",
+                    CaseStatus::Fail,
+                    Some(CaseDetail::Stderr("MARKER_DETAIL".into())),
+                )],
+            },
+            BuildValidationFailure::StarterCompileError {
+                build_output: "MARKER_BUILD".into(),
+            },
+        ];
+        assert_eq!(
+            log(Ok(BuildValidation::Failed(failures))),
+            (
+                Level::Info,
+                "failed, 模範解答: wrong（3 件のうち 1 件が通過）, 初期コード: compile_error"
+                    .into()
+            )
+        );
+        let failures = vec![
+            BuildValidationFailure::SolutionCompileError {
+                build_output: "MARKER_BUILD".into(),
+            },
+            BuildValidationFailure::StarterPassed,
+        ];
+        assert_eq!(
+            log(Ok(BuildValidation::Failed(failures))),
+            (
+                Level::Info,
+                "failed, 模範解答: compile_error, 初期コード: passed".into()
+            )
+        );
+        assert_eq!(
+            log(Ok(BuildValidation::Stopped)),
+            (Level::Info, "stopped".into())
+        );
+        assert_eq!(
+            log(Ok(BuildValidation::CratesUnavailable)),
+            (Level::Warn, "crates_unavailable".into())
+        );
+        let error = CommandError {
+            code: ErrorCode::IoError,
+            message: "MARKER_MESSAGE".into(),
+            detail: Some("MARKER_DETAIL".into()),
+        };
+        assert_eq!(
+            log(Err(error)),
+            (Level::Error, "error（code: io_error）".into())
+        );
     }
 
     #[test]

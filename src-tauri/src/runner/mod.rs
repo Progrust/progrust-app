@@ -26,6 +26,7 @@
 //!   1 回動かす部品は [`preparation`]。
 //! - 教材チェックツールが使う、判定だけを行うコマンドラインのプログラム（`src/bin/progrust-judge.rs`）の中身は
 //!   [`lesson_judge`]（ADR 0208）。
+//! - 実行・テスト実行・提出と、生成問題の検証の判定の、開始・終了の行（アプリのログの `runner` の領域）は [`log`]。
 
 pub mod build;
 pub mod c_build;
@@ -37,6 +38,7 @@ pub mod judge;
 pub mod judge_test;
 pub mod leak_check;
 pub mod lesson_judge;
+pub mod log;
 pub mod lost_crates;
 pub mod preparation;
 pub mod prepared;

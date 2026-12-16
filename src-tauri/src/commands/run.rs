@@ -19,6 +19,7 @@ use crate::attempts::{RunMode, RunRecord, SessionKind, SubmitRecord};
 use crate::content::{ContentDir, Language, LessonSource, has_exercise, lesson_source};
 use crate::environment::Environment;
 use crate::environment::preparation::restart_crate_preparation;
+use crate::logging::{self, Area, Level};
 use crate::progress::LessonProgress;
 use crate::runner::RunnerDir;
 use crate::runner::run::{
@@ -263,6 +264,7 @@ pub fn stop_runs_on_exit<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// イベントを、アプリのウィンドウに `emit` で送る。試行ログと進捗は、アプリの状態の [`AppDataDir`] に書く。
+/// 開始・終了の行は、アプリのログの `runner` の領域に書く。
 /// ビルドの失敗が初回準備のやり直しが要る失敗に当てはまったときは、`prepared.json` を `failed` にして初回準備を始める。
 struct AppEvents<R: Runtime>(AppHandle<R>);
 
@@ -320,5 +322,9 @@ impl<R: Runtime> RunEvents for AppEvents<R> {
 
     fn crates_lost(&self) {
         restart_crate_preparation(&self.0);
+    }
+
+    fn log(&self, level: Level, message: &str) {
+        logging::log(&self.0, level, Area::Runner, message);
     }
 }

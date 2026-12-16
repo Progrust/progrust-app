@@ -12,6 +12,8 @@
 //! - イベントの送り先と試行ログ・進捗の書き込み先は [`RunEvents`] で受け取る。アプリでは Tauri の `emit` で送り、
 //!   学習者データのディレクトリに書く。提出のタスク（[`super::submit`]）も、同じものを使う。
 //! - アプリの終了で止めたときは、試行ログに追記せず、`run_finished` も送らない。
+//! - 実行・テスト実行の開始と終了（結果の状態、かかった時間）は、アプリのログの `runner` の領域に書く
+//!   （[`super::log`]、[`RunEvents::log`]）。終了の行は、`run_finished` を送る前に書き、アプリの終了で止めたときも書く。
 //! - ビルドの失敗が、初回準備のやり直しが要る失敗（[`super::lost_crates`]）に当てはまったときは、ビルドの出力を送らずに
 //!   捨て、`run_output` の `system` で [`CRATES_LOST_MESSAGE`] を送り、初回準備を始め（[`RunEvents::crates_lost`]）、
 //!   結果を `crates_unavailable` にする。試行ログには追記しない。初回準備が終わっても、自動ではやり直さない。
@@ -27,6 +29,7 @@ use super::RunnerDir;
 use super::build::{
     BuildCommand, BuildOutcome, BuildOutputKind, BuildSpec, BuildStatus, start_build,
 };
+use super::log::{RunLog, error_result, serde_name};
 use super::process::{
     self, Limits, OutputChunk, OutputLimit, OutputStream, ProcessSpec, StdinMode, Termination,
     TimeoutOutput,
@@ -37,6 +40,8 @@ use super::submit::{SubmitJudgement, SubmitProgress};
 use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::attempts::{BuildOutput, RunMode, RunRecord, RunStatus, SessionKind, SubmitRecord};
 use crate::commands::error::{CommandError, ErrorCode};
+use crate::content::Language;
+use crate::logging::Level;
 use crate::progress::{LessonProgress, now_string};
 #[cfg(doc)]
 use crate::storage::AppDataDir;
@@ -176,6 +181,9 @@ pub trait RunEvents: Send + Sync + 'static {
     /// 初回準備を始める（spec/exercise-runner/crates-and-workspace.md「初回準備のやり直しが要る失敗」）。
     /// `run_finished` を送る前に呼ぶ。
     fn crates_lost(&self);
+    /// アプリのログの `runner` の領域に、レベル `level` の 1 行を書く（[`super::log`]）。`message` に、学習者のコードと
+    /// それを含みうる出力を入れない（spec/non-functional/logging.md「記録しない内容」）。
+    fn log(&self, level: Level, message: &str);
 }
 
 /// ビルドの失敗が、初回準備のやり直しが要る失敗に当てはまったときに、`run_output` の `system` で送る知らせ。
@@ -262,6 +270,16 @@ pub enum RunToolchain {
     },
 }
 
+impl RunToolchain {
+    /// 演習の言語。
+    pub fn language(&self) -> Language {
+        match self {
+            Self::Cargo { .. } => Language::Rust,
+            Self::Clang { .. } => Language::C,
+        }
+    }
+}
+
 /// 結果の状態が決まった実行。
 pub(super) struct Outcome {
     pub(super) status: RunResultStatus,
@@ -300,7 +318,29 @@ impl Outcome {
 
 /// 実行・テスト実行を最後まで行う。終わったら、試行ログに追記し、要求を外してから `run_finished` を送る。
 pub fn execute(job: RunJob, events: Arc<dyn RunEvents>) {
+    let what = match job.mode {
+        RunMode::Main => "実行",
+        RunMode::Test => "テスト実行",
+    };
+    let log = RunLog::start(events.as_ref(), what, &job.active, job.toolchain.language());
     let result = run_steps(&job, &events);
+    // 終了の行は、要求を外して run_finished を送る前に書く。アプリの終了で止めたときも書く。
+    let (level, result_text) = match &result {
+        Ok(outcome) => (
+            match outcome.status {
+                RunResultStatus::CratesUnavailable => Level::Warn,
+                _ => Level::Info,
+            },
+            serde_name(&outcome.status),
+        ),
+        Err(error) => (Level::Error, error_result(error)),
+    };
+    log.finish(
+        events.as_ref(),
+        level,
+        &result_text,
+        job.active.stopped_for_app_exit(),
+    );
     let finished_at = now_string();
     let request_id = job.active.request_id().to_string();
     let lesson_id = job.active.lesson_id().to_string();

@@ -2,6 +2,7 @@
 //! （spec/architecture/commands/run.md、spec/exercise-runner/submit.md、spec/exercise-runner/attempt-log.md、
 //! spec/lesson-flow/completion.md）を、モックの実行環境と、実物の `cargo`（このテストを動かしている cargo）で確かめる。
 
+mod app_log;
 mod common;
 #[cfg(target_os = "macos")]
 #[path = "fake_tools/cargo_behavior.rs"]
@@ -12,6 +13,7 @@ mod fake_rust;
 #[cfg(target_os = "macos")]
 #[path = "fake_tools/offline_cargo.rs"]
 mod offline_cargo;
+mod runner_log;
 
 use std::{
     collections::BTreeMap,
@@ -254,15 +256,19 @@ impl Fixture {
     }
 
     fn with(tools: Option<RustTools>) -> Self {
+        Self::with_runner(
+            tools,
+            RunnerDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../runner")),
+        )
+    }
+
+    fn with_runner(tools: Option<RustTools>, runner: RunnerDir) -> Self {
         let content = make_content();
         let data = tempfile::tempdir().unwrap();
         let (app, window) = app();
         app.manage(ContentDir::new(content.path()));
         app.manage(AppDataDir::new(data.path()));
-        app.manage(RunnerDir::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../runner"
-        )));
+        app.manage(runner);
         app.manage(Environment::detected(DetectedTools {
             cargo: tools,
             claude: None,
@@ -918,6 +924,190 @@ fn a_running_submit_makes_runs_and_submits_busy_and_takes_no_stdin() {
     // 止めずに待てば、判定を終えて正解になる。
     let finished = fx.wait_finished(&id);
     assert_eq!(finished.submit()["status"], "passed");
+}
+
+// ---- アプリのログ（spec/non-functional/logging.md） ----
+
+impl Fixture {
+    /// アプリのログを始める。返すのはログのディレクトリ。
+    fn start_log(&self) -> PathBuf {
+        app_log::start(self.app.handle(), self.data.path())
+    }
+}
+
+/// Rust の演習の提出の、`runner` の領域の開始と終了の行（かかった時間を除く）。
+fn logged_submit(lesson_id: &str, name: &str, level: &str, result: &str) -> [String; 2] {
+    let context = format!(
+        "request_id: {}, lesson_id: {lesson_id}, 言語: rust",
+        request_id(lesson_id, name)
+    );
+    [
+        format!("INFO runner 提出を開始した（{context}）"),
+        format!("{level} runner 提出が終わった（{context}, 結果: {result}）"),
+    ]
+}
+
+#[test]
+fn submits_are_logged_with_the_lesson_language_status_counts_and_time() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+    fx.submit(STDOUT_LESSON, "s1", &[("src/main.rs", SUM)])
+        .unwrap();
+    let passed = fx.wait_finished(&request_id(STDOUT_LESSON, "s1"));
+    assert_eq!(passed.submit()["status"], "passed");
+    // run_finished を受け取った時点で、終了の行が書かれている。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_submit(
+            STDOUT_LESSON,
+            "s1",
+            "INFO",
+            "passed（2 件のうち 2 件が通過）"
+        )
+    );
+
+    let wrong_add = "fn add(a: i32, b: i32) -> i32 {\n    a.abs() + b.abs()\n}\n\nfn main() {}\n";
+    fx.submit(TEST_LESSON, "s2", &[("src/main.rs", wrong_add)])
+        .unwrap();
+    let wrong = fx.wait_finished(&request_id(TEST_LESSON, "s2"));
+    assert_eq!(wrong.submit()["status"], "wrong");
+    fx.submit(
+        STDOUT_LESSON,
+        "s3",
+        &[("src/main.rs", "fn main() {\n    x\n}\n")],
+    )
+    .unwrap();
+    let compile_error = fx.wait_finished(&request_id(STDOUT_LESSON, "s3"));
+    assert_eq!(compile_error.submit()["status"], "compile_error");
+
+    assert_eq!(
+        runner_log::lines(&logs),
+        [
+            logged_submit(
+                STDOUT_LESSON,
+                "s1",
+                "INFO",
+                "passed（2 件のうち 2 件が通過）"
+            ),
+            logged_submit(TEST_LESSON, "s2", "INFO", "wrong（2 件のうち 1 件が通過）"),
+            logged_submit(STDOUT_LESSON, "s3", "INFO", "compile_error"),
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn stopped_submits_are_logged_with_their_end() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+    let id = request_id(STDOUT_LESSON, "s1");
+    fx.submit(STDOUT_LESSON, "s1", &[("src/main.rs", SLOW_SUM)])
+        .unwrap();
+    fx.wait_judging(&id);
+    fx.invoke("stop_run", json!({ "request_id": id })).unwrap();
+    assert_eq!(fx.wait_finished(&id).submit()["status"], "stopped");
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_submit(STDOUT_LESSON, "s1", "INFO", "stopped")
+    );
+}
+
+#[test]
+fn submits_failing_on_the_app_side_are_logged_with_the_error_code() {
+    // 同梱の Cargo.lock が無いので、project/ を組み立てられない。
+    let empty_runner = tempfile::tempdir().unwrap();
+    let fx = Fixture::with_runner(Some(real_cargo()), RunnerDir::new(empty_runner.path()));
+    let logs = fx.start_log();
+    fx.submit(STDOUT_LESSON, "s1", &[("src/main.rs", SUM)])
+        .unwrap();
+    let finished = fx.wait_finished(&request_id(STDOUT_LESSON, "s1"));
+    assert_eq!(finished.payload["error"]["code"], "io_error");
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_submit(STDOUT_LESSON, "s1", "ERROR", "error（code: io_error）")
+    );
+}
+
+/// ログに書かれてはいけない目印。
+const MARKER: &str = "LOGMARK9b2e";
+
+#[test]
+fn the_log_has_no_code_build_output_program_output_or_case_details_of_submits() {
+    let fx = Fixture::new();
+    let logs = fx.start_log();
+
+    // 1. stdout 方式で不正解: コメント・文字列リテラル・プログラムの出力（標準出力と標準エラー出力）に目印がある。
+    //    判定結果の detail（実際の出力）に、目印が入る。
+    let wrong = format!(
+        "// {MARKER} コメント\n\
+         fn main() {{\n\
+             eprintln!(\"{MARKER}-stderr\");\n\
+             println!(\"{MARKER}-stdout\");\n\
+         }}\n"
+    );
+    fx.submit(STDOUT_LESSON, "s1", &[("src/main.rs", &wrong)])
+        .unwrap();
+    let judged = fx.wait_finished(&request_id(STDOUT_LESSON, "s1"));
+    assert_eq!(judged.submit()["status"], "wrong");
+    assert!(
+        judged.submit().to_string().contains(MARKER),
+        "{}",
+        judged.payload
+    );
+
+    // 2. 実行時エラー: panic のメッセージ（標準エラー出力の先頭が detail に入る）に目印がある。
+    let panics = format!("fn main() {{\n    panic!(\"{MARKER}-panic\");\n}}\n");
+    fx.submit(STDOUT_LESSON, "s2", &[("src/main.rs", &panics)])
+        .unwrap();
+    let panicked = fx.wait_finished(&request_id(STDOUT_LESSON, "s2"));
+    assert_eq!(panicked.submit()["status"], "wrong");
+    assert!(
+        panicked
+            .submit()
+            .to_string()
+            .contains(&format!("{MARKER}-panic")),
+        "{}",
+        panicked.payload
+    );
+
+    // 3. コンパイルエラー: 診断が、目印のある行を引く。
+    let compile_error = format!("fn main() {{\n    let {MARKER}: i32 = \"{MARKER}\";\n}}\n");
+    fx.submit(STDOUT_LESSON, "s3", &[("src/main.rs", &compile_error)])
+        .unwrap();
+    let build = fx.wait_finished(&request_id(STDOUT_LESSON, "s3"));
+    assert_eq!(build.submit()["status"], "compile_error");
+    assert!(build.text("stderr").contains(MARKER));
+
+    // 4. 学習者が書いたテストが、目印のある assert のメッセージで失敗する（判定結果には、失敗したテストの名前が入る）。
+    let failing_learner_test = format!(
+        "fn add(a: i32, b: i32) -> i32 {{\n    a + b\n}}\n\nfn main() {{}}\n\n\
+         #[cfg(test)]\n\
+         mod tests {{\n\
+             use super::*;\n\
+             #[test]\n\
+             fn mine() {{\n\
+                 assert_eq!(add(1, 1), 3, \"{MARKER}-assert\");\n\
+             }}\n\
+         }}\n"
+    );
+    fx.submit(
+        LEARNER_TESTS_LESSON,
+        "s4",
+        &[("src/main.rs", &failing_learner_test)],
+    )
+    .unwrap();
+    let learner = fx.wait_finished(&request_id(LEARNER_TESTS_LESSON, "s4"));
+    assert_eq!(learner.submit()["status"], "wrong");
+    assert!(
+        learner.submit().to_string().contains("tests::mine"),
+        "{}",
+        learner.payload
+    );
+
+    // 4 回の提出の開始と終了は書かれ、目印はどこにも無い。
+    assert_eq!(runner_log::lines(&logs).len(), 8);
+    let text = app_log::text(&logs);
+    assert!(!text.contains(MARKER), "目印がログにある:\n{text}");
 }
 
 // ---- 受け付ける前に断るもの ----

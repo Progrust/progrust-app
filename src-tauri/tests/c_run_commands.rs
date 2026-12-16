@@ -5,11 +5,15 @@
 //!   初回準備の状態に左右されないこと。ビルドは偽の `clang` で行う（偽の `clang` はビルドに失敗する）。
 //! - macOS のときだけ実行するテスト: 実物の `clang` でビルドして動かす実行（spec/non-functional/testing.md「CI」）。
 
+#[cfg(target_os = "macos")]
+mod app_log;
 mod common;
 #[path = "fake_tools/cargo_behavior.rs"]
 mod fake_cargo;
 #[path = "fake_tools/rust.rs"]
 mod fake_rust;
+#[cfg(target_os = "macos")]
+mod runner_log;
 
 use std::{
     collections::BTreeMap,
@@ -761,6 +765,69 @@ mod macos {
         let recorded = event["result"]["stderr"].as_str().unwrap();
         assert!(recorded.contains("undefined_name"), "{recorded}");
         assert!(!recorded.contains('\u{1b}'), "{recorded}");
+    }
+
+    /// ログに書かれてはいけない目印。
+    const MARKER: &str = "LOGMARK5d8c";
+
+    /// C の演習の実行は、言語を `c` として開始と終了が `runner` の領域に書かれる。学習者のコード（コメント・文字列
+    /// リテラル）、標準入力、プログラムの出力、`clang` の診断は書かれない（spec/non-functional/logging.md）。
+    #[test]
+    fn runs_are_logged_as_c_without_code_stdin_build_output_or_program_output() {
+        let fx = fixture();
+        let logs = app_log::start(fx.app.handle(), fx.data.path());
+
+        let program = format!(
+            "#include <stdio.h>\n\
+             /* {MARKER} コメント */\n\
+             int main(void) {{\n\
+                 char line[64];\n\
+                 printf(\"{MARKER}-stdout\\n\");\n\
+                 fflush(stdout);\n\
+                 if (fgets(line, sizeof line, stdin) == NULL) {{\n\
+                     return 1;\n\
+                 }}\n\
+                 printf(\"got: %s\", line);\n\
+                 fprintf(stderr, \"{MARKER}-stderr\\n\");\n\
+                 return 0;\n\
+             }}\n"
+        );
+        fx.run_code("r1", "main", &[("main.c", &program)]).unwrap();
+        let outputs = wait_started(&fx, "r1");
+        fx.invoke(
+            "send_stdin",
+            json!({ "request_id": "r1", "text": format!("{MARKER}-stdin\n") }),
+        )
+        .unwrap();
+        let run = fx.wait_finished_after("r1", outputs);
+        assert_eq!(run.status(), "success");
+        assert!(
+            run.text("stdout").contains(&format!("got: {MARKER}-stdin")),
+            "{}",
+            run.text("stdout")
+        );
+        assert!(run.text("stderr").contains(&format!("{MARKER}-stderr")));
+
+        let compile_error = format!("int main(void) {{\n    return {MARKER} + \"{MARKER}\";\n}}\n");
+        fx.run_code("r2", "main", &[("main.c", &compile_error)])
+            .unwrap();
+        let build = fx.wait_finished("r2");
+        assert_eq!(build.status(), "compile_error");
+        assert!(build.text("stderr").contains(MARKER));
+
+        let logged = |request_id: &str, result: &str| {
+            let context = format!("request_id: {request_id}, lesson_id: {C_LESSON}, 言語: c");
+            [
+                format!("INFO runner 実行を開始した（{context}）"),
+                format!("INFO runner 実行が終わった（{context}, 結果: {result}）"),
+            ]
+        };
+        assert_eq!(
+            runner_log::lines(&logs),
+            [logged("r1", "success"), logged("r2", "compile_error")].concat()
+        );
+        let text = app_log::text(&logs);
+        assert!(!text.contains(MARKER), "目印がログにある:\n{text}");
     }
 
     #[test]

@@ -10,6 +10,8 @@
 //! - 判定の進み具合は、段階が変わったとき（`build` → `judge`）と、テストケースが 1 件終わるたびに `submit_progress` で送る。
 //! - 止める操作（`stop_run`）で止めた提出は `stopped` にし、試行ログに追記せず、レッスンを完了にしない。アプリの終了で
 //!   止めたときは、`run_finished` も送らない（spec/exercise-runner/submit.md「途中で止めた提出」）。
+//! - 提出の開始と終了（判定結果の状態と件数、かかった時間）は、アプリのログの `runner` の領域に書く（[`super::log`]）。
+//!   終了の行は、`run_finished` を送る前に書き、アプリの終了で止めたときも書く。
 //! - ビルドの失敗が、初回準備のやり直しが要る失敗（[`super::lost_crates`]）に当てはまったときは、ビルドの出力を送らずに
 //!   捨て、`run_output` の `system` で「外部クレートを準備し直しています」を送り、初回準備を始め
 //!   （[`RunEvents::crates_lost`]）、判定結果を `crates_unavailable` にする。試行ログには追記せず、レッスンを完了にしない
@@ -45,6 +47,7 @@ use super::judge_test::{
     LearnerTestsSpec, TestJudgeSpec, TestLimits, add_hidden_test_error_hint, embed_hidden_tests,
     hidden_test_executable, judge_tests,
 };
+use super::log::{RunLog, error_result, serde_name};
 use super::process::Stopper;
 use super::project::{assemble_project, build_env, uses_allowed_crates};
 use super::run::{
@@ -56,6 +59,7 @@ use super::workspace::{ProjectPlace, WorkspaceDir};
 use crate::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatus};
 use crate::commands::error::{CommandError, ErrorCode};
 use crate::content::ExerciseJudge;
+use crate::logging::Level;
 use crate::progress::now_string;
 
 /// 判定の進み具合を送るイベントの名前。
@@ -212,7 +216,39 @@ impl Outcome {
 
 /// 提出を最後まで行う。終わったら、試行ログに追記し、正解ならレッスンを完了にし、要求を外してから `run_finished` を送る。
 pub fn execute(job: SubmitJob, events: Arc<dyn RunEvents>) {
+    let log = RunLog::start(
+        events.as_ref(),
+        "提出",
+        &job.active,
+        job.toolchain.language(),
+    );
     let result = submit_steps(&job, events.as_ref());
+    // 終了の行は、要求を外して run_finished を送る前に書く。アプリの終了で止めたときも書く。判定結果の `cases`
+    // （`detail` を含む）は書かず、状態と件数だけを書く。
+    let (level, result_text) = match &result {
+        Ok(outcome) => {
+            let judgement = &outcome.judgement;
+            let status = serde_name(&judgement.status);
+            match judgement.status {
+                SubmitResultStatus::CratesUnavailable => (Level::Warn, status),
+                SubmitResultStatus::Passed | SubmitResultStatus::Wrong => (
+                    Level::Info,
+                    format!(
+                        "{status}（{} 件のうち {} 件が通過）",
+                        judgement.total, judgement.passed
+                    ),
+                ),
+                _ => (Level::Info, status),
+            }
+        }
+        Err(error) => (Level::Error, error_result(error)),
+    };
+    log.finish(
+        events.as_ref(),
+        level,
+        &result_text,
+        job.active.stopped_for_app_exit(),
+    );
     let finished_at = now_string();
     let request_id = job.active.request_id().to_string();
     let lesson_id = job.active.lesson_id().to_string();
