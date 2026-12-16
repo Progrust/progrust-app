@@ -41,6 +41,7 @@ import { lessonRoute, nextLesson } from "../lessons/nextLesson";
 import { Markdown } from "../markdown/Markdown";
 import { useNavigation } from "../router";
 import type { Route } from "../router";
+import { useLessonModal } from "../search/lessonModalContext";
 import { useDraftSaveTrigger } from "./draftSave";
 import { ExerciseConsole } from "./ExerciseConsole";
 import { exerciseLinks } from "./exerciseLinks";
@@ -538,8 +539,13 @@ function ExerciseWorkspace({
   // キーボードショートカット。押したときの処理は、コンソールの部品（ExerciseConsole）が差し込む。
   const shortcutRef = useRef<((action: ShortcutAction) => void) | null>(null);
   // モーダルを開いている間は、ショートカットを効かせない。キーはモーダルの中の操作に渡す（ADR 0231）。
+  // 上に開いたレッスン検索の動画のモーダルも同じ（ADR 0331）。
+  const { isOpen: lessonModalOpen } = useLessonModal();
   const modalOpen =
-    (passed !== null && passOpen) || prevCodeOpen || resetState !== "closed";
+    (passed !== null && passOpen) ||
+    prevCodeOpen ||
+    resetState !== "closed" ||
+    lessonModalOpen;
   const modalOpenRef = useRef(modalOpen);
   useEffect(() => {
     modalOpenRef.current = modalOpen;

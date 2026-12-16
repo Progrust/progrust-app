@@ -7,7 +7,7 @@
 import { Player, type PlayerRef } from "@remotion/player";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, Ref } from "react";
 import type { LessonKind } from "../commands/content";
 import { Captions } from "./Captions";
 import { LessonVideo, type LessonVideoProps } from "./LessonVideo";
@@ -57,6 +57,12 @@ export type VideoPlayerProps = {
   onSettingsChange?: (settings: VideoSettings) => void;
   // 「もう一度読み込む」が押された。
   onRetry: () => void;
+  // 上にレッスン検索の動画のモーダルが開いている。開いたら再生中の動画を一時停止し、
+  // 開いている間はキーボードショートカットを効かせない。閉じても再生は再開しない
+  // （documents/spec/screens/lesson-search.md、ADR 0331）。
+  covered?: boolean;
+  // 再生のボタン。フォーカスを移すために使う（レッスン検索の動画のモーダル）。
+  playButtonRef?: Ref<HTMLButtonElement>;
 };
 
 // 呼び出し側の関数のうち、最新のものを ref に持つ。
@@ -95,6 +101,8 @@ export function VideoPlayer({
   onEnd,
   onSettingsChange,
   onRetry,
+  covered = false,
+  playButtonRef,
 }: VideoPlayerProps) {
   // 設定は、読み込みの前後で変わらないよう、ここで持つ。
   const [settings, setSettings] = useState(initialSettings);
@@ -139,6 +147,8 @@ export function VideoPlayer({
             onPause={onPause}
             onEnd={onEnd}
             onRetry={onRetry}
+            covered={covered}
+            playButtonRef={playButtonRef}
           />
         ) : (
           <>
@@ -161,6 +171,7 @@ export function VideoPlayer({
               onSkipBack={() => {}}
               onSkipForward={() => {}}
               onSettingsChange={changeSettings}
+              playButtonRef={playButtonRef}
             />
           </>
         )}
@@ -220,6 +231,8 @@ type LoadedVideoProps = {
   onPause?: (sentenceId: string) => void;
   onEnd?: (sentenceId: string) => void;
   onRetry: () => void;
+  covered: boolean;
+  playButtonRef?: Ref<HTMLButtonElement>;
 };
 
 // 読み込みが済んだ動画。Player を置き、再生位置と再生中かどうかを Player のイベントから受け取る。
@@ -234,6 +247,8 @@ function LoadedVideo({
   onPause,
   onEnd,
   onRetry,
+  covered,
+  playButtonRef,
 }: LoadedVideoProps) {
   // Player は、この部品を描いた後に作られるので、ref ではなく state で受け取り、
   // 作られたときにイベントを付ける。
@@ -327,11 +342,21 @@ function LoadedVideo({
       player.seekTo(skipTarget(timeline, player.getCurrentFrame(), direction));
     }
   };
-  usePlayerShortcuts({
-    onTogglePlay: () => togglePlay(),
-    onSkipBack: () => skip("back"),
-    onSkipForward: () => skip("forward"),
-  });
+  usePlayerShortcuts(
+    {
+      onTogglePlay: () => togglePlay(),
+      onSkipBack: () => skip("back"),
+      onSkipForward: () => skip("forward"),
+    },
+    !covered,
+  );
+
+  // 上にモーダルが開いたら、再生中の動画を一時停止する。閉じても再開しない。
+  useEffect(() => {
+    if (covered && player?.isPlaying() === true) {
+      player.pause();
+    }
+  }, [covered, player]);
 
   const captionText = settings.captions
     ? (texts.get(sentenceId ?? "") ?? "")
@@ -382,6 +407,7 @@ function LoadedVideo({
         onSkipBack={() => skip("back")}
         onSkipForward={() => skip("forward")}
         onSettingsChange={onSettingsChange}
+        playButtonRef={playButtonRef}
       />
     </>
   );

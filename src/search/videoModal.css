@@ -1,0 +1,47 @@
+/* レッスン検索の動画のモーダルの配置（design-system/ui-design/Exercise.dc.html の「検索結果の動画のモーダル」）。
+   部品の見た目は design-system/progrust/components/bundle.css の .pg-scrim・.pg-modal。
+   動画の枠の中の要素に当たらないよう、要素を指すセレクタは書かない（documents/spec/screens/appearance.md）。 */
+
+/* 幕。ヘッダーを含む画面全体を覆う。 */
+.lesson-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  box-sizing: border-box;
+}
+
+/* モーダルの面。幅は .pg-modal の 880px で、幕の内側に収まらないときは、幅も高さも縮める。
+   本体の高さの計算に、面の幅（100cqw）を使う。 */
+.lesson-modal {
+  max-width: 100%;
+  max-height: 100%;
+  container-type: inline-size;
+}
+
+/* フォーカスを移す先にするだけで、押せる要素ではないので、枠を出さない。 */
+.lesson-modal:focus {
+  outline: none;
+}
+
+.lesson-modal > .pg-modal-head {
+  flex-shrink: 0;
+}
+
+/* 本体。高さは、面の幅いっぱい（左右の余白 20 ずつを除く）の 16:9 の動画と、その下の字幕と操作の分
+   （--video-player-below の 1 行のときの 148）。画面の高さに収まらないときは縮み、
+   プレーヤー（VideoPlayer）が動画を縮めて、操作と「このレッスンを開く」が見えるようにする。 */
+.lesson-modal-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: calc((100cqw - 2 * var(--space-20)) * 9 / 16 + 148px);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 右端が「このレッスンを開く」の操作が 1 行に並ぶのは、約 805px から（VideoControls の README）。
+   その広さ（825px）を確保できるまでは、操作を 2 行として数える（src/video/videoPlayer.css）。 */
+@container video-player not ((min-width: 825px) and (min-height: 613px)) {
+  .lesson-modal .video-player > .pg-video {
+    --video-player-below: 200px;
+  }
+}

@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent, Ref } from "react";
 import type { PlaybackRate } from "../commands/settings";
 import { FPS, type Timeline } from "./timeline";
 import { formatTime, sceneMarkRatios, seekBarRatio } from "./playerMath";
@@ -49,6 +49,8 @@ export type VideoControlsProps = {
   onSkipBack: () => void;
   onSkipForward: () => void;
   onSettingsChange: (patch: Partial<VideoSettings>) => void;
+  // 再生のボタン。フォーカスを移すために使う（レッスン検索の動画のモーダル）。
+  playButtonRef?: Ref<HTMLButtonElement>;
 };
 
 // 「0 分 42 秒」の形（シークバーの aria-valuetext）。
@@ -62,6 +64,16 @@ function keepFocus(event: MouseEvent) {
   event.preventDefault();
 }
 
+// フォーカスのある再生のボタンで Space を離したときに、ボタンを押さない。Space は、キーボード
+// ショートカット（usePlayerShortcuts）が押したときに受けるので、ボタンも押されると二重に切り替わる
+// （documents/verification/issue-3-player-custom-controls.md）。レッスン検索の動画のモーダルでは、
+// 開いたときに再生のボタンにフォーカスを移す（documents/spec/screens/lesson-search.md）。
+function ignoreSpaceRelease(event: KeyboardEvent) {
+  if (event.code === "Space" || event.key === " ") {
+    event.preventDefault();
+  }
+}
+
 export function VideoControls({
   timeline,
   frame,
@@ -73,6 +85,7 @@ export function VideoControls({
   onSkipBack,
   onSkipForward,
   onSettingsChange,
+  playButtonRef,
 }: VideoControlsProps) {
   const disabled = timeline === null;
   const durationInFrames = timeline?.durationInFrames ?? 0;
@@ -100,6 +113,7 @@ export function VideoControls({
       <div className="pg-video-bar">
         <div className="pg-video-group">
           <button
+            ref={playButtonRef}
             type="button"
             className="pg-icon-btn pg-icon-btn--ink"
             aria-label={playLabel}
@@ -107,6 +121,7 @@ export function VideoControls({
             aria-keyshortcuts="Space"
             disabled={disabled}
             onMouseDown={keepFocus}
+            onKeyUp={ignoreSpaceRelease}
             onClick={onTogglePlay}
           >
             {playing ? (

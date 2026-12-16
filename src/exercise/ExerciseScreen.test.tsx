@@ -1,4 +1,4 @@
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import {
   act,
@@ -10,13 +10,25 @@ import {
   within,
 } from "@testing-library/react";
 import { useEffect, useRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Chapter, LessonKind } from "../commands/content";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Chapter, LessonKind, Script } from "../commands/content";
 import type { SubmitResult } from "../commands/run";
 import type { CodeEditorProps } from "../editor";
 import { NavigationContext } from "../router";
 import type { Route } from "../router";
+import { useLessonModal } from "../search/lessonModalContext";
+import type { LessonModal } from "../search/lessonModalContext";
+import { LessonModalProvider } from "../search/LessonModalProvider";
 import { ExerciseScreen } from "./ExerciseScreen";
+
+// レッスン検索の動画のモーダルで開く、動画のレッスン（ch04-01）の動画のコード。
+const loadLessonVideo = vi.hoisted(() => vi.fn());
+vi.mock("virtual:progrust-lesson-videos", () => ({ loadLessonVideo }));
+const VIDEO_LESSON = "ch04-01";
+const VIDEO_SCRIPT: Script = {
+  scenes: [{ id: "s", name: "場面", lead: 1.0, tail: 0.5 }],
+  sentences: [{ id: "a1", scene: "s", text: "一つ目", say: "いち" }],
+};
 
 // jsdom では Monaco を描画できないので、エディタを textarea に置き換える。
 // 実物（@monaco-editor/react）と同じく、内容を画面から差し替えたときにも onChange を呼ぶ。
@@ -207,6 +219,23 @@ function mockCommands(calls: Calls, options: Options = {}) {
           lessonFailures -= 1;
           throw new Error("読み込めない");
         }
+        if (lessonId === VIDEO_LESSON) {
+          return {
+            lesson: {
+              id: lessonId,
+              chapter: "ch04",
+              kind: "video_only",
+              title,
+              primary_elements: [],
+              secondary_elements: [],
+            },
+            language: "rust",
+            chapter_number: 4,
+            script: VIDEO_SCRIPT,
+            voice_dir: "/voice",
+            exercise: null,
+          };
+        }
         return {
           lesson: {
             id: lessonId,
@@ -355,6 +384,16 @@ function mockCommands(calls: Calls, options: Options = {}) {
   mockIPC(handle, { shouldMockEvents: true });
 }
 
+// 画面から、レッスン検索の動画のモーダルを開く関数を取り出す（ヘッダーの検索窓の代わり）。
+let lessonModal: LessonModal | null = null;
+function CaptureLessonModal() {
+  const modal = useLessonModal();
+  useEffect(() => {
+    lessonModal = modal;
+  });
+  return null;
+}
+
 function setup(lessonId: string, options: Options = {}) {
   const calls: Calls = [];
   mockCommands(calls, options);
@@ -363,8 +402,12 @@ function setup(lessonId: string, options: Options = {}) {
     <NavigationContext
       value={{ route: { name: "exercise", lessonId: id }, navigate }}
     >
-      {/* App と同じく、レッスンごとに作り直す。 */}
-      <ExerciseScreen key={id} lessonId={id} />
+      {/* App と同じく、レッスン検索の動画のモーダルを置く。 */}
+      <LessonModalProvider>
+        <CaptureLessonModal />
+        {/* App と同じく、レッスンごとに作り直す。 */}
+        <ExerciseScreen key={id} lessonId={id} />
+      </LessonModalProvider>
     </NavigationContext>
   );
   const view = render(ui(lessonId));
@@ -395,6 +438,7 @@ afterEach(() => {
   clearMocks();
   vi.useRealTimers();
   editorProps.current = null;
+  lessonModal = null;
 });
 
 describe("開いたとき", () => {
@@ -1915,5 +1959,134 @@ describe("キーボードショートカット", () => {
       shiftKey: true,
     });
     await sent(calls, "submit_code");
+  });
+
+  describe("レッスン検索の動画のモーダル", () => {
+    beforeEach(() => {
+      mockConvertFileSrc("macos");
+      // remotion は、NODE_ENV が test のとき、描画時にエラーになる（src/video/VideoPlayer.test.tsx）。
+      vi.stubEnv("NODE_ENV", "development");
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+      vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue(undefined);
+      loadLessonVideo.mockReset();
+      loadLessonVideo.mockResolvedValue({
+        scenes: { s: () => <p>場面</p> },
+        durations: {
+          a1: {
+            seconds: 1.0,
+            say: "いち",
+            voice: {
+              narrator: "Natsuki Karin",
+              speed: 120,
+              pause: 0.2,
+              emotion: {},
+            },
+          },
+        },
+        cueReference: {},
+      });
+    });
+
+    afterEach(() => {
+      // 動画を外してから、置き換えた play・pause を戻す。
+      cleanup();
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    // モーダルを開き、読み込みが済む（再生のボタンが押せるようになる）まで待つ。
+    async function openModal() {
+      await act(async () => {
+        lessonModal?.openLessonModal(VIDEO_LESSON);
+      });
+      const dialog = screen.getByRole("dialog", {
+        name: "4-1 メモリの仕組み の動画",
+      });
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole("button", { name: "再生" }),
+        ).toBeEnabled(),
+      );
+      return dialog;
+    }
+
+    it("動画を再生して閉じても、エディタのコードと保存した下書きは変わらない", async () => {
+      const { calls, unmount } = setup("ch04-02", {
+        drafts: { "ch04-02": { "src/main.rs": "// 下書き\n" } },
+      });
+      const textbox = await editor();
+      expect(textbox).toHaveValue("// 下書き\n");
+      fireEvent.change(textbox, { target: { value: "// 書きかけ\n" } });
+      const dialog = await openModal();
+      fireEvent.click(within(dialog).getByRole("button", { name: "再生" }));
+      await within(dialog).findByRole("button", { name: "一時停止" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(await editor()).toHaveValue("// 書きかけ\n");
+      // モーダルは、下書きを戻さず、演習のレッスンを開き直さない。
+      expect(commands(calls, "reset_draft")).toEqual([]);
+      expect(commands(calls, "open_lesson")).toEqual([
+        { lesson_id: "ch04-02" },
+      ]);
+      unmount();
+      await flush();
+      expect(commands(calls, "save_draft")).toEqual([
+        { lesson_id: "ch04-02", files: { "src/main.rs": "// 書きかけ\n" } },
+      ]);
+    });
+
+    it("開いている間は、実行・テスト実行・提出のショートカットが効かず、閉じると効く", async () => {
+      const { calls } = setup("ch04-02");
+      await editor();
+      const dialog = await openModal();
+      // キーの既定の動作も止めず、モーダルの中の操作に渡す。
+      expect(await press(dialog, { key: "Enter" })).toBe(true);
+      expect(await press(dialog, { key: "T", shiftKey: true })).toBe(true);
+      expect(await press(dialog, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(await press(document.body, { key: "Enter" })).toBe(true);
+      notStarted();
+      expect(commands(calls, "run_code")).toEqual([]);
+      expect(commands(calls, "submit_code")).toEqual([]);
+
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(await press(problem(), { key: "Enter" })).toBe(false);
+      await sent(calls, "run_code");
+    });
+
+    it("実行中に開いても、プログラムを止めず、開いている間は Cmd+. で止めない", async () => {
+      const { calls } = setup("ch04-02");
+      await editor();
+      await press(problem(), { key: "Enter" });
+      await sent(calls, "run_code");
+      const dialog = await openModal();
+      expect(await press(dialog, { key: "." })).toBe(true);
+      fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+      await flush();
+      expect(commands(calls, "stop_run")).toEqual([]);
+    });
+
+    it("エディタにフォーカスがあるときに開くと、フォーカスがモーダルの再生のボタンに移り、キーがエディタに届かない。閉じるとエディタに戻る", async () => {
+      const { calls } = setup("ch04-02");
+      const textbox = await editor();
+      textbox.focus();
+      const dialog = await openModal();
+      const play = within(dialog).getByRole("button", { name: "再生" });
+      await waitFor(() => expect(play).toHaveFocus());
+      expect(textbox).not.toHaveFocus();
+      // Cmd+Enter と文字のキーは、フォーカスのある再生のボタンに届く。
+      expect(await press(play, { key: "Enter" })).toBe(true);
+      fireEvent.keyDown(play, { key: "a" });
+      // Monaco のコマンドとして呼ばれても、実行しない。
+      await pressInEditor("progrust.exercise.run", { key: "Enter" });
+      notStarted();
+      expect(commands(calls, "run_code")).toEqual([]);
+      expect(textbox).toHaveValue(STARTER);
+
+      fireEvent.keyDown(window, { key: "Escape" });
+      await flush();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(textbox).toHaveFocus();
+    });
   });
 });

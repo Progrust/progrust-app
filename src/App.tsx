@@ -13,6 +13,8 @@ import { OnboardingScreen } from "./onboarding/OnboardingScreen";
 import { ToastProvider } from "./notifications/Toasts";
 import { NavigationContext } from "./router";
 import type { Route } from "./router";
+import { useLessonModal } from "./search/lessonModalContext";
+import { LessonModalProvider } from "./search/LessonModalProvider";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { VideoScreen } from "./video/VideoScreen";
 
@@ -79,15 +81,27 @@ function MainApp() {
     <NavigationContext value={navigation}>
       <ToastProvider>
         <JobsProvider>
-          <div
-            className={`app ${isFixedHeight(route) ? "app-window" : "app-page"}`}
-          >
-            <AppHeader />
-            <Screen route={route} />
-          </div>
+          <LessonModalProvider>
+            <AppFrame route={route} />
+          </LessonModalProvider>
         </JobsProvider>
       </ToastProvider>
     </NavigationContext>
+  );
+}
+
+// ヘッダーと画面。レッスン検索の動画のモーダルを開いている間は、操作できなくし（inert）、
+// Tab でもフォーカスが下の画面に移らないようにする（documents/spec/screens/lesson-search.md）。
+function AppFrame({ route }: { route: Route }) {
+  const { isOpen } = useLessonModal();
+  return (
+    <div
+      className={`app ${isFixedHeight(route) ? "app-window" : "app-page"}`}
+      inert={isOpen}
+    >
+      <AppHeader />
+      <Screen route={route} />
+    </div>
   );
 }
 
