@@ -4,6 +4,9 @@
 //! 初期状態で作り直し（[`AppDataDir::read_versioned_json`]）、下書き・試行ログは作り直さずに、無いものとして扱う
 //! （[`AppDataDir::read_optional_versioned_json`]）。同じ秒に 2 回退避するときは、後のほうの名前の最後に `-2`、`-3`… を付け、前に退避したファイルを上書きしない。
 //!
+//! 退避したときは、ファイルのロックを放してから、`AppDataDir::moved_aside`（`storage::recovered`）で、記録と知らせをする
+//! （spec/screens/notifications.md、spec/non-functional/logging.md）。
+//!
 //! 古い版のファイルは、ファイルごとの変換の関数（[`Migration`]）を渡して読むと
 //! （[`AppDataDir::read_migrated_json`]）、いまの版に変換して書き直す。変換前のファイルは
 //! `{元の名前}.v{旧バージョン}.bak` として残す（spec/non-functional/data-compatibility.md）。同じ名前のファイルが
@@ -113,9 +116,10 @@ impl AppDataDir {
         schema_version: u64,
         now: NaiveDateTime,
     ) -> Result<Loaded<Option<T>>, StorageError> {
+        let relative = relative.as_ref();
         let path = self.path(relative)?;
         let lock = self.lock_file(&path);
-        let _guard = lock.hold();
+        let guard = lock.hold();
 
         let bytes = match fs::read(&path) {
             Ok(bytes) => bytes,
@@ -136,6 +140,8 @@ impl AppDataDir {
 
         let backup = broken_path(&path, now)?;
         fs::rename(&path, &backup).map_err(|error| StorageError::io(&path, error))?;
+        drop(guard);
+        self.moved_aside(relative, &backup);
         Ok(Loaded {
             value: None,
             broken_backup: Some(backup),
@@ -151,10 +157,11 @@ impl AppDataDir {
         initial: impl FnOnce() -> T,
         now: NaiveDateTime,
     ) -> Result<Loaded<T>, StorageError> {
+        let relative = relative.as_ref();
         let path = self.path(relative)?;
         // 退避と作り直しの間に、ほかのスレッドが同じファイルを読み書きしないように、全体をロックの中で行う。
         let lock = self.lock_file(&path);
-        let _guard = lock.hold();
+        let guard = lock.hold();
 
         let bytes = match fs::read(&path) {
             Ok(bytes) => bytes,
@@ -192,7 +199,11 @@ impl AppDataDir {
         let initial_bytes = initial_json(&path, &value, schema_version)?;
         let backup = broken_path(&path, now)?;
         fs::rename(&path, &backup).map_err(|error| StorageError::io(&path, error))?;
-        write_atomic(&path, &initial_bytes)?;
+        // 作り直しに失敗しても、退避はしたので知らせる。
+        let rewritten = write_atomic(&path, &initial_bytes);
+        drop(guard);
+        self.moved_aside(relative, &backup);
+        rewritten?;
         Ok(Loaded {
             value,
             broken_backup: Some(backup),

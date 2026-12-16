@@ -10,6 +10,7 @@ import { JobsProvider } from "./jobs/JobsProvider";
 import { HomeScreen } from "./home/HomeScreen";
 import { LessonsScreen } from "./lessons/LessonsScreen";
 import { OnboardingScreen } from "./onboarding/OnboardingScreen";
+import { RecoveredFileToasts } from "./notifications/RecoveredFileToasts";
 import { ToastProvider } from "./notifications/Toasts";
 import { NavigationContext } from "./router";
 import type { Route } from "./router";
@@ -25,10 +26,21 @@ function isFixedHeight(route: Route): boolean {
   );
 }
 
+// アプリの全体。トーストは、初回起動画面の上でも出せるよう、画面の選び方の外に置く。読み込めないファイルを
+// 退避したことの知らせは、起動時に受け取りを始める（documents/spec/screens/notifications.md）。
+export function App() {
+  return (
+    <ToastProvider>
+      <RecoveredFileToasts />
+      <StartScreen />
+    </ToastProvider>
+  );
+}
+
 // 起動時の画面の選び方（documents/spec/screens/first-launch.md）。
 // 設定の first_launch_completed が false（settings.json が無いときを含む）なら初回起動画面、true ならトップページ。
 // 設定を読めなかったときは、アプリを使えなくならないよう、トップページを表示する。
-export function App() {
+function StartScreen() {
   const [settings, setSettings] = useState<Settings | "loading" | "failed">(
     "loading",
   );
@@ -79,13 +91,11 @@ function MainApp() {
   const navigation = useMemo(() => ({ route, navigate: setRoute }), [route]);
   return (
     <NavigationContext value={navigation}>
-      <ToastProvider>
-        <JobsProvider>
-          <LessonModalProvider>
-            <AppFrame route={route} />
-          </LessonModalProvider>
-        </JobsProvider>
-      </ToastProvider>
+      <JobsProvider>
+        <LessonModalProvider>
+          <AppFrame route={route} />
+        </LessonModalProvider>
+      </JobsProvider>
     </NavigationContext>
   );
 }

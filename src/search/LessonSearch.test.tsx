@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BareHeader } from "../AppHeader";
 import type { Chapter, LessonSearchResult, Script } from "../commands/content";
+import { ToastProvider } from "../notifications/Toasts";
 import { NavigationContext } from "../router";
 import type { Durations } from "../video/timeline";
 import { VideoScreen } from "../video/VideoScreen";
@@ -392,6 +393,7 @@ function mockAll() {
             },
             generated: null,
             draft: null,
+            recovered_draft_file_name: null,
           };
         case "get_settings":
           return settings;
@@ -437,9 +439,11 @@ describe("動画画面とモーダルとのつながり", () => {
           navigate: vi.fn(),
         }}
       >
-        <LessonModalProvider>
-          <Frame />
-        </LessonModalProvider>
+        <ToastProvider>
+          <LessonModalProvider>
+            <Frame />
+          </LessonModalProvider>
+        </ToastProvider>
       </NavigationContext>,
     );
   });

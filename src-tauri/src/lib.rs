@@ -77,6 +77,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::settings::get_app_version,
             commands::settings::get_settings,
             commands::settings::open_in_os,
+            commands::settings::take_recovered_files,
             commands::settings::update_settings,
             commands::settings::test_claude_connection,
         ])
@@ -110,6 +111,9 @@ pub fn run() {
                 logging::logs_dir(&data_dir),
                 std::sync::Arc::new(SystemClock),
             );
+            // 読み込めないファイルを退避したら、ログに記録し、設定・進捗・ジョブの一覧なら画面に知らせる
+            // （spec/screens/notifications.md）。下の設定の読み込みでも退避しうるので、読む前に付ける。
+            let data_dir = commands::settings::report_moved_aside(app.handle(), data_dir);
             // 設定の `tool_paths`。設定を読めないときは、設定のパスを使わずに探す。
             let configured_cargo = environment::configured_cargo(&data_dir);
             let configured_claude = environment::configured_claude(&data_dir);

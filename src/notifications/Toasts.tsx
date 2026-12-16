@@ -1,6 +1,7 @@
 // 画面右下のトースト（design-system/progrust/components/Toast/README.md、
 // documents/spec/screens/notifications.md）。複数のときは、下から上へ積む。
-// 問題生成の完了・失敗とジョブの失敗で使う。種類・本文・操作は呼び出し側が決める（文面は jobToasts.ts）。
+// 問題生成の完了・失敗とジョブの失敗と、読み込めないファイルの退避で使う。種類・本文・操作は呼び出し側が決める
+// （文面は jobToasts.ts と recoveredToasts.ts）。
 import { CircleAlert, CircleCheck, X } from "lucide-react";
 import {
   createContext,

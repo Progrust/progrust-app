@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Chapter, Script } from "../commands/content";
+import { ToastProvider } from "../notifications/Toasts";
 import { NavigationContext } from "../router";
 import type { Route } from "../router";
 import type { Durations } from "./timeline";
@@ -154,6 +155,8 @@ function setup(
     progress?: Partial<typeof baseProgress>;
     kind?: "lesson" | "video_only";
     failLesson?: boolean;
+    // open_lesson で、読み込めない下書きを退避したときの、退避した後のファイル名。
+    recoveredDraft?: string;
   } = {},
 ) {
   const kind =
@@ -194,6 +197,7 @@ function setup(
             progress: { ...baseProgress, ...options.progress },
             generated: null,
             draft: null,
+            recovered_draft_file_name: options.recoveredDraft ?? null,
           };
         case "get_settings":
           return baseSettings;
@@ -210,7 +214,10 @@ function setup(
   const navigate = vi.fn<(route: Route) => void>();
   const view = render(
     <NavigationContext value={{ route: { name: "video", lessonId }, navigate }}>
-      <VideoScreen lessonId={lessonId} />
+      {/* App と同じく、トーストを出せるようにする。 */}
+      <ToastProvider>
+        <VideoScreen lessonId={lessonId} />
+      </ToastProvider>
     </NavigationContext>,
   );
   return { calls, navigate, ...view };
@@ -321,6 +328,35 @@ describe("開いたとき", () => {
       "50",
     );
     expect(container.querySelector(".pg-captions")).toHaveTextContent("一つ目");
+  });
+
+  it("open_lesson で読み込めない下書きを退避したときは、トーストで知らせる", async () => {
+    setup("ch04-02", {
+      recoveredDraft: "ch04-02.json.broken-20261216T143205",
+    });
+    await ready();
+    const toast = await screen.findByRole("alert");
+    expect(toast).toHaveTextContent("下書きを読み込めませんでした");
+    expect(toast).toHaveTextContent(
+      "下書きを読み込めなかったため、初期コードで開きました。元のファイルは ch04-02.json.broken-20261216T143205 として残しています",
+    );
+  });
+
+  it("下書きを退避しなかったときは、トーストを出さない", async () => {
+    setup("ch04-02");
+    await ready();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("下書きのトーストは、「もう一度読み込む」で読み込み直しても、1 度だけ出す", async () => {
+    setup("ch04-02", {
+      failLesson: true,
+      recoveredDraft: "ch04-02.json.broken-20261216T143205",
+    });
+    await screen.findByText("動画を読み込めませんでした");
+    fireEvent.click(screen.getByRole("button", { name: "もう一度読み込む" }));
+    await ready();
+    expect(screen.getAllByText(/下書きを読み込めなかったため/)).toHaveLength(1);
   });
 
   it("読み込み中は回る印を出し、失敗したら「もう一度読み込む」で読み込み直す", async () => {

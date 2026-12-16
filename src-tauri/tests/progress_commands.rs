@@ -628,7 +628,9 @@ fn without_a_draft_open_lesson_returns_null() {
     let content = make_exercise_content();
     let data = tempfile::tempdir().unwrap();
     let (_app, window) = app_with(content.path(), data.path());
-    assert_eq!(open_lesson(&window, "e").unwrap()["draft"], Value::Null);
+    let opened = open_lesson(&window, "e").unwrap();
+    assert_eq!(opened["draft"], Value::Null);
+    assert_eq!(opened["recovered_draft_file_name"], Value::Null);
     // 読むだけで、下書きは作らない。
     assert!(!data.path().join("drafts").exists());
 }
@@ -648,7 +650,10 @@ fn a_saved_draft_is_returned_by_open_lesson() {
         Value::Null
     );
 
-    let draft = open_lesson(&window, "e").unwrap()["draft"].clone();
+    let opened = open_lesson(&window, "e").unwrap();
+    // 下書きを退避しなかったときは `null`。
+    assert_eq!(opened["recovered_draft_file_name"], Value::Null);
+    let draft = opened["draft"].clone();
     assert_eq!(draft["schema_version"], 1);
     assert_eq!(draft["lesson_id"], "e");
     assert_eq!(draft["files"], files);
@@ -736,11 +741,8 @@ fn an_unreadable_draft_is_moved_aside_and_open_lesson_returns_null() {
         fs::write(draft_path(data.path(), "e"), &broken).unwrap();
         let (_app, window) = app_with(content.path(), data.path());
 
-        assert_eq!(
-            open_lesson(&window, "e").unwrap()["draft"],
-            Value::Null,
-            "{label}"
-        );
+        let opened = open_lesson(&window, "e").unwrap();
+        assert_eq!(opened["draft"], Value::Null, "{label}");
         // 退避し、作り直さない。
         assert!(!draft_path(data.path(), "e").exists(), "{label}");
         let names = draft_dir_names(data.path());
@@ -750,9 +752,17 @@ fn an_unreadable_draft_is_moved_aside_and_open_lesson_returns_null() {
             fs::read(data.path().join("drafts").join(&names[0])).unwrap(),
             broken
         );
+        // 退避した後のファイル名を返す（画面がトーストで知らせる）。
+        assert_eq!(
+            opened["recovered_draft_file_name"],
+            json!(names[0]),
+            "{label}"
+        );
 
-        // 次に開いても、退避したファイルはそのまま残る。
-        assert_eq!(open_lesson(&window, "e").unwrap()["draft"], Value::Null);
+        // 次に開いても、退避したファイルはそのまま残る。この呼び出しでは退避しないので、`null` を返す。
+        let reopened = open_lesson(&window, "e").unwrap();
+        assert_eq!(reopened["draft"], Value::Null);
+        assert_eq!(reopened["recovered_draft_file_name"], Value::Null);
         assert_eq!(draft_dir_names(data.path()), names);
     }
 }
@@ -1511,10 +1521,32 @@ fn open_lesson_returns_the_draft_of_a_generated_problem() {
         &draft.to_string(),
     );
     let (_app, window) = app_with(content.path(), data.path());
-    assert_eq!(
-        open_lesson(&window, GENERATED_LESSON_ID).unwrap()["draft"],
-        draft
+    let opened = open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+    assert_eq!(opened["draft"], draft);
+    assert_eq!(opened["recovered_draft_file_name"], Value::Null);
+}
+
+/// 生成問題の読み込めない下書きも、退避して、退避した後のファイル名を返す。
+#[test]
+fn an_unreadable_draft_of_a_generated_problem_is_moved_aside_and_its_name_is_returned() {
+    let content = make_kinds_content();
+    let data = tempfile::tempdir().unwrap();
+    add_generated(data.path(), GENERATION_ID, "ready", 2);
+    write(
+        data.path(),
+        &format!("drafts/{GENERATED_LESSON_ID}.json"),
+        "{ 壊れた",
     );
+    let (_app, window) = app_with(content.path(), data.path());
+    let opened = open_lesson(&window, GENERATED_LESSON_ID).unwrap();
+    assert_eq!(opened["draft"], Value::Null);
+    let names = draft_dir_names(data.path());
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(
+        names[0].starts_with(&format!("{GENERATED_LESSON_ID}.json.broken-")),
+        "{names:?}"
+    );
+    assert_eq!(opened["recovered_draft_file_name"], json!(names[0]));
 }
 
 #[test]

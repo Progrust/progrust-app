@@ -14,6 +14,7 @@ import {
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Chapter, LessonKind, Script } from "../commands/content";
+import { ToastProvider } from "../notifications/Toasts";
 import { NavigationContext } from "../router";
 import type { Route } from "../router";
 import type { Durations } from "../video/timeline";
@@ -158,6 +159,7 @@ function mockCommands(calls: Calls) {
             },
             generated: null,
             draft: null,
+            recovered_draft_file_name: null,
           };
         case "get_settings":
           return baseSettings;
@@ -192,10 +194,12 @@ function setup(under: "video" | null) {
       : { name: "home" };
   render(
     <NavigationContext value={{ route, navigate }}>
-      <LessonModalProvider>
-        <Capture />
-        {under === "video" && <VideoScreen lessonId="ch04-02" />}
-      </LessonModalProvider>
+      <ToastProvider>
+        <LessonModalProvider>
+          <Capture />
+          {under === "video" && <VideoScreen lessonId="ch04-02" />}
+        </LessonModalProvider>
+      </ToastProvider>
     </NavigationContext>,
   );
   return { calls, navigate };

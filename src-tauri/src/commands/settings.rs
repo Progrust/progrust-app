@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, PackageInfo, Runtime, State};
+use tauri::{AppHandle, Emitter, PackageInfo, Runtime, State};
 
 use super::error::{CommandError, ErrorCode};
 use crate::analysis::ANALYSIS_FILE;
@@ -14,7 +14,7 @@ use crate::environment::{ClaudeTool, Environment};
 use crate::logging::{self, Area, Level};
 use crate::records::RECORDS_DIR;
 use crate::settings::Settings;
-use crate::storage::AppDataDir;
+use crate::storage::{AppDataDir, MovedAside, RecoveredFile};
 
 /// 接続テストの制限時間。質疑応答と同じ（spec/claude-integration/invocation.md「制限時間」）。
 pub const CONNECTION_TEST_TIME_LIMIT: Duration = Duration::from_secs(120);
@@ -182,6 +182,45 @@ pub fn update_settings(
     let settings = Settings::from_argument(settings)?;
     data_dir.write_settings(&settings)?;
     Ok(settings)
+}
+
+/// イベント `files_recovered` の名前。
+pub const FILES_RECOVERED: &str = "files_recovered";
+
+/// `files_recovered` の内容。中身は無い（`{}`）。退避したものは `take_recovered_files` で渡す。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FilesRecovered {}
+
+/// `take_recovered_files` の戻り値。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecoveredFiles {
+    /// 退避した順。無いときは空。
+    pub files: Vec<RecoveredFile>,
+}
+
+/// 起動してから退避した `settings.json`・`progress.json`・`jobs.json` のうち、まだ渡していないものを、退避した順に
+/// 返す。返したものは忘れるので、同じ退避を 2 度は返さない（spec/architecture/commands/settings.md
+/// 「take_recovered_files」）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn take_recovered_files(
+    data_dir: State<'_, AppDataDir>,
+) -> Result<RecoveredFiles, CommandError> {
+    Ok(RecoveredFiles {
+        files: data_dir.take_recovered_files(),
+    })
+}
+
+/// 学習者データのディレクトリ `data_dir` に、読み込めないファイルを退避したときの処理を付ける。退避するたびに、
+/// `storage` の領域に `WARN` で記録し（下書き・試行ログを含む）、`settings.json`・`progress.json`・`jobs.json` の
+/// ときは `files_recovered` を送る。アプリでは、起動時に、ログを始めた後で、学習者データのファイルを読む前に呼ぶ。
+pub fn report_moved_aside<R: Runtime>(app: &AppHandle<R>, data_dir: AppDataDir) -> AppDataDir {
+    let app = app.clone();
+    data_dir.with_moved_aside_listener(move |moved: &MovedAside| {
+        logging::record_moved_aside(&app, moved);
+        if moved.recovered.is_some() {
+            let _ = app.emit(FILES_RECOVERED, FilesRecovered {});
+        }
+    })
 }
 
 /// アプリのログのディレクトリ（`{app_data_dir}` からの相対パス。spec/architecture/data-locations.md）。
@@ -370,6 +409,15 @@ mod tests {
             description: "",
             crate_name: "progrust",
         }
+    }
+
+    /// `files_recovered` の内容は `{}`（`null` でない）。
+    #[test]
+    fn files_recovered_is_an_empty_object() {
+        assert_eq!(
+            serde_json::to_value(FilesRecovered {}).unwrap(),
+            serde_json::json!({})
+        );
     }
 
     #[test]

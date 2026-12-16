@@ -1,5 +1,6 @@
 // 設定のコマンド（documents/spec/architecture/commands/settings.md）。
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { AiError } from "../claude/aiErrorMessage";
 
 export type AppVersion = {
@@ -77,4 +78,41 @@ export type ConnectionTestResult = {
 // `claude` が見つからないときは、`claude_unavailable` で reject する。
 export function testClaudeConnection(): Promise<ConnectionTestResult> {
   return invoke<ConnectionTestResult>("test_claude_connection");
+}
+
+// 退避したことを知らせるファイル（documents/spec/architecture/commands/settings.md「take_recovered_files」）。
+export type RecoveredFileKind = "settings" | "progress" | "jobs";
+
+export type RecoveredFile = {
+  file: RecoveredFileKind;
+  // 退避した後のファイル名（例: settings.json.broken-20261216T143205）。
+  backup_file_name: string;
+};
+
+// take_recovered_files の戻り値。退避した順に並ぶ。無ければ files は空。
+export type RecoveredFiles = {
+  files: RecoveredFile[];
+};
+
+// 読み込めない settings.json・progress.json・jobs.json を退避したことを受け取る。受け取ったものは、バックエンドが
+// 忘れるので、同じ退避を 2 度は受け取らない。
+export function takeRecoveredFiles(): Promise<RecoveredFiles> {
+  return invoke<RecoveredFiles>("take_recovered_files");
+}
+
+// settings.json・progress.json・jobs.json を退避するたびに、バックエンドが送るイベント。中身は無い（{}）。
+export const FILES_RECOVERED = "files_recovered";
+
+// files_recovered の受け取りを始める。受け取りをやめる関数で解決する。
+// やめるのに失敗しても（画面を離れる途中など）、何もしない。
+export async function listenFilesRecovered(
+  handler: () => void,
+): Promise<() => void> {
+  const unlisten = await listen(FILES_RECOVERED, () => {
+    handler();
+  });
+  return () => {
+    // listen の返す関数は、実際には Promise を返す。
+    Promise.resolve(unlisten()).catch(() => {});
+  };
 }
