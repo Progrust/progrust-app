@@ -10,6 +10,8 @@
 //! [`Logger`] を置いていないとき（多くのテスト）は、何も書かない。テストでは、ディレクトリと時計
 //! （[`Clock`]）を差し替えた [`Logger`] を置く。
 
+pub mod csp;
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
