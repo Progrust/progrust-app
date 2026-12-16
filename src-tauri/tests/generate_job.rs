@@ -19,6 +19,7 @@ mod fake_rust;
 #[cfg(target_os = "macos")]
 #[path = "fake_tools/offline_cargo.rs"]
 mod offline_cargo;
+mod runner_log;
 
 use std::{
     collections::BTreeMap,
@@ -472,11 +473,21 @@ fn arg<'a>(args: &'a [String], name: &str) -> &'a str {
     &args[index + 1]
 }
 
+/// 生成問題 `generation_id` の検証の判定の、`runner` の領域の開始と終了の行（かかった時間を除く）。
+fn logged_validation(generation_id: &str, result: &str) -> [String; 2] {
+    let context = format!("lesson_id: gen-{generation_id}, 言語: rust");
+    [
+        format!("INFO runner 生成問題の検証の判定を開始した（{context}）"),
+        format!("INFO runner 生成問題の検証の判定が終わった（{context}, 結果: {result}）"),
+    ]
+}
+
 /// 1 回目の出力が検証に通らず（初期コードが判定で正解になる。検証の 8）、修正の依頼の 1 回目で通ると、生成問題が
 /// `ready` になり、`lesson.json`・`exercise/` が書かれ、generate ジョブが `done` の `job_updated` を送る。
 ///
 /// - `claude` は、設定の `models.background` のモデルと、問題生成のシステムプロンプトで呼ぶ。
 /// - 修正の依頼の入力には、修正の指示文、最初の生成で渡した入力、前回の出力、検証の結果が入る。
+/// - 検証の判定（ビルドと実行）の開始と終了が、出力ごとにアプリのログに書かれる。
 #[test]
 fn a_problem_fixed_once_becomes_ready() {
     let fake = FakeClaude::new();
@@ -485,6 +496,7 @@ fn a_problem_fixed_once_becomes_ready() {
     fake.set_stdout_for_call(1, &job_result(&first));
     fake.set_stdout_for_call(2, &job_result(&good_output("整数の和")));
     let fixture = Fixture::new(fake.path(), real_cargo());
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
     let job_id = "job_20261213T095900_001";
     let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
     fixture.start_jobs(ManualClock::new());
@@ -494,6 +506,22 @@ fn a_problem_fixed_once_becomes_ready() {
     assert_eq!(done["target_title"], "整数の和");
     assert_eq!(done["last_error"], json!(null));
     fixture.assert_no_update();
+
+    // 検証の判定（ビルドと実行）の開始と終了が、生成問題のレッスン ID と一緒に、出力ごとに書かれる。
+    assert_eq!(
+        runner_log::lines(&logs),
+        [
+            logged_validation(
+                &generation_id,
+                "failed, 模範解答: passed, 初期コード: passed"
+            ),
+            logged_validation(
+                &generation_id,
+                "passed, 模範解答: passed, 初期コード: wrong"
+            ),
+        ]
+        .concat()
+    );
 
     let meta = fixture.meta(&generation_id);
     assert_eq!(meta.status, GenerationStatus::Ready);
@@ -612,6 +640,14 @@ fn a_problem_that_fails_after_two_fixes_fails_without_retry() {
         [format!(
             "ERROR claude generate ジョブの AI の出力が検証に通らなかった（{target}）: {error}"
         )]
+    );
+    // 検証の判定（ビルドと実行）は、検証の 1〜6 に通った 3 回目の出力でだけ行う。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_validation(
+            &generation_id,
+            "failed, 模範解答: wrong（3 件のうち 0 件が通過）, 初期コード: wrong"
+        )
     );
     let text = app_log::text(&logs);
     for marker in ["負の数", "検証の 7", "問題を作りました。", "a - b"] {
@@ -789,6 +825,7 @@ fn a_stop_request_stops_the_validation_build() {
         rustc_version: "1.100.0".parse().unwrap(),
     };
     let fixture = Fixture::new(fake.path(), tools);
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
     let job_id = "job_20261213T095900_001";
     let generation_id = fixture.add_generation(job_id, "2026-12-13T09:59:00+09:00");
     let executor = fixture.start_jobs(ManualClock::new());
@@ -797,6 +834,11 @@ fn a_stop_request_stops_the_validation_build() {
         hanging_pid(rust.cargo()).is_some()
     });
     let pid = hanging_pid(rust.cargo()).unwrap();
+    // 判定の間は、開始の行だけがある。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_validation(&generation_id, "stopped")[..1]
+    );
 
     let started = Instant::now();
     assert_eq!(
@@ -809,6 +851,11 @@ fn a_stop_request_stops_the_validation_build() {
     assert!(!is_alive(pid), "止めたビルドの cargo が残っている");
     // 模範解答のビルドを止めたので、初期コードはビルドしていない。
     assert_eq!(cargo_calls(rust.cargo()).len(), 1);
+    // 止めた判定も、終了の行が書かれる。
+    assert_eq!(
+        runner_log::lines(&logs),
+        logged_validation(&generation_id, "stopped")
+    );
     assert!(fixture.data_dir().read_jobs().unwrap().jobs.is_empty());
     let meta = fixture.meta(&generation_id);
     assert_eq!(meta.status, GenerationStatus::Generating);
