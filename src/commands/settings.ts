@@ -100,6 +100,24 @@ export function takeRecoveredFiles(): Promise<RecoveredFiles> {
   return invoke<RecoveredFiles>("take_recovered_files");
 }
 
+// ページの CSP の違反の受け取り（securitypolicyviolation）を始めたことを、ログに記録する
+// （documents/spec/architecture/commands/settings.md「log_csp_listening」）。起動の後に 1 度呼ぶ。
+export function logCspListening(): Promise<null> {
+  return invoke<null>("log_csp_listening");
+}
+
+// ページで起きた CSP の違反を、ログに記録する（documents/spec/architecture/commands/settings.md
+// 「log_csp_violation」）。directive は effectiveDirective、blockedUri は blockedURI。
+export function logCspViolation(
+  directive: string,
+  blockedUri: string,
+): Promise<null> {
+  return invoke<null>("log_csp_violation", {
+    directive,
+    blocked_uri: blockedUri,
+  });
+}
+
 // settings.json・progress.json・jobs.json を退避するたびに、バックエンドが送るイベント。中身は無い（{}）。
 export const FILES_RECOVERED = "files_recovered";
 

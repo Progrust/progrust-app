@@ -42,6 +42,9 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         // 導入手順の URL を OS の既定ブラウザで開く。開ける URL は capabilities/ の権限で絞る
         // （spec/architecture/tauri-permissions.md）。`open_in_os` も、このプラグインの Rust の API で開く。
         .plugin(tauri_plugin_opener::init())
+        // CSP について何を記録したかを覚える状態（`log_csp_listening`・`log_csp_violation` が使う）。差し替えないので、
+        // テストでも同じものを使えるように、ここで置く。
+        .manage(logging::csp::CspLog::default())
         .invoke_handler(tauri::generate_handler![
             commands::chat::cancel_chat,
             commands::chat::send_chat,
@@ -76,6 +79,8 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::run::submit_code,
             commands::settings::get_app_version,
             commands::settings::get_settings,
+            commands::settings::log_csp_listening,
+            commands::settings::log_csp_violation,
             commands::settings::open_in_os,
             commands::settings::take_recovered_files,
             commands::settings::update_settings,

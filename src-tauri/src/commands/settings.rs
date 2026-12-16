@@ -11,6 +11,7 @@ use super::error::{CommandError, ErrorCode};
 use crate::analysis::ANALYSIS_FILE;
 use crate::claude::{ClaudeCall, ClaudeEnv, ClaudeError, ClaudeOutcome, ClaudeRequest};
 use crate::environment::{ClaudeTool, Environment};
+use crate::logging::csp::CspLog;
 use crate::logging::{self, Area, Level};
 use crate::records::RECORDS_DIR;
 use crate::settings::Settings;
@@ -221,6 +222,36 @@ pub fn report_moved_aside<R: Runtime>(app: &AppHandle<R>, data_dir: AppDataDir) 
             let _ = app.emit(FILES_RECOVERED, FilesRecovered {});
         }
     })
+}
+
+/// フロントエンドが、ページの CSP の違反の受け取りを始めたことを、`csp` の領域に `INFO` で記録する
+/// （spec/non-functional/logging.md「CSP の違反」）。起動している間の 2 度目からは記録しない。ログに書けなかった
+/// ときも、エラーにしない。
+#[tauri::command(rename_all = "snake_case")]
+pub fn log_csp_listening<R: Runtime>(
+    app: AppHandle<R>,
+    csp: State<'_, CspLog>,
+) -> Result<(), CommandError> {
+    if let Some(line) = csp.listening() {
+        logging::log(&app, Level::Info, Area::Csp, line);
+    }
+    Ok(())
+}
+
+/// ページで起きた CSP の違反の、違反した指令と拒否された読み込み先を、`csp` の領域に `WARN` で記録する
+/// （spec/non-functional/logging.md「CSP の違反」）。読み込み先は、`data:`・`blob:` のときはその文字だけ、ほかは
+/// 先頭の 200 文字までにする。起動している間に、同じ組は 1 度だけ記録する。ログに書けなかったときも、エラーにしない。
+#[tauri::command(rename_all = "snake_case")]
+pub fn log_csp_violation<R: Runtime>(
+    app: AppHandle<R>,
+    csp: State<'_, CspLog>,
+    directive: String,
+    blocked_uri: String,
+) -> Result<(), CommandError> {
+    if let Some(line) = csp.violation(&directive, &blocked_uri) {
+        logging::log(&app, Level::Warn, Area::Csp, &line);
+    }
+    Ok(())
 }
 
 /// アプリのログのディレクトリ（`{app_data_dir}` からの相対パス。spec/architecture/data-locations.md）。
