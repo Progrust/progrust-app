@@ -21,7 +21,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::commands::settings::LOGS_DIR;
 pub use crate::jobs::executor::{Clock, SystemClock};
 use crate::jobs::{FailureCategory, JobFailure};
-use crate::storage::AppDataDir;
+use crate::storage::{AppDataDir, MovedAside};
 
 /// ログのファイル名の前の部分と後ろの部分。間に現地時刻の日付（`YYYY-MM-DD`）が入る。
 const FILE_PREFIX: &str = "progrust-";
@@ -237,6 +237,20 @@ pub fn claude_error_line(call: &str, context: &str, failure: &JobFailure) -> Str
         _ => "AI 呼び出しがエラーになった",
     };
     format!("{call}の {what}（{context}）: {}", failure.log_text())
+}
+
+/// 読み込めないファイルを退避したことを、`storage` の領域に `WARN` で書く（spec/non-functional/logging.md
+/// 「記録する内容」）。退避したファイル（`{app_data_dir}` からの相対パス）と、退避した後のファイル名を書く。
+pub fn record_moved_aside<R: Runtime>(app: &AppHandle<R>, moved: &MovedAside) {
+    log(app, Level::Warn, Area::Storage, &moved_aside_line(moved));
+}
+
+/// [`record_moved_aside`] が書く本文。
+pub fn moved_aside_line(moved: &MovedAside) -> String {
+    format!(
+        "読み込めないファイルを退避した（ファイル: {}, 退避先: {}）",
+        moved.file, moved.backup_file_name
+    )
 }
 
 /// アプリのログに、領域 `area`・レベル `level` の 1 行を書く。[`Logger`] をアプリの状態に置いていないときは、

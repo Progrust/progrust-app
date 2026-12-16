@@ -11,7 +11,7 @@ use crate::completion::{PassedCode, end_passed_session_of_app};
 use crate::content::{
     ContentDir, has_exercise, is_generated_lesson_id, lesson_source, ready_generated_meta,
 };
-use crate::drafts::Draft;
+use crate::drafts::{Draft, OpenedDraft};
 use crate::generation::GenerationMeta;
 use crate::progress::{LessonProgress, ProgressSummary, now_string};
 use crate::runner::runs::Runs;
@@ -40,10 +40,14 @@ pub struct OpenedLesson {
     pub generated: Option<GenerationMeta>,
     /// 下書き。無いときと、演習の無いレッスンでは `None`。
     pub draft: Option<Draft>,
+    /// この呼び出しで、読み込めない下書きを退避したときの、退避した後のファイル名
+    /// （例: `ch04-04.json.broken-20261216T143205`）。退避しなかったときは `None`。画面はトーストで知らせる。
+    pub recovered_draft_file_name: Option<String>,
 }
 
 /// レッスンを開いたことを進捗に記録し、試行セッションを始めるか続けて、更新した後の進捗と、セッションの ID と、
-/// 下書きを返す。動画のみのレッスンでは、試行セッションを作らない。
+/// 下書きを返す。読み込めない下書きを退避したときは、退避した後のファイル名も返す。動画のみのレッスンでは、
+/// 試行セッションを作らない。
 ///
 /// 生成問題（`gen-{generation_id}`）は、`ready` のものだけを開ける（それ以外は `not_found`）。進捗は書かず、
 /// `kind` が `generated`・`difficulty` が `meta.json` の `settings.difficulty` の試行セッションを始めるか続けて、
@@ -70,15 +74,19 @@ pub fn open_lesson(
         None => None,
     };
     let draft = if has_exercise(&kind) {
-        data_dir.read_draft(&lesson_id)?
+        data_dir.open_draft(&lesson_id)?
     } else {
-        None
+        OpenedDraft {
+            draft: None,
+            recovered_file_name: None,
+        }
     };
     Ok(OpenedLesson {
         session_id,
         progress: Some(progress),
         generated: None,
-        draft,
+        draft: draft.draft,
+        recovered_draft_file_name: draft.recovered_file_name,
     })
 }
 
@@ -90,11 +98,13 @@ fn open_generated(data_dir: &AppDataDir, lesson_id: &str) -> Result<OpenedLesson
         SessionKind::Generated,
         meta.session_difficulty(),
     )?;
+    let draft = data_dir.open_draft(lesson_id)?;
     Ok(OpenedLesson {
         session_id: Some(session.session_id),
         progress: None,
         generated: Some(meta),
-        draft: data_dir.read_draft(lesson_id)?,
+        draft: draft.draft,
+        recovered_draft_file_name: draft.recovered_file_name,
     })
 }
 

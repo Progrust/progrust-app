@@ -39,6 +39,8 @@ import { CodeEditor, KeyCode, KeyMod } from "../editor";
 import type { EditorCommand } from "../editor";
 import { lessonRoute, nextLesson } from "../lessons/nextLesson";
 import { Markdown } from "../markdown/Markdown";
+import { recoveredDraftToast } from "../notifications/recoveredToasts";
+import { useToasts } from "../notifications/Toasts";
 import { useNavigation } from "../router";
 import type { Route } from "../router";
 import { useLessonModal } from "../search/lessonModalContext";
@@ -120,12 +122,23 @@ type State =
 // 教材・下書き・章の並び・設定を読み込む。`open_lesson` は、画面を開いたときに 1 回だけ呼ぶ
 // （「もう一度読み込む」では、呼んでいない場合だけ呼ぶ）。章末復習レッスンでは、これが試行セッションの開始になり、
 // 動画画面から来たときは、同じセッションの継続になる。
+// `open_lesson` で読み込めない下書きを退避したときは、退避した後のファイル名を `onRecoveredDraft` に渡す
+// （呼んだ 1 回につき 1 度だけ）。
 async function load(
   lessonId: string,
   opened: { current: ReturnType<typeof openLesson> | null },
+  onRecoveredDraft: (backupFileName: string) => void,
 ): Promise<Loaded> {
   if (opened.current === null) {
     const promise = openLesson(lessonId);
+    promise.then(
+      ({ recovered_draft_file_name: recovered }) => {
+        if (recovered !== null) {
+          onRecoveredDraft(recovered);
+        }
+      },
+      () => {},
+    );
     // 失敗したときは、次の読み込みで呼び直す。
     promise.catch(() => {
       if (opened.current === promise) {
@@ -162,10 +175,14 @@ export function ExerciseScreen({ lessonId }: { lessonId: string }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<State>({ state: "loading" });
   const opened = useRef<ReturnType<typeof openLesson> | null>(null);
+  const { showToast } = useToasts();
 
   useEffect(() => {
     let cancelled = false;
-    load(lessonId, opened).then(
+    // 下書きの退避は、画面を離れた後でも知らせる（open_lesson はもう退避していて、2 度は返さない）。
+    load(lessonId, opened, (backupFileName) => {
+      showToast(recoveredDraftToast(backupFileName));
+    }).then(
       (loaded) => {
         if (!cancelled) {
           setState({ state: "ready", loaded });
@@ -180,7 +197,7 @@ export function ExerciseScreen({ lessonId }: { lessonId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [lessonId, attempt]);
+  }, [lessonId, attempt, showToast]);
 
   const retry = useCallback(() => {
     setState({ state: "loading" });

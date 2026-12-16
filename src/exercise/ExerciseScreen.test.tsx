@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Chapter, LessonKind, Script } from "../commands/content";
 import type { SubmitResult } from "../commands/run";
 import type { CodeEditorProps } from "../editor";
+import { ToastProvider } from "../notifications/Toasts";
 import { NavigationContext } from "../router";
 import type { Route } from "../router";
 import { useLessonModal } from "../search/lessonModalContext";
@@ -182,6 +183,8 @@ type Options = {
   kind?: LessonKind;
   // レッスン ID から下書きのファイルへの対応。無いレッスンは、下書きが無い。
   drafts?: { [lessonId: string]: { [path: string]: string } };
+  // レッスン ID から、open_lesson で読み込めない下書きを退避したときの、退避した後のファイル名への対応。
+  recoveredDrafts?: { [lessonId: string]: string };
   starter?: { [path: string]: string };
   failLesson?: boolean;
   layout?: "single" | "multi";
@@ -316,6 +319,8 @@ function mockCommands(calls: Calls, options: Options = {}) {
                   updated_at: "2026-11-01T00:00:00+09:00",
                   files,
                 },
+          recovered_draft_file_name:
+            options.recoveredDrafts?.[lessonId] ?? null,
         };
       }
       case "get_environment_status": {
@@ -402,12 +407,14 @@ function setup(lessonId: string, options: Options = {}) {
     <NavigationContext
       value={{ route: { name: "exercise", lessonId: id }, navigate }}
     >
-      {/* App と同じく、レッスン検索の動画のモーダルを置く。 */}
-      <LessonModalProvider>
-        <CaptureLessonModal />
-        {/* App と同じく、レッスンごとに作り直す。 */}
-        <ExerciseScreen key={id} lessonId={id} />
-      </LessonModalProvider>
+      {/* App と同じく、トーストを出せるようにし、レッスン検索の動画のモーダルを置く。 */}
+      <ToastProvider>
+        <LessonModalProvider>
+          <CaptureLessonModal />
+          {/* App と同じく、レッスンごとに作り直す。 */}
+          <ExerciseScreen key={id} lessonId={id} />
+        </LessonModalProvider>
+      </ToastProvider>
     </NavigationContext>
   );
   const view = render(ui(lessonId));
@@ -538,6 +545,37 @@ describe("開いたとき", () => {
     await editor();
     expect(screen.queryByRole("button", { name: "動画を見直す" })).toBeNull();
     expect(screen.getByRole("link", { name: "レッスン一覧" })).toBeVisible();
+  });
+
+  it("読み込めない下書きを退避したときは、初期コードで開き、トーストで知らせる", async () => {
+    setup("ch04-02", {
+      recoveredDrafts: { "ch04-02": "ch04-02.json.broken-20261216T143205" },
+    });
+    expect(await editor()).toHaveValue(STARTER);
+    const toast = await screen.findByRole("alert");
+    expect(toast).toHaveTextContent("下書きを読み込めませんでした");
+    expect(toast).toHaveTextContent(
+      "下書きを読み込めなかったため、初期コードで開きました。元のファイルは ch04-02.json.broken-20261216T143205 として残しています",
+    );
+  });
+
+  it("下書きを退避しなかったときは、トーストを出さない", async () => {
+    setup("ch04-02", {
+      drafts: { "ch04-02": { "src/main.rs": "// 書きかけ\n" } },
+    });
+    expect(await editor()).toHaveValue("// 書きかけ\n");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("下書きのトーストは、「もう一度読み込む」で読み込み直しても、1 度だけ出す", async () => {
+    setup("ch04-02", {
+      failLesson: true,
+      recoveredDrafts: { "ch04-02": "ch04-02.json.broken-20261216T143205" },
+    });
+    await screen.findByText("演習を読み込めませんでした。");
+    fireEvent.click(screen.getByRole("button", { name: "もう一度読み込む" }));
+    expect(await editor()).toHaveValue(STARTER);
+    expect(screen.getAllByText(/下書きを読み込めなかったため/)).toHaveLength(1);
   });
 
   it("読み込めなかったら「もう一度読み込む」で読み込み直し、open_lesson は呼び直さない", async () => {

@@ -46,6 +46,9 @@ export type OpenedLesson = {
   generated: GenerationMeta | null;
   // 下書き。無いときと、演習の無いレッスンでは null。
   draft: Draft | null;
+  // この呼び出しで、読み込めない下書きを退避したときの、退避した後のファイル名
+  // （例: ch04-04.json.broken-20261216T143205）。退避しなかったときは null。画面はトーストで知らせる。
+  recovered_draft_file_name: string | null;
 };
 
 // レッスンを開いたことを記録し、更新した後の進捗を受け取る。

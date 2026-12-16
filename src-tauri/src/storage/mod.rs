@@ -7,10 +7,14 @@
 //!   変換の関数を渡して [`AppDataDir::read_migrated_json`] で読む。
 //! - 下書き・試行ログのように、無い状態が初期状態であるファイルは [`AppDataDir::read_optional_versioned_json`]
 //!   で読む。読み込めないときは退避し、作り直さずに、無いものとして扱う。
+//! - 読み込めないファイルを退避したことは、[`AppDataDir::with_moved_aside_listener`] で付けた処理に渡し、
+//!   `settings.json`・`progress.json`・`jobs.json` の退避は [`AppDataDir::take_recovered_files`] で渡すまで覚えておく
+//!   （`recovered`）。
 //! - `{app_data_dir}` の外にもありうるファイル（作業領域の `prepared.json` など）は、パスを渡して
 //!   [`write_json_file`] で書き、読んだ内容を [`parse_versioned_json`] で読む。
 
 mod error;
+mod recovered;
 mod versioned;
 mod write;
 
@@ -21,6 +25,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::{AppHandle, Manager, Runtime};
 
 pub use error::StorageError;
+pub use recovered::{MovedAside, RecoveredFile, RecoveredFileKind};
 pub use versioned::{Loaded, Migration, parse_versioned_json};
 pub use write::write_json_file;
 
@@ -34,6 +39,8 @@ pub struct AppDataDir {
     root: PathBuf,
     /// ファイルのパスごとのロック。同じファイルへの読み書きを直列化する。
     locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
+    /// 読み込めないファイルを退避したことの記録と、退避したときに呼ぶ処理。
+    recovery: recovered::Recovery,
 }
 
 impl AppDataDir {
@@ -42,6 +49,7 @@ impl AppDataDir {
         Self {
             root: root.into(),
             locks: Mutex::new(HashMap::new()),
+            recovery: recovered::Recovery::default(),
         }
     }
 

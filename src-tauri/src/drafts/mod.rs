@@ -91,6 +91,16 @@ impl From<DraftError> for CommandError {
     }
 }
 
+/// レッスンを開いたときに読んだ下書き（[`AppDataDir::open_draft`]）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenedDraft {
+    /// 下書き。無いときと、読み込めない下書きを退避したときは `None`。
+    pub draft: Option<Draft>,
+    /// 読み込めない下書きを退避したときの、退避した後のファイル名（例: `ch04-04.json.broken-20261216T143205`）。
+    /// 退避しなかったときは `None`。
+    pub recovered_file_name: Option<String>,
+}
+
 /// 下書きの、`{app_data_dir}` からの相対パス。
 fn draft_file(lesson_id: &str) -> String {
     format!("drafts/{lesson_id}.json")
@@ -99,9 +109,21 @@ fn draft_file(lesson_id: &str) -> String {
 impl AppDataDir {
     /// 下書きを読む。無いときと、読み込めない下書きを退避したときは `None`。
     pub fn read_draft(&self, lesson_id: &str) -> Result<Option<Draft>, StorageError> {
-        Ok(self
-            .read_optional_versioned_json(draft_file(lesson_id), SCHEMA_VERSION)?
-            .value)
+        Ok(self.open_draft(lesson_id)?.draft)
+    }
+
+    /// レッスンを開いたときに、下書きを読む。読み込めない下書きを退避したときは、退避した後のファイル名も返す
+    /// （画面がトーストで知らせる。spec/lesson-flow/drafts.md）。
+    pub fn open_draft(&self, lesson_id: &str) -> Result<OpenedDraft, StorageError> {
+        let loaded = self.read_optional_versioned_json(draft_file(lesson_id), SCHEMA_VERSION)?;
+        Ok(OpenedDraft {
+            draft: loaded.value,
+            recovered_file_name: loaded.broken_backup.and_then(|backup| {
+                backup
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            }),
+        })
     }
 
     /// エディタ上の全ファイル `files` を下書きに保存し、保存した下書きを返す。`updated_at` はいまの日時にする。
@@ -283,5 +305,42 @@ mod tests {
         .unwrap();
         assert_eq!(dir.read_draft("ch04-04").unwrap(), None);
         assert!(!temp.path().join("drafts/ch04-04.json").exists());
+    }
+
+    /// レッスンを開いたときに読み込めない下書きを退避したら、退避した後のファイル名を返す。退避しなかったときは `None`。
+    #[test]
+    fn open_draft_returns_the_backup_file_name_only_when_moved_aside() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = AppDataDir::new(temp.path());
+        assert_eq!(
+            dir.open_draft("ch04-04").unwrap(),
+            OpenedDraft {
+                draft: None,
+                recovered_file_name: None
+            }
+        );
+        let saved = dir
+            .save_draft("ch04-04", Language::Rust, files(&[("src/main.rs", "")]))
+            .unwrap();
+        assert_eq!(
+            dir.open_draft("ch04-04").unwrap(),
+            OpenedDraft {
+                draft: Some(saved),
+                recovered_file_name: None
+            }
+        );
+        dir.write_text("drafts/ch04-04.json", "{ 壊れた").unwrap();
+        let opened = dir.open_draft("ch04-04").unwrap();
+        assert_eq!(opened.draft, None);
+        let name = opened.recovered_file_name.unwrap();
+        assert!(name.starts_with("ch04-04.json.broken-"), "{name}");
+        assert_eq!(
+            fs::read_to_string(temp.path().join("drafts").join(&name)).unwrap(),
+            "{ 壊れた"
+        );
+        // 下書きを退避したことは、覚えない（`open_lesson` の戻り値で知らせる）。
+        assert_eq!(dir.take_recovered_files(), []);
+        // 次に開いたときは、もう退避しない。
+        assert_eq!(dir.open_draft("ch04-04").unwrap().recovered_file_name, None);
     }
 }

@@ -19,6 +19,8 @@ import { getSettings } from "../commands/settings";
 import type { Settings } from "../commands/settings";
 import { useEnvironmentStatus } from "../environment/useEnvironmentStatus";
 import { lessonRoute, nextLesson } from "../lessons/nextLesson";
+import { recoveredDraftToast } from "../notifications/recoveredToasts";
+import { useToasts } from "../notifications/Toasts";
 import { useNavigation } from "../router";
 import { useLessonModal } from "../search/lessonModalContext";
 import { lessonVideoOf } from "./lessonVideoData";
@@ -71,18 +73,29 @@ type State =
   | { state: "ready"; loaded: Loaded };
 
 // 教材・進捗・設定・動画のコードを読み込む。`open_lesson` は、画面を開いたときに 1 回だけ呼ぶ
-// （「もう一度読み込む」では、呼んでいない場合だけ呼ぶ）。
+// （「もう一度読み込む」では、呼んでいない場合だけ呼ぶ）。`open_lesson` で読み込めない下書きを退避したときは、
+// 退避した後のファイル名を `onRecoveredDraft` に渡す（呼んだ 1 回につき 1 度だけ）。
 async function load(
   lessonId: string,
   opened: { current: Promise<LessonProgress | null> | null },
   onKnown: (patch: Partial<Known>) => void,
+  onRecoveredDraft: (backupFileName: string) => void,
 ): Promise<Loaded> {
   const chaptersPromise = listChapters().then(({ chapters }) => {
     onKnown({ chapters });
     return chapters;
   });
   if (opened.current === null) {
-    const promise = openLesson(lessonId).then((o) => o.progress);
+    const request = openLesson(lessonId);
+    request.then(
+      ({ recovered_draft_file_name: recovered }) => {
+        if (recovered !== null) {
+          onRecoveredDraft(recovered);
+        }
+      },
+      () => {},
+    );
+    const promise = request.then((o) => o.progress);
     // 失敗したときは、次の読み込みで呼び直す。
     promise.catch(() => {
       if (opened.current === promise) {
@@ -133,14 +146,23 @@ export function VideoScreen({ lessonId }: { lessonId: string }) {
   const [state, setState] = useState<State>({ state: "loading" });
   const [known, setKnown] = useState(NOTHING_KNOWN);
   const opened = useRef<Promise<LessonProgress | null> | null>(null);
+  const { showToast } = useToasts();
 
   useEffect(() => {
     let cancelled = false;
-    load(lessonId, opened, (patch) => {
-      if (!cancelled) {
-        setKnown((k) => ({ ...k, ...patch }));
-      }
-    }).then(
+    load(
+      lessonId,
+      opened,
+      (patch) => {
+        if (!cancelled) {
+          setKnown((k) => ({ ...k, ...patch }));
+        }
+      },
+      // 下書きの退避は、画面を離れた後でも知らせる（open_lesson はもう退避していて、2 度は返さない）。
+      (backupFileName) => {
+        showToast(recoveredDraftToast(backupFileName));
+      },
+    ).then(
       (loaded) => {
         if (!cancelled) {
           setState({ state: "ready", loaded });
@@ -155,7 +177,7 @@ export function VideoScreen({ lessonId }: { lessonId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [lessonId, attempt]);
+  }, [lessonId, attempt, showToast]);
 
   const retry = useCallback(() => {
     setState({ state: "loading" });
