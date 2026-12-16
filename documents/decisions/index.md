@@ -42,6 +42,7 @@
 * [ADR 0305](0305-name-and-prune-analysis-history-files.md) - 分析ファイルの旧版は、analysis.md を動かさずに中身を写して history/ に作り、同じ名前があるときは .md の前に -2、-3… を付け、直近 20 件を残すときは名前の日時と番号で新しさを比べ、形に合わない名前のファイルは数えず消さない
 * [ADR 0309](0309-refresh-job-list-after-reset.md) - リセットで `jobs.json` からジョブが消えたときは `job_updated` を送らず、画面はリセットのコマンドが戻ったあとに `list_jobs` を呼び直してジョブの一覧を作り直す
 * [ADR 0330](0330-upgrade-remotion-to-4-0-550-for-ws-vulnerability.md) - npm audit が報告した間接の依存 ws の脆弱性に対応して、remotion と @remotion/ で始まるパッケージを 4.0.550 に上げ、ws を直った版にする
+* [ADR 0336](0336-search-highlights-widen-to-normalized-units.md) - レッスン検索の小文字化を 1 文字ずつにし、正規化で長さが変わる部分の途中で一致したときは強調する範囲をその部分の元の文字全体に広げ、起動時に索引を作れなくても起動を止めずに search_lessons がそのエラーを返す
 
 # 教材データ形式
 

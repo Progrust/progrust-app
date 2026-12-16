@@ -8,6 +8,10 @@
 //! `generated/{generation_id}/` にある。[`ContentDir`] のメソッドは、生成問題を無いレッスンと同じに扱う
 //! （レッスン一覧・学習順・推奨レッスンに入れない）。生成問題を開くときは、[`get_generated_lesson`] と
 //! [`ready_generated_meta`] で読む。
+//!
+//! レッスン検索の索引と検索の処理は、[`search`] にある。
+
+pub mod search;
 
 use std::collections::BTreeMap;
 use std::fmt;

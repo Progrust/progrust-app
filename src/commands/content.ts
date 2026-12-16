@@ -102,3 +102,32 @@ export function listChapters(): Promise<ChapterList> {
 export function getLesson(lessonId: string): Promise<LessonDetail> {
   return invoke<LessonDetail>("get_lesson", { lesson_id: lessonId });
 }
+
+// 元の文字列の中の範囲。位置は UTF-16 の単位（JavaScript の文字列の添字）で、end は範囲の直後。
+export type SearchHighlight = {
+  start: number;
+  end: number;
+};
+
+// レッスン検索の結果の 1 件（documents/spec/architecture/commands/content.md「search_lessons」）。
+export type LessonSearchResult = {
+  lesson_id: string;
+  chapter_id: string;
+  chapter_title: string;
+  // レッスンの言語と、属する章の番号（get_lesson の同名の項目）。
+  language: Language;
+  chapter_number: number;
+  title: string;
+  title_highlights: SearchHighlight[];
+  // 一致した検索ワード（lesson.json の tags）と、その中で一致した範囲。
+  matched_tags: { tag: string; highlights: SearchHighlight[] }[];
+};
+
+export type LessonSearchResults = {
+  results: LessonSearchResult[];
+};
+
+// 検索窓に入力した文字列で、レッスンを検索する。
+export function searchLessons(query: string): Promise<LessonSearchResults> {
+  return invoke<LessonSearchResults>("search_lessons", { query });
+}

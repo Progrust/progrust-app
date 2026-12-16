@@ -3,6 +3,7 @@
 use tauri::State;
 
 use super::error::CommandError;
+use crate::content::search::{LessonSearch, SearchResults};
 use crate::content::{
     ChapterList, ContentDir, LessonDetail, get_generated_lesson, is_generated_lesson_id,
 };
@@ -26,4 +27,13 @@ pub fn get_lesson(
         return Ok(get_generated_lesson(&data_dir, &lesson_id)?);
     }
     Ok(content.get_lesson(&lesson_id)?)
+}
+
+/// ヘッダーの検索窓のレッスン検索。起動時に作った索引で検索する。索引を作れなかったときは、そのときの失敗を返す。
+#[tauri::command(rename_all = "snake_case")]
+pub fn search_lessons(
+    search: State<'_, LessonSearch>,
+    query: String,
+) -> Result<SearchResults, CommandError> {
+    search.search(&query)
 }
