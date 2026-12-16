@@ -12,6 +12,7 @@ import {
 import type { PlaybackRate, Settings, Theme } from "../commands/settings";
 import { applyTheme } from "../theme";
 import { AiSection } from "./AiSection";
+import { AppSection } from "./AppSection";
 import { EnvironmentSection } from "./EnvironmentSection";
 import { LearningDataSection } from "./LearningDataSection";
 import { Row, Section } from "./SettingsParts";
@@ -304,11 +305,7 @@ export function SettingsView({
 
       <LearningDataSection />
 
-      <Section id="s-app" title="アプリ">
-        <Row title="バージョン" help={`Progrust ${version}`}>
-          {null}
-        </Row>
-      </Section>
+      <AppSection version={version} />
     </main>
   );
 }

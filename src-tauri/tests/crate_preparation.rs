@@ -17,7 +17,7 @@ mod fake_rust;
 use std::{
     fs,
     path::Path,
-    sync::mpsc,
+    sync::{Arc, mpsc},
     time::{Duration, Instant},
 };
 
@@ -31,6 +31,8 @@ use progrust_lib::environment::{
     CargoSearch, ClangSearch, ClaudeSearch, CratesState, DetectedTools, ENVIRONMENT_UPDATED,
     Environment, RustTools, ToolSearch, start_detection,
 };
+use progrust_lib::jobs::executor::SystemClock;
+use progrust_lib::logging;
 use progrust_lib::runner::RunnerDir;
 use progrust_lib::runner::prepared::{
     PreparedRecord, PreparedStatus, crates_hash, read_prepared, rustc_verbose_version,
@@ -382,6 +384,67 @@ fn a_retry_that_fails_again_is_failed() {
         fx.wait_finished();
     }
     assert_eq!(cargo_calls(fake.cargo()).len(), 3);
+}
+
+/// 初回準備の開始と終了（結果）を、アプリのログの `environment` の領域に記録する（spec/non-functional/logging.md
+/// 「記録する内容」）。失敗のときは、どの段で失敗したかだけを書き、cargo の出力（標準エラー出力）は書かない。
+/// アプリの終了で止めたときも記録する。
+#[test]
+fn preparation_start_and_end_are_recorded_in_the_log() {
+    let mut fx = Fixture::new();
+    let logs = fx.data_dir.root().join("logs");
+    logging::start(fx.app.handle(), &logs, Arc::new(SystemClock));
+    let fake = FakeRust::new("1.100.0");
+    set_behavior(fake.cargo(), "fail", "fail");
+    fx.start(Some(&fake));
+    fx.wait_update("failed");
+    fx.wait_finished();
+    set_behavior(fake.cargo(), "hang", "hang");
+    assert_eq!(fx.invoke("retry_crate_preparation"), Ok(Value::Null));
+    wait_hanging(&fake);
+    stop_crate_preparation_on_exit(fx.app.handle());
+
+    // 時計はアプリと同じ（現地時刻）なので、日付をまたいでも読めるように、ファイルを名前の順につなぐ。
+    let mut files: Vec<_> = fs::read_dir(&logs)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    let lines: Vec<String> = files
+        .iter()
+        .flat_map(|path| {
+            fs::read_to_string(path)
+                .unwrap()
+                .lines()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        !lines.iter().any(|line| line.contains("fake cargo")),
+        "cargo の出力を書かない: {lines:#?}"
+    );
+    // 日時を除いた、レベル・領域・本文のうち、初回準備のもの。
+    let preparation: Vec<String> = lines
+        .iter()
+        .map(|line| line.split_once(' ').unwrap().1.to_string())
+        .filter(|line| line.contains("初回準備"))
+        .collect();
+    let started = format!(
+        "INFO environment 初回準備を始めた（cargo: {}、rustc: {}）",
+        fake.cargo().display(),
+        fake.rustc().display()
+    );
+    assert_eq!(
+        preparation,
+        [
+            started.clone(),
+            "ERROR environment 初回準備が終わった（結果: failed）: `cargo build`が失敗しました（終了コード 101）。"
+                .to_string(),
+            started,
+            "INFO environment 初回準備を止めた（prepared.json は書かない）".to_string(),
+        ]
+    );
 }
 
 /// 初回準備を `ready` まで進める。手順の 4（`cp -c`）があるので、macOS のときだけ実行する。

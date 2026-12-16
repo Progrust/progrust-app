@@ -43,6 +43,7 @@ pub fn redetect_tools<R: Runtime>(app: &AppHandle<R>) -> EnvironmentStatus {
     search.claude.configured_claude = claude;
     search.clang.configured_clang = clang;
     let tools = search.detect();
+    super::log_detection(app, "再検出", &search, &tools);
 
     // 判定は、置き換える前に、ロックの外で行う。`preparing` のときは判定しない。`failed` のときは、それ自体が
     // 「実行する条件」に当たるので、判定しない（prepared.json に書けずに failed になったときも始め直す）。

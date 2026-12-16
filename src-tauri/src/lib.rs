@@ -10,6 +10,7 @@ pub mod drafts;
 pub mod environment;
 pub mod generation;
 pub mod jobs;
+pub mod logging;
 pub mod progress;
 pub mod records;
 pub mod reset;
@@ -102,6 +103,13 @@ pub fn run() {
         // `app_builder` には入れず、テストでは一時ディレクトリの `AppDataDir` を `manage` で置けるようにする。
         .setup(|app| {
             let data_dir = AppDataDir::from_app(app.handle())?;
+            // アプリのログ（`{app_data_dir}/logs/`）を始め、起動したことを書く。古いログを消す。ほかの処理がログを
+            // 書けるように、最初に置く（spec/non-functional/logging.md）。
+            logging::start(
+                app.handle(),
+                logging::logs_dir(&data_dir),
+                std::sync::Arc::new(SystemClock),
+            );
             // 設定の `tool_paths`。設定を読めないときは、設定のパスを使わずに探す。
             let configured_cargo = environment::configured_cargo(&data_dir);
             let configured_claude = environment::configured_claude(&data_dir);
@@ -158,18 +166,24 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                // 動いている実行・テスト実行・提出を止める。run_finished を送らず、試行ログに追記しない。
-                commands::run::stop_runs_on_exit(app);
-                // 回答中の質問の claude を止め、終わるまで待つ（最大で数秒）。chat_finished は送らない。
-                commands::chat::stop_chats_on_exit(app);
-                // 実行中のジョブの claude を止め、終わるまで待つ（最大で数秒）。ジョブは running のまま残し、
-                // 次の起動で pending に戻す。
-                jobs::executor::stop_jobs_on_exit(app);
-                // 動いている初回準備の cargo を止める。prepared.json は書かず、次回の起動でやり直す（ADR 0236）。
-                environment::preparation::stop_crate_preparation_on_exit(app);
-                end_sessions_on_exit(app);
+                on_exit(app);
             }
         });
+}
+
+/// アプリを終了するときの処理。終了することをログに書いてから、動いているものを止める。
+pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
+    logging::record_exit(app);
+    // 動いている実行・テスト実行・提出を止める。run_finished を送らず、試行ログに追記しない。
+    commands::run::stop_runs_on_exit(app);
+    // 回答中の質問の claude を止め、終わるまで待つ（最大で数秒）。chat_finished は送らない。
+    commands::chat::stop_chats_on_exit(app);
+    // 実行中のジョブの claude を止め、終わるまで待つ（最大で数秒）。ジョブは running のまま残し、
+    // 次の起動で pending に戻す。
+    jobs::executor::stop_jobs_on_exit(app);
+    // 動いている初回準備の cargo を止める。prepared.json は書かず、次回の起動でやり直す（ADR 0236）。
+    environment::preparation::stop_crate_preparation_on_exit(app);
+    end_sessions_on_exit(app);
 }
 
 /// アプリを終了するときに、正解済みで終わっていないセッションを終える（Rust のレッスンと生成問題なら記録ジョブを
