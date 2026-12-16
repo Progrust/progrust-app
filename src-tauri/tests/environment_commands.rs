@@ -15,13 +15,13 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{Arc, mpsc},
     thread,
     time::Duration,
 };
 
 use claude::FakeClaude;
-use common::{LOCAL_URL, app, invoke};
+use common::{LOCAL_URL, TEST_APP_VERSION, app, invoke};
 use fake_rust::FakeRust;
 use progrust_lib::claude::{ClaudeEnv, ENV_VAR_NAMES};
 use progrust_lib::commands::error::ErrorCode;
@@ -30,6 +30,8 @@ use progrust_lib::environment::{
     Environment, REQUIRED_RUSTC_VERSION, RustTools, ToolSearch, VERSION_TIMEOUT, configured_cargo,
     configured_claude, start_detection,
 };
+use progrust_lib::jobs::executor::SystemClock;
+use progrust_lib::logging;
 use progrust_lib::runner::RunnerDir;
 use progrust_lib::runner::prepared::{
     PreparedRecord, crates_hash, rustc_verbose_version, write_prepared,
@@ -996,6 +998,68 @@ fn get_environment_status_returns_the_detected_claude() {
     assert_eq!(
         app.state::<Environment>().claude(),
         Some(claude_tool(&claude))
+    );
+}
+
+/// ログのディレクトリ `logs` の、すべてのファイルの行。時計はアプリと同じ（現地時刻）なので、日付をまたいでも
+/// 読めるように、ファイルを名前の順につなぐ。
+fn log_lines(logs: &Path) -> Vec<String> {
+    let mut names: Vec<PathBuf> = std::fs::read_dir(logs)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    names.sort();
+    names
+        .iter()
+        .flat_map(|path| {
+            std::fs::read_to_string(path)
+                .unwrap()
+                .lines()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// 起動時の検出で見つかったツールを、パスとバージョンと、自動で検出したか設定で指定したかと一緒に、アプリのログの
+/// `environment` の領域に `INFO` で記録する（spec/non-functional/logging.md「記録する内容」）。
+#[test]
+fn detected_tools_are_recorded_in_the_log() {
+    let rust = FakeRust::new("1.100.0");
+    let (app, _window, data) = app_prepared_for(&rust);
+    let logs = data.path().join("logs");
+    logging::start(app.handle(), &logs, Arc::new(SystemClock));
+    let claude = FakeClaude::new();
+    let home = empty_dir();
+    start_detection(
+        app.handle(),
+        ToolSearch {
+            cargo: search(None, &[dir_of(&rust)], home.path()),
+            claude: claude_search(Some(claude.path()), &[], home.path(), &[]),
+            clang: ClangSearch::nowhere(),
+        },
+    );
+    let _ = app.state::<Environment>().status();
+    let lines = log_lines(&logs);
+    let message = |line: &String| {
+        // 日時を除いた、レベル・領域・本文。
+        line.split_once(' ').unwrap().1.to_string()
+    };
+    assert_eq!(
+        lines.iter().map(message).collect::<Vec<_>>(),
+        [
+            format!("INFO app 起動した（バージョン: {TEST_APP_VERSION}）"),
+            format!(
+                "INFO environment 起動時の検出: cargo を見つけた（cargo: {}、rustc: {}、rustc のバージョン: 1.100.0、自動で検出）",
+                rust.cargo().display(),
+                rust.rustc().display()
+            ),
+            format!(
+                "INFO environment 起動時の検出: claude を見つけた（パス: {}、バージョン: 2.1.329、設定で指定したパス）",
+                claude.path().display()
+            ),
+            "WARN environment 起動時の検出: clang が見つからなかった".to_string(),
+        ]
     );
 }
 

@@ -29,6 +29,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::claude::ClaudeEnv;
 use crate::commands::error::{CommandError, ErrorCode};
+use crate::logging::{self, Area, Level};
 use crate::runner::process::Stopper;
 use crate::storage::AppDataDir;
 
@@ -920,12 +921,109 @@ pub fn start_detection<R: Runtime>(app: &AppHandle<R>, search: ToolSearch) {
     let app = app.clone();
     thread::spawn(move || {
         let tools = search.detect();
+        log_detection(&app, "起動時の検出", &search, &tools);
         if let Some(rust) = &tools.cargo {
             preparation::prepare_crates_if_needed(&app, &environment, rust);
         }
         environment.finish_detection(tools);
         preparation::notify(&app, &environment);
     });
+}
+
+// ---- 検出の結果のログ ----
+
+/// 検出の結果（`cargo`・`rustc`・`claude`・`clang` のパス、バージョン、自動で検出したか設定で指定したか、
+/// 見つからなかったこと）を、アプリのログの `environment` の領域に書く（spec/non-functional/logging.md
+/// 「記録する内容」）。`when` は、いつの検出か（「起動時の検出」「再検出」）。見つかったときは `INFO`、見つから
+/// なかったときと、`rustc` のバージョンが足りないときは `WARN` にする。
+pub(crate) fn log_detection<R: Runtime>(
+    app: &AppHandle<R>,
+    when: &str,
+    search: &ToolSearch,
+    tools: &DetectedTools,
+) {
+    for (level, message) in detection_lines(when, search, tools) {
+        logging::log(app, level, Area::Environment, &message);
+    }
+}
+
+/// [`log_detection`] が書く行（レベルと本文）。ツールごとに 1 行。
+pub(crate) fn detection_lines(
+    when: &str,
+    search: &ToolSearch,
+    tools: &DetectedTools,
+) -> Vec<(Level, String)> {
+    let configured_cargo = search.cargo.configured_cargo.as_deref();
+    let cargo = match &tools.cargo {
+        Some(rust) => {
+            let mut message = format!(
+                "{when}: cargo を見つけた（cargo: {}、rustc: {}、rustc のバージョン: {}、{}）",
+                rust.cargo.display(),
+                rust.rustc.display(),
+                rust.rustc_version,
+                source(configured_cargo, &rust.cargo),
+            );
+            if rust.rustc_version.meets_requirement() {
+                (Level::Info, message)
+            } else {
+                message.push_str(&format!(
+                    "。rustc のバージョンが、必要な {REQUIRED_RUSTC_VERSION} に足りない"
+                ));
+                (Level::Warn, message)
+            }
+        }
+        None => (Level::Warn, not_found(when, "cargo", configured_cargo)),
+    };
+    let configured_claude = search.claude.configured_claude.as_deref();
+    let claude = match &tools.claude {
+        Some(claude) => (
+            Level::Info,
+            format!(
+                "{when}: claude を見つけた（パス: {}、バージョン: {}、{}）",
+                claude.path.display(),
+                claude.version,
+                source(configured_claude, &claude.path),
+            ),
+        ),
+        None => (Level::Warn, not_found(when, "claude", configured_claude)),
+    };
+    let configured_clang = search.clang.configured_clang.as_deref();
+    let clang = match &tools.clang {
+        Some(clang) => (
+            Level::Info,
+            format!(
+                "{when}: clang を見つけた（パス: {}、バージョン: {}、{}）",
+                clang.path.display(),
+                clang.version.as_deref().unwrap_or("取り出せなかった"),
+                source(configured_clang, &clang.path),
+            ),
+        ),
+        None => (Level::Warn, not_found(when, "clang", configured_clang)),
+    };
+    vec![cargo, claude, clang]
+}
+
+/// 見つかったパス `found` が、設定で指定したパス `configured` か、自動で検出したものか（設定画面の表示と同じ決め方）。
+fn source(configured: Option<&Path>, found: &Path) -> String {
+    match configured {
+        Some(configured) if configured == found => "設定で指定したパス".to_string(),
+        Some(configured) => format!(
+            "自動で検出。設定で指定したパス {} は使えなかった",
+            configured.display()
+        ),
+        None => "自動で検出".to_string(),
+    }
+}
+
+/// ツール `tool` が見つからなかったことの本文。
+fn not_found(when: &str, tool: &str, configured: Option<&Path>) -> String {
+    match configured {
+        Some(configured) => format!(
+            "{when}: {tool} が見つからなかった（設定で指定したパス {} も使えなかった）",
+            configured.display()
+        ),
+        None => format!("{when}: {tool} が見つからなかった"),
+    }
 }
 
 #[cfg(test)]
@@ -1246,6 +1344,94 @@ mod tests {
         assert_eq!(
             search.clang.system_dir.as_deref(),
             Some(Path::new("/usr/bin"))
+        );
+    }
+
+    fn rust_tools(dir: &str, version: &str) -> RustTools {
+        RustTools {
+            cargo: Path::new(dir).join("cargo"),
+            rustc: Path::new(dir).join("rustc"),
+            rustc_version: version.parse().unwrap(),
+        }
+    }
+
+    fn search_with(cargo: Option<&str>, claude: Option<&str>, clang: Option<&str>) -> ToolSearch {
+        ToolSearch {
+            cargo: CargoSearch {
+                configured_cargo: cargo.map(PathBuf::from),
+                ..CargoSearch::default()
+            },
+            claude: ClaudeSearch {
+                configured_claude: claude.map(PathBuf::from),
+                ..ClaudeSearch::nowhere()
+            },
+            clang: ClangSearch {
+                configured_clang: clang.map(PathBuf::from),
+                ..ClangSearch::nowhere()
+            },
+        }
+    }
+
+    /// 見つかったツールは、パスとバージョンと、自動で検出したか設定で指定したかを書く。
+    #[test]
+    fn detection_lines_of_found_tools() {
+        let tools = DetectedTools {
+            cargo: Some(rust_tools("/home/me/.cargo/bin", "1.100.0")),
+            claude: Some(ClaudeTool {
+                path: "/opt/claude/claude".into(),
+                version: "2.1.329".into(),
+            }),
+            clang: Some(ClangTool {
+                path: "/usr/bin/clang".into(),
+                version: None,
+            }),
+        };
+        let search = search_with(None, Some("/opt/claude/claude"), Some("/opt/llvm/clang"));
+        assert_eq!(
+            detection_lines("起動時の検出", &search, &tools),
+            [
+                (
+                    Level::Info,
+                    "起動時の検出: cargo を見つけた（cargo: /home/me/.cargo/bin/cargo、rustc: /home/me/.cargo/bin/rustc、rustc のバージョン: 1.100.0、自動で検出）".to_string()
+                ),
+                (
+                    Level::Info,
+                    "起動時の検出: claude を見つけた（パス: /opt/claude/claude、バージョン: 2.1.329、設定で指定したパス）".to_string()
+                ),
+                (
+                    Level::Info,
+                    "起動時の検出: clang を見つけた（パス: /usr/bin/clang、バージョン: 取り出せなかった、自動で検出。設定で指定したパス /opt/llvm/clang は使えなかった）".to_string()
+                ),
+            ]
+        );
+    }
+
+    /// 見つからなかったときと、rustc のバージョンが足りないときは WARN にする。
+    #[test]
+    fn detection_lines_of_missing_tools_and_an_old_rustc() {
+        let tools = DetectedTools {
+            cargo: Some(rust_tools("/opt/rust/bin", "1.99.1")),
+            claude: None,
+            clang: None,
+        };
+        let search = search_with(
+            Some("/opt/rust/bin/cargo"),
+            Some("/opt/claude/claude"),
+            None,
+        );
+        assert_eq!(
+            detection_lines("再検出", &search, &tools),
+            [
+                (
+                    Level::Warn,
+                    "再検出: cargo を見つけた（cargo: /opt/rust/bin/cargo、rustc: /opt/rust/bin/rustc、rustc のバージョン: 1.99.1、設定で指定したパス）。rustc のバージョンが、必要な 1.100.0 に足りない".to_string()
+                ),
+                (
+                    Level::Warn,
+                    "再検出: claude が見つからなかった（設定で指定したパス /opt/claude/claude も使えなかった）".to_string()
+                ),
+                (Level::Warn, "再検出: clang が見つからなかった".to_string()),
+            ]
         );
     }
 }

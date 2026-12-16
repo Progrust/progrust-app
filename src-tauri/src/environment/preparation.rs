@@ -23,6 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{CratesState, CratesStatus, ENVIRONMENT_UPDATED, Environment, RustTools, State};
 use crate::commands::error::{CommandError, ErrorCode};
+use crate::logging::{self, Area, Level};
 use crate::runner::RunnerDir;
 use crate::runner::preparation::{PreparationOutcome, PreparationSpec, prepare};
 use crate::runner::prepared::{
@@ -238,6 +239,16 @@ pub(super) fn spawn_preparation<R: Runtime>(
     let environment = environment.clone();
     let places = places(&app);
     let tools = tools.clone();
+    logging::log(
+        &app,
+        Level::Info,
+        Area::Environment,
+        &format!(
+            "初回準備を始めた（cargo: {}、rustc: {}）",
+            tools.cargo.display(),
+            tools.rustc.display()
+        ),
+    );
     thread::spawn(move || {
         let result = match places {
             Ok((runner, workspace)) => run_preparation(
@@ -252,10 +263,51 @@ pub(super) fn spawn_preparation<R: Runtime>(
             ),
             Err(error) => Some(CratesStatus::failed(error)),
         };
+        // 状態を変える前に書く。状態の変化を待つ側（テストなど）が、書いた後の行を読めるようにする。
+        let (level, message) = preparation_end_line(result.as_ref());
+        logging::log(&app, level, Area::Environment, &message);
         if environment.end_preparation(run, result) {
             notify(&app, &environment);
         }
     });
+}
+
+/// 初回準備が終わったときにログに書く行（レベルと本文）。`result` は [`run_preparation`] の結果。
+///
+/// 失敗したときは、エラーの内容の 1 行目（どの段で失敗したか）だけを書く。2 行目からは cargo などの標準エラー出力の
+/// 末尾で、cargo の出力はログに記録しない（spec/non-functional/logging.md「記録しない内容」）。
+fn preparation_end_line(result: Option<&CratesStatus>) -> (Level, String) {
+    match result {
+        None => (
+            Level::Info,
+            "初回準備を止めた（prepared.json は書かない）".to_string(),
+        ),
+        Some(status) => match status.status {
+            CratesState::Failed => (
+                Level::Error,
+                format!(
+                    "初回準備が終わった（結果: failed）: {}",
+                    status
+                        .error
+                        .as_deref()
+                        .and_then(|error| error.lines().next())
+                        .unwrap_or("")
+                ),
+            ),
+            CratesState::Ready => (
+                Level::Info,
+                format!(
+                    "初回準備が終わった（結果: ready、準備した日時: {}）",
+                    status.prepared_at.as_deref().unwrap_or("")
+                ),
+            ),
+            // run_preparation は ready か failed だけを返す。
+            CratesState::NotStarted | CratesState::Preparing => (
+                Level::Info,
+                format!("初回準備が終わった（結果: {}）", state_name(status.status)),
+            ),
+        },
+    }
 }
 
 /// 初回準備を 1 回動かし、終わった後の状態を返す。止めたときは `None`（状態を変えない）。
@@ -354,5 +406,45 @@ impl Environment {
             .wait_timeout_while(self.lock(), timeout, |state| state.running.is_some())
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.running.is_none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 失敗の行には、エラーの内容の 1 行目（どの段で失敗したか）だけを書き、cargo の標準エラー出力は書かない。
+    #[test]
+    fn a_failure_line_has_only_the_first_line_of_the_error() {
+        let failed = CratesStatus::failed(
+            "`cargo build`が失敗しました（終了コード 101）。\nerror: failed to download `rand`",
+        );
+        assert_eq!(
+            preparation_end_line(Some(&failed)),
+            (
+                Level::Error,
+                "初回準備が終わった（結果: failed）: `cargo build`が失敗しました（終了コード 101）。"
+                    .to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn ready_and_stopped_lines() {
+        assert_eq!(
+            preparation_end_line(Some(&CratesStatus::ready("2026-12-16T09:00:00+09:00"))),
+            (
+                Level::Info,
+                "初回準備が終わった（結果: ready、準備した日時: 2026-12-16T09:00:00+09:00）"
+                    .to_string()
+            )
+        );
+        assert_eq!(
+            preparation_end_line(None),
+            (
+                Level::Info,
+                "初回準備を止めた（prepared.json は書かない）".to_string()
+            )
+        );
     }
 }
