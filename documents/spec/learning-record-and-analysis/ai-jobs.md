@@ -32,7 +32,7 @@ description: "記録セッションと分析セッションの入力、試行ロ
 
 - frontmatter を YAML として解析できること。
 - `outcome` / `severity` が定義済みの値であること。
-- `stumbles[].element` / `smooth_elements` が要素マスタに存在すること。
+- `stumbles[].element` / `smooth_elements` が要素マスタに存在すること。存在しないときの理由（ジョブの `last_error` の `detail`）は、1 行目を「AI 管理フィールドに、要素マスタに無い要素 ID があります。」とし、2 行目に、どの項目のどの値かを書く。アプリのログには 1 行目だけを書く（[アプリのログ](../non-functional/logging.md)「記録する内容」）。
 - 本文に必須セクション（[学習記録ファイル（records/*.md）](record-file.md)「本文」）がすべて存在すること。
 - 検証に失敗した場合はジョブを失敗扱いにしてリトライする。
 - 検証に成功したら、アプリ管理フィールドを上書きして保存する。

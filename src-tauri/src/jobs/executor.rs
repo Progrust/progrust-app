@@ -34,10 +34,12 @@ use chrono::{DateTime, FixedOffset, Local};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::events::{emit_job_updated, in_order};
+use super::log::{call_name, job_context, record_finished, record_started};
 use super::{Job, JobFailure, JobStatus, JobType, JobsFile, Registered, is_due, parse_timestamp};
-use crate::claude::{Canceller, ClaudeCall, ClaudeOutcome};
+use crate::claude::{Canceller, ClaudeCall, ClaudeError, ClaudeOutcome};
 use crate::environment::{ClaudeTool, Environment};
 use crate::generation::FailGenerating;
+use crate::logging;
 use crate::storage::{AppDataDir, StorageError};
 
 /// アプリを終了するときに、止めた `claude` が終わるのを待つ最長の時間。SIGTERM から SIGKILL までの 3 秒に、
@@ -348,6 +350,8 @@ const ALL_TYPES: [JobType; 4] = [
 pub struct JobContext {
     claude: ClaudeTool,
     executor: JobExecutor,
+    /// [`JobContext::run_claude`] の呼び出しがエラーになったときに、アプリのログに書く。
+    on_claude_error: Box<dyn Fn(&ClaudeError) + Send + Sync>,
 }
 
 impl JobContext {
@@ -367,6 +371,7 @@ impl JobContext {
 
     /// `call` で `claude` を呼び、プロセスが終わってから、終わり方を返す。呼んでいる間にジョブを止めると、
     /// `call` の [`Canceller`] で止め、[`ClaudeOutcome::Cancelled`] を返す。既に止めると決めていたら、起動しない。
+    /// エラーで終わったときは、返す前に、アプリのログの `claude` の領域に、ジョブの種類と分類・詳細を書く。
     pub fn run_claude(&self, call: ClaudeCall) -> ClaudeOutcome {
         {
             let mut state = self.executor.lock();
@@ -383,6 +388,9 @@ impl JobContext {
         let outcome = call.run(None);
         if let Some(running) = self.executor.lock().running.as_mut() {
             running.canceller = None;
+        }
+        if let ClaudeOutcome::Failed(error) = &outcome {
+            (self.on_claude_error)(error);
         }
         outcome
     }
@@ -623,6 +631,8 @@ fn round<R: Runtime>(
             picked
         };
         if let Some(job) = &picked {
+            // `job_updated` を送る前に書く。イベントを待つ側（テストなど）が、書いた後の行を読めるようにする。
+            record_started(app, job);
             emit_job_updated(app, job.clone());
         }
         Ok::<_, StorageError>(picked)
@@ -658,6 +668,14 @@ fn round<R: Runtime>(
     let context = JobContext {
         claude,
         executor: executor.clone(),
+        on_claude_error: {
+            let app = app.clone();
+            let call = call_name(job.job_type);
+            let context = job_context(&job);
+            Box::new(move |error: &ClaudeError| {
+                logging::record_claude_error(&app, &call, &context, &error.clone().into());
+            })
+        },
     };
     let outcome = catch_unwind(AssertUnwindSafe(|| handler.run(app, &job, &context)))
         .unwrap_or_else(|_| {
@@ -710,11 +728,23 @@ fn finish<R: Runtime>(
     now: DateTime<FixedOffset>,
 ) -> Result<(), StorageError> {
     let job_id = job.job_id.as_str();
+    let unexpected_stop;
+    let failure = match outcome {
+        JobOutcome::Failed(failure) | JobOutcome::FailedWithoutRetry(failure) => Some(failure),
+        JobOutcome::Stopped if stop.is_none() => {
+            unexpected_stop = JobFailure::other("ジョブの処理が、止めていないのに止まりました。");
+            Some(&unexpected_stop)
+        }
+        JobOutcome::Done | JobOutcome::Stopped => None,
+    };
+    let stopped = matches!(stop, Some(StopRequest::Stop(_)));
     let changed = match (stop, outcome) {
         // 止めて消すときは、処理の結果によらず消す。消したジョブのイベントは送らない。
         (Some(StopRequest::Stop(StopDisposition::Discard)), _) => {
             data_dir.remove_job(job_id)?;
-            None
+            // 結果を書けた後にだけ、ログに書く（書けずにやり直すときに、同じ行を重ねて書かない）。
+            record_finished(app, job, None, failure, stopped);
+            return Ok(());
         }
         (_, JobOutcome::Done) => data_dir.complete_job(job_id, now)?,
         // 止めて戻すときは、失敗しても `attempts` を増やさない（止めたことで失敗したかもしれない）。
@@ -729,12 +759,17 @@ fn finish<R: Runtime>(
         (_, JobOutcome::Stopped) => fail(
             data_dir,
             job,
-            JobFailure::other("ジョブの処理が、止めていないのに止まりました。"),
+            failure.cloned().unwrap_or_else(|| {
+                JobFailure::other("ジョブの処理が、止めていないのに止まりました。")
+            }),
             true,
             now,
         )?,
     };
+    // `jobs.json` にジョブが無かった（実行の間に消えた）ときは、書いた結果が無いので、ログにも書かない。
     if let Some(changed) = changed {
+        // `job_updated` を送る前に書く（ジョブを始めたときと同じ）。
+        record_finished(app, job, Some(&changed), failure, stopped);
         emit_job_updated(app, changed);
     }
     Ok(())

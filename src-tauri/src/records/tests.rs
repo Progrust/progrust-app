@@ -557,6 +557,12 @@ fn element_ids_not_in_the_master_fail() {
         reason.contains("「ownership.borrow」は要素マスタにありません"),
         "{reason}"
     );
+    // 1 行目は、AI が書いた値を引かない決まった文（アプリのログには 1 行目だけを書く。ADR 0337）。
+    assert_eq!(
+        reason.lines().next(),
+        Some("AI 管理フィールドに、要素マスタに無い要素 ID があります。"),
+        "{reason}"
+    );
     let reason = output_reason(&replace_line(
         "smooth_elements: [fn.basic]",
         "smooth_elements: [fn.basic, loop.for]",

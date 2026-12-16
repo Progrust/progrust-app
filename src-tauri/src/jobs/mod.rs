@@ -24,6 +24,7 @@ use crate::storage::{AppDataDir, StorageError};
 
 pub mod events;
 pub mod executor;
+pub mod log;
 
 /// `jobs.json` の、`{app_data_dir}` からの相対パス。
 const JOBS_FILE: &str = "jobs.json";
@@ -91,6 +92,19 @@ pub enum FailureCategory {
     InvalidOutput,
 }
 
+impl FailureCategory {
+    /// `jobs.json` に書く値（`not_logged_in` など）。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotLoggedIn => "not_logged_in",
+            Self::RateLimited => "rate_limited",
+            Self::Timeout => "timeout",
+            Self::Other => "other",
+            Self::InvalidOutput => "invalid_output",
+        }
+    }
+}
+
 /// ジョブが最後に失敗したときのエラー（`last_error`）。形は [`ClaudeError`] と同じで、分類に
 /// [`FailureCategory::InvalidOutput`] がある。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +117,10 @@ pub struct JobFailure {
 
 impl JobFailure {
     /// 出力不正。`reason` は、検証に通らなかった理由。
+    ///
+    /// アプリのログには、`reason` の 1 行目だけを書く（[`JobFailure::log_text`]）。1 行目には、AI の出力の値（本文、
+    /// コード、要素 ID などの項目の値）と、ビルドの出力・プログラムの出力を入れない。それらを理由に添えるときは、
+    /// 2 行目から書く（ADR 0337）。
     pub fn invalid_output(reason: impl Into<String>) -> Self {
         Self {
             category: FailureCategory::InvalidOutput,
@@ -140,6 +158,25 @@ impl JobFailure {
             FailureCategory::InvalidOutput => "生成した問題が検証に通りませんでした",
         }
         .to_string()
+    }
+
+    /// アプリのログ（spec/non-functional/logging.md）に書く、分類と詳細（`分類: other, 詳細: …`）。詳細が無いか空の
+    /// ときは、分類だけ。
+    ///
+    /// 出力不正では、詳細（検証に通らなかった理由）の 1 行目だけを書く。2 行目からは、生成した問題のビルドの出力や
+    /// 判定の詳細、AI の出力の値で、AI の出力とビルド・プログラムの出力は記録しないからである（ADR 0337）。
+    pub fn log_text(&self) -> String {
+        let detail = self.detail.as_deref().map(str::trim);
+        let detail = match self.category {
+            FailureCategory::InvalidOutput => detail.and_then(|detail| detail.lines().next()),
+            _ => detail,
+        }
+        .map(str::trim)
+        .filter(|detail| !detail.is_empty());
+        match detail {
+            Some(detail) => format!("分類: {}, 詳細: {detail}", self.category.as_str()),
+            None => format!("分類: {}", self.category.as_str()),
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 //! ライフサイクル」、ADR 0291）と、記録ジョブの処理（spec/learning-record-and-analysis/ai-jobs.md「記録セッション」、
 //! flow.md）を、モックの実行環境と偽の `claude` で確かめる（spec/learning-record-and-analysis/acceptance.md）。
 
+mod app_log;
 #[path = "fake_tools/claude.rs"]
 mod claude;
 #[path = "fake_tools/claude_job.rs"]
@@ -1540,4 +1541,258 @@ fn reset_all_stops_the_running_job_and_saves_nothing() {
     }
     assert_eq!(fixture.record_names(), [format!("{RECORD_ID}.md")]);
     assert_eq!(fake.calls().len(), 2);
+}
+
+// ---- アプリのログ（spec/non-functional/logging.md） ----
+
+/// 目印を入れた、正解したが終わっていない Rust のレッスンの試行ログ。学習者のコード（実行・提出のファイル）、
+/// 標準入力、コンパイラの出力、質問に目印を入れる。
+fn marked_attempt(session_id: &str) -> Value {
+    let mut attempt = rust_attempt(session_id);
+    let events = &mut attempt["events"];
+    events[0]["files"]["src/main.rs"] = json!("fn main() { let s = LEARNER_CODE_MARKER; }\n");
+    events[0]["result"]["stdin"] = json!("STDIN_MARKER");
+    events[0]["result"]["stderr"] = json!("error[E0382]: DIAGNOSTIC_MARKER");
+    events[1]["question"] = json!("QUESTION_MARKER とは？");
+    events[2]["files"]["src/main.rs"] = json!("fn main() { println!(\"SUBMIT_CODE_MARKER\"); }\n");
+    attempt
+}
+
+/// 学習者のコード・質問・AI の出力の目印が、ログのファイルに無いことを確かめる。
+fn assert_no_markers(logs: &Path) {
+    let text = app_log::text(logs);
+    for marker in [
+        "LEARNER_CODE_MARKER",
+        "STDIN_MARKER",
+        "DIAGNOSTIC_MARKER",
+        "QUESTION_MARKER",
+        "SUBMIT_CODE_MARKER",
+        "BODY_MARKER",
+        "PROBLEM_MARKER",
+    ] {
+        assert!(!text.contains(marker), "{marker} がログにある:\n{text}");
+    }
+}
+
+/// `assistant` の行の `error` が `error` の、エラーで終わるジョブの呼び出しの出力（spec/claude-integration/errors.md）。
+/// `message` は `result` の文。分類コードにない `error` では、分類は「その他」になり、`message` が詳細になる。
+fn job_error(error: &str, message: &str) -> String {
+    [
+        json!({ "type": "system", "subtype": "init" }),
+        json!({ "type": "assistant", "error": error, "message": { "content": [] } }),
+        json!({ "type": "result", "subtype": "success", "is_error": true, "result": message }),
+    ]
+    .iter()
+    .map(|line| format!("{line}\n"))
+    .collect()
+}
+
+/// 記録ジョブを実行すると、開始と終了の行が、ジョブの種類・ID・対象とともに `jobs` の領域に書かれる。学習者のコード、
+/// 質問、AI の出力（学習記録の本文）は書かれない。
+#[test]
+fn a_record_job_logs_its_start_and_end_without_code_questions_or_ai_output() {
+    let fake = FakeClaude::new();
+    fake.set_stdout_for_call(1, &job_result(&ai_output()));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
+    fixture.write_attempt(marked_attempt(SESSION));
+    fixture.start_record_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    let job_id = fixture.expect_update("record", "pending")["job_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    fixture.expect_update("record", "running");
+    fixture.expect_update("analysis", "pending");
+    fixture.expect_update("record", "done");
+
+    let target = format!("job_id: {job_id}, session_id: {SESSION}, lesson_id: {RUST}");
+    assert_eq!(
+        app_log::lines_of(&logs, "jobs"),
+        [
+            format!("INFO jobs record ジョブを開始した（{target}）"),
+            format!("INFO jobs record ジョブが終わった（結果: done, {target}）"),
+        ]
+    );
+    assert_eq!(app_log::lines_of(&logs, "claude"), Vec::<String>::new());
+    assert_no_markers(&logs);
+}
+
+/// AI 呼び出しがエラーになると、`claude` の領域に呼び出しの種類（ジョブの種類）と分類・詳細（`result` の文と標準
+/// エラー出力の先頭）が、`jobs` の領域に再実行を待つことと分類・詳細が書かれる。
+#[test]
+fn a_failed_ai_call_of_a_record_job_is_logged_with_the_category_and_detail() {
+    let fake = FakeClaude::new();
+    fake.write_beside(
+        "stdout",
+        job_error("server_error", "API Error: 500 SERVER_DOWN"),
+    );
+    fake.write_beside("stderr", "STDERR_HEAD\n");
+    fake.write_beside("exit-code", "1");
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
+    fixture.write_attempt(marked_attempt(SESSION));
+    fixture.start_record_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    let job_id = fixture.expect_update("record", "pending")["job_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    fixture.expect_update("record", "running");
+    let waiting = fixture.expect_update("record", "pending");
+    assert_eq!(waiting["attempts"], 1);
+    assert_eq!(waiting["last_error"]["category"], "other");
+
+    let target = format!("job_id: {job_id}, session_id: {SESSION}, lesson_id: {RUST}");
+    let error = "分類: other, 詳細: API Error: 500 SERVER_DOWN\\n\\n標準エラー出力:\\nSTDERR_HEAD";
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude record ジョブの AI 呼び出しがエラーになった（{target}）: {error}"
+        )]
+    );
+    assert_eq!(
+        app_log::lines_of(&logs, "jobs"),
+        [
+            format!("INFO jobs record ジョブを開始した（{target}）"),
+            format!(
+                "WARN jobs record ジョブが失敗した。再実行を待つ（{target}, attempts: 1, next_attempt_at: {}）: {error}",
+                waiting["next_attempt_at"].as_str().unwrap()
+            ),
+        ]
+    );
+    assert_no_markers(&logs);
+}
+
+/// 再実行を使い切ったジョブが失敗すると、`failed` になったことが、分類・詳細とともに `jobs` の領域に `ERROR` で
+/// 書かれる。
+#[test]
+fn a_record_job_that_becomes_failed_is_logged_as_failed() {
+    let fake = FakeClaude::new();
+    fake.write_beside(
+        "stdout",
+        job_error("authentication_failed", "Not logged in"),
+    );
+    fake.write_beside("exit-code", "1");
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
+    fixture.write_attempt(marked_attempt(SESSION));
+    let job_id = "job_20261031T131000_001";
+    // 3 回目の再実行を待つ記録ジョブ（これが失敗すると failed になる）。
+    write_json(
+        fixture.data.path(),
+        "jobs.json",
+        json!({
+            "schema_version": 1,
+            "jobs": [{
+                "job_id": job_id, "type": "record", "session_id": SESSION, "record_id": null,
+                "generation_id": null, "status": "pending", "attempts": 3, "next_attempt_at": null,
+                "last_error": { "category": "other", "detail": "前の失敗" },
+                "created_at": "2026-10-31T13:10:00+09:00", "updated_at": "2026-10-31T13:20:00+09:00"
+            }]
+        }),
+    );
+    fixture.start_record_jobs();
+
+    fixture.expect_update("record", "running");
+    let failed = fixture.expect_update("record", "failed");
+    assert_eq!(failed["attempts"], 4);
+
+    let target = format!("job_id: {job_id}, session_id: {SESSION}, lesson_id: {RUST}");
+    assert_eq!(
+        app_log::lines_of(&logs, "jobs"),
+        [
+            format!("INFO jobs record ジョブを開始した（{target}）"),
+            format!(
+                "ERROR jobs record ジョブが失敗し、failed になった（{target}, attempts: 4）: 分類: not_logged_in"
+            ),
+        ]
+    );
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude record ジョブの AI 呼び出しがエラーになった（{target}）: 分類: not_logged_in"
+        )]
+    );
+    assert_no_markers(&logs);
+}
+
+/// AI の出力が検証に通らないと、検証に通らなかった理由が `claude` と `jobs` の領域に書かれ、AI の出力の本文
+/// （目印を入れた学習記録の本文）は書かれない。
+#[test]
+fn an_invalid_output_logs_only_the_reason() {
+    let fake = FakeClaude::new();
+    // 必須のセクション「次の学習への示唆」が無い。本文には、目印（BODY_MARKER と AI_OUTPUT_MARKER）がある。
+    let output = ai_output()
+        .replace("## 次の学習への示唆\n\n示唆\n", "")
+        .replace("\n\n躓き\n", "\n\nAI_OUTPUT_MARKER\n");
+    fake.write_beside("stdout", job_result(&output));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
+    fixture.write_attempt(marked_attempt(SESSION));
+    fixture.start_record_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    let job_id = fixture.expect_update("record", "pending")["job_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    fixture.expect_update("record", "running");
+    let waiting = fixture.expect_update("record", "pending");
+    let reason = "本文に必須のセクション 「## 次の学習への示唆」 がありません。";
+    assert_eq!(waiting["last_error"]["detail"], reason);
+
+    let target = format!("job_id: {job_id}, session_id: {SESSION}, lesson_id: {RUST}");
+    let error = format!("分類: invalid_output, 詳細: {reason}");
+    assert_eq!(
+        app_log::lines_of(&logs, "claude"),
+        [format!(
+            "ERROR claude record ジョブの AI の出力が検証に通らなかった（{target}）: {error}"
+        )]
+    );
+    assert_eq!(
+        app_log::lines_of(&logs, "jobs")[1],
+        format!(
+            "WARN jobs record ジョブが失敗した。再実行を待つ（{target}, attempts: 1, next_attempt_at: {}）: {error}",
+            waiting["next_attempt_at"].as_str().unwrap()
+        )
+    );
+    assert!(!app_log::text(&logs).contains("AI_OUTPUT_MARKER"));
+    assert_no_markers(&logs);
+}
+
+/// AI が要素マスタに無い要素 ID を書いたときも、ログに書く理由は 1 行目（どの検証で外れたか）だけで、AI が書いた値
+/// （目印を入れた `stumbles[].element`）は書かれない。値は `last_error` の詳細の 2 行目からに入る。
+#[test]
+fn an_unknown_element_written_by_the_ai_is_not_logged() {
+    let fake = FakeClaude::new();
+    let output = ai_output().replace(
+        "  - element: own.move",
+        "  - element: \"ELEMENT_MARKER fn main() {}\"",
+    );
+    fake.write_beside("stdout", job_result(&output));
+    let fixture = Fixture::with_claude(Some(fake.path()));
+    let logs = app_log::start(fixture.handle(), fixture.data.path());
+    fixture.write_attempt(marked_attempt(SESSION));
+    fixture.start_record_jobs();
+
+    assert_eq!(fixture.end_session(RUST).unwrap(), Value::Null);
+    fixture.expect_update("record", "pending");
+    fixture.expect_update("record", "running");
+    let waiting = fixture.expect_update("record", "pending");
+    assert_eq!(waiting["last_error"]["category"], "invalid_output");
+    let detail = waiting["last_error"]["detail"].as_str().unwrap();
+    assert!(detail.contains("ELEMENT_MARKER"), "{detail}");
+
+    let claude = app_log::lines_of(&logs, "claude");
+    assert_eq!(claude.len(), 1, "{claude:?}");
+    assert!(
+        claude[0].contains("AI の出力が検証に通らなかった"),
+        "{claude:?}"
+    );
+    let text = app_log::text(&logs);
+    assert!(!text.contains("ELEMENT_MARKER"), "{text}");
+    assert_no_markers(&logs);
 }
