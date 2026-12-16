@@ -1,11 +1,11 @@
 // ヘッダー（design-system/progrust/components/AppHeader/README.md）。
-// 検索窓は、後のマイルストーンで足す。
 import { Clock, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { isActiveJob, jobTypeName } from "./jobs/jobText";
 import { useJobs } from "./jobs/JobsProvider";
 import { menuItemOf, useNavigation } from "./router";
+import { LessonSearch } from "./search/LessonSearch";
 import type { MenuItem, Route } from "./router";
 
 const MENU: { item: MenuItem; label: string; route: Route }[] = [
@@ -45,7 +45,10 @@ export function AppHeader() {
           </a>
         ))}
       </nav>
-      <JobsButton />
+      <div className="pg-header-end">
+        <LessonSearch />
+        <JobsButton />
+      </div>
     </header>
   );
 }
@@ -86,7 +89,7 @@ function JobsButton() {
     return null;
   }
   return (
-    <div className="pg-header-end app-jobs" ref={root}>
+    <div className="app-jobs" ref={root}>
       <button
         type="button"
         className="pg-jobs"
