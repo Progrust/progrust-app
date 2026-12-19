@@ -107,18 +107,18 @@ description: "アプリの開発に要るもの（Node.js、npm、Rust ツール
   - ブランチ・タグの名前。git のノート（`refs/notes`）は、`--all` を付けたときだけ確かめる。
   - `--all` を付けないときの、HEAD から届かないコミット（ほかのローカルのブランチにだけあるもの）。
   - 自己点検の 3 つのほかの規則を設定で外したときは、自己点検では気づかない。
-  - push のほかの形で GitHub に書く文（pull request のタイトル・本文、Issue の本文・コメント）。実装のループが書くものも、確かめていない。
+  - push のほかの形で GitHub に書く文（pull request のタイトル・本文、Issue の本文・コメント）。
   - リポジトリの設定で、上で決めていない設定（`git add` の中身を変える clean のフィルタなど）が中身を変えるときは、変えた後の中身を確かめる。
 - 行に書いた `gitleaks:allow` は効かない（`--ignore-gitleaks-allow`）。`.gitleaksignore` も使わない。除くときは、設定の `.gitleaks.toml` に書く。
 - gitleaks の設定は、リポジトリのルートの `.gitleaks.toml` にする。gitleaks に組み込まれた既定の規則をそのまま引き継ぎ（`[extend]` の `useDefault = true`）、誤検出を除くときだけ、ここに除く規則を足す。スクリプトは、`--config` で別の設定を、`--repo` で別のリポジトリを指せる。指さないときは、スクリプトの 1 つ上のディレクトリの `.gitleaks.toml` と、そのディレクトリのリポジトリを使う。
 - スクリプトのテストは `tools/tests/test_check_secrets.py` で、本物の git と gitleaks を使う（[テストの方針](../non-functional/testing.md)「テストの種類と道具」）。
 - 版を変えるときは、同じ変更で、上の表、`tools/check-secrets.py` の `GITLEAKS_VERSION`、`.github/workflows/ci.yml` の `GITLEAKS_VERSION` と `GITLEAKS_SHA256`（その版の公式のリリースの `gitleaks_{版}_checksums.txt` にある、`gitleaks_{版}_linux_x64.tar.gz` の値）を直し、スクリプトのテストを実行する。
-- 実装のループも、機械のチェックと push の前に実行する（[実装のループ](../../conventions/implementation-loop.md)「機械のチェック」）。CI での実行は [テストの方針](../non-functional/testing.md)「CI」。
+- 実行するときは [テストの方針](../non-functional/testing.md)「実行するとき」、CI での実行は [テストの方針](../non-functional/testing.md)「CI」。
 
 ### 守る範囲
 
 - この検査が止めるのは、人や AI エージェントが、誤って秘密の情報を書いてしまったときと、うっかり検査を弱めてしまったとき（設定を空にした、gitleaks の版が変わった、など）である。
-- わざと検査をすり抜けようとする操作は、守りの外である。たとえば、リポジトリの `.git`（参照、設定、フック、オブジェクト）を書き換える操作や、検査を通さずに直接 push する操作である。実装のループの `claude` の権限は、コマンドの文字列で禁止を判定するので、このような操作を止められない（[実装のループ](../../conventions/implementation-loop.md)「権限」）。
+- わざと検査をすり抜けようとする操作は、守りの外である。たとえば、リポジトリの `.git`（参照、設定、フック、オブジェクト）を書き換える操作や、検査を通さずに直接 push する操作である。
 - そのときに残る守りは、GitHub の Push protection と Secret scanning（[リポジトリ構成](repository.md)「GitHub の設定」）と、CI の検査（[テストの方針](../non-functional/testing.md)「CI」）である。
 
 ## エージェントのスキル
@@ -133,7 +133,6 @@ Remotion のスキル（`remotion-best-practices`）は、git に入れない（
 
   - スキルの本体は `.agents/skills/remotion-best-practices/` に入り、`.claude/skills/remotion-best-practices` には、そこへのシンボリックリンクが置かれる。前からあった `.claude/skills/remotion-best-practices/` は、シンボリックリンクに置き換わる。
   - 入れる前に、`--dry-run` を付けて実行すると、入れるものだけを表示する。
-- 実装のループの作業ツリーには、このスキルは無い（[実装のループ](../../conventions/implementation-loop.md)「回す場所と始め方」）。
 
 ## 開発で使うコマンド
 

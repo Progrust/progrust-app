@@ -2,10 +2,12 @@
 type: Decision
 title: "ADR 0160"
 description: "実装の進め方の決まりを運用ルールに置き、実装を 1 タスク 1 Issue 1 pull request に分けて、計画と進み具合を GitHub の Issue・ラベル・マイルストーンで持ち、タスクの Issue は次に進めるマイルストーンの分だけ作る"
+status: deprecated
+superseded_by: /decisions/0349-retire-implementation-plan-and-loop.md
 ---
 
 - 日付: 2026-11-22
-- 関連仕様: [実装計画とタスクの Issue](../conventions/implementation-plan.md)、[frontmatter の書き方](../conventions/frontmatter.md)「type の語彙」、[ドキュメントの置き場所と構成](../conventions/bundle-structure.md)
+- 関連仕様: 実装計画とタスクの Issue（ADR 0349 で消した）、[frontmatter の書き方](../conventions/frontmatter.md)「type の語彙」、[ドキュメントの置き場所と構成](../conventions/bundle-structure.md)
 - 置き換え: なし
 
 ## 背景
@@ -40,7 +42,7 @@ Claude は、次の案を示した。計画と進み具合を GitHub の Issue �
 
 ## 決定
 
-- 実装は、実装計画のタスクごとに進める。実装計画は、人の介入をなるべく挟まないループ（ADR 0161）、難易度ごとのモデルの切り替えとレビュー（[ADR 0162](0162-pick-model-by-difficulty-and-review-in-separate-session.md)）を前提にして組む。ユーザーの求めによる。決まりは [実装計画とタスクの Issue](../conventions/implementation-plan.md) に定める。
+- 実装は、実装計画のタスクごとに進める。実装計画は、人の介入をなるべく挟まないループ（ADR 0161）、難易度ごとのモデルの切り替えとレビュー（[ADR 0162](0162-pick-model-by-difficulty-and-review-in-separate-session.md)）を前提にして組む。ユーザーの求めによる。決まりは実装計画とタスクの Issue（ADR 0349 で消した）に定める。
 - 次の内容は、Claude が案として示し、ユーザーは変更を求めなかった（「背景」を参照）。理由は Claude が挙げた。
   - 実装を、1 タスクを 1 つの Issue にして、1 つの pull request でマージする単位に分ける。計画と進み具合は、GitHub の Issue・ラベル・マイルストーンで持ち、リポジトリのファイルには書かない。理由: 状態が会話の中に無いので、どのモデルの会話でも、いつ止まっても、続きから進められる。進み具合をファイルに書くと、進むたびにコミットが要り、Issue の状態との 2 重管理になる。
   - タスクを作る前に、そのマイルストーンの実装に要る未決事項を決める。理由: 未決事項は、実装の途中でユーザーの判断を待って止まる原因になる。先にまとめて尋ねれば、ユーザーが答える回数が減る。

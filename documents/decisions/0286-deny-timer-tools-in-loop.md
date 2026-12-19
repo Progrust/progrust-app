@@ -2,10 +2,11 @@
 type: Decision
 title: "ADR 0286"
 description: "実装のループが呼ぶ claude に、時刻を決めて後から会話を動かすツール（ScheduleWakeup・CronCreate・CronDelete・RemoteTrigger）を、権限の設定でツールの名前で禁止する"
+status: deprecated
 ---
 
 - 日付: 2026-11-29
-- 関連仕様: [実装のループ](../conventions/implementation-loop.md)「権限」
+- 関連仕様: 実装のループ「権限」（ADR 0349 で消した）
 - 置き換え: なし
 
 ## 背景
@@ -19,7 +20,7 @@ description: "実装のループが呼ぶ claude に、時刻を決めて後か�
 ## 決定
 
 - ループの 3 つの権限のファイル（`.claude/loop-settings.json`、`.claude/loop-review-settings.json`、`.claude/loop-triage-settings.json`）の `deny` に、`ScheduleWakeup`、`CronCreate`、`CronDelete`、`RemoteTrigger` をツールの名前で足す。Claude が決めた。理由: 結果を返した後に会話が動くと、最後の結果が決まった形でなくなり、ループが止まる。予約が残るあいだ `claude -p` が終わらず、待つ時間も無駄になる。ループの `claude` には、これらのツールを使う場面が無い。
-- 決まりは [実装のループ](../conventions/implementation-loop.md)「権限」の共通の操作に書く。
+- 決まりは実装のループ「権限」（ADR 0349 で消した）の共通の操作に書く。
 
 ## 検討した他の案
 

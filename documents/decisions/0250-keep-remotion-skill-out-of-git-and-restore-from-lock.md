@@ -1,11 +1,11 @@
 ---
 type: Decision
 title: "ADR 0250"
-description: "Remotion のスキルを、コミットの履歴は書き換えずに、今後のコミットから外して .gitignore し、手元では skills-lock.json から版を固定した skills の CLI で入れ直し、実装のループの作業ツリーには用意しない"
+description: "Remotion のスキルを、コミットの履歴は書き換えずに、今後のコミットから外して .gitignore し、手元では skills-lock.json から版を固定した skills の CLI で入れ直し、実装のループの作業ツリーには用意しない（ADR 0349 で実装のループの作業ツリーの扱いを変えた）"
 ---
 
 - 日付: 2026-11-25
-- 関連仕様: [リポジトリ構成](../spec/architecture/repository.md)「git に入れないもの」、[開発環境と依存の版](../spec/architecture/development-environment.md)「エージェントのスキル」、[実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」
+- 関連仕様: [リポジトリ構成](../spec/architecture/repository.md)「git に入れないもの」、[開発環境と依存の版](../spec/architecture/development-environment.md)「エージェントのスキル」、実装のループ「回す場所と始め方」（ADR 0349 で消した）
 - 置き換え: なし
 
 ## 背景
