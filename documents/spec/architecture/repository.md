@@ -15,7 +15,7 @@ progrust-app/
 ├── content/             # 教材の原本（動画のコードと音声を含む。形式は spec/content-format/index.md）
 ├── prompts/             # AI への指示文の原本
 ├── runner/              # 許可クレートの定義（allowed-crates.toml と Cargo.lock。spec/exercise-runner/crates-and-workspace.md）
-├── tools/               # 教材チェックツール、音声を作るツール、デザインシステムの検査の道具、実装のループのスクリプトなどの開発用ツール（spec/content-guidelines/check-tool.md、spec/content-format/video/voice.md、spec/screens/design-system-files.md、conventions/implementation-loop.md）
+├── tools/               # 教材チェックツール、音声を作るツール、デザインシステムの検査の道具、ドキュメントと秘密の情報の検査のスクリプトなどの開発用ツール（spec/content-guidelines/check-tool.md、spec/content-format/video/voice.md、spec/screens/design-system-files.md、conventions/checks.md、spec/architecture/development-environment.md）
 ├── src/                 # フロントエンド
 │   └── video/           # 動画の共通部品（プレーヤー・タイムライン・教材用の部品。spec/content-format/video/scenes.md）
 ├── src-tauri/           # バックエンド
@@ -53,7 +53,7 @@ progrust-app/
 | `node_modules/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/`、`__pycache__/`、`.DS_Store` | 依存とビルドの出力、OS やツールが作るもの |
 | `.agents/`、`.claude/skills/remotion-best-practices` | Remotion のスキル（配布元は GitHub の `remotion-dev/skills`）。リポジトリで配らない。手元では `skills-lock.json` から入れ直す（[開発環境と依存の版](development-environment.md)「エージェントのスキル」） |
 
-- `.claude/skills/` のうち、ここに挙げないスキル（`implement-task` など、このリポジトリのために書いたもの）は git に入れる。
+- `.claude/skills/` のうち、ここに挙げないスキル（`triage-issues` など、このリポジトリのために書いたもの）は git に入れる。
 
 ## 公開
 
@@ -74,5 +74,5 @@ progrust-app/
 | Secret scanning と Push protection | 有効 |
 | Dependabot alerts | 有効 |
 
-- Interaction limits は、期限が来ると外れ、誰でも Issue・コメント・pull request を書けるようになる。期限が来る前に、設定し直す。期限は `gh api repos/{所有者}/{リポジトリ}/interaction-limits` の `expires_at` で見る。実装のループのマイルストーンの区切りでも確かめる（[実装のループ](../../conventions/implementation-loop.md)「マイルストーンの区切り」）。
-- 外部の人が書いた Issue・コメント・pull request は、AI エージェントも実装のループも読まない（[Issue の起票](../../conventions/issues.md)「オーナー以外が書いたもの」）。
+- Interaction limits は、期限が来ると外れ、誰でも Issue・コメント・pull request を書けるようになる。期限が来る前に、設定し直す。期限は `gh api repos/{所有者}/{リポジトリ}/interaction-limits` の `expires_at` で見る。
+- 外部の人が書いた Issue・コメント・pull request は、AI エージェントは読まない（[Issue の起票](../../conventions/issues.md)「オーナー以外が書いたもの」）。

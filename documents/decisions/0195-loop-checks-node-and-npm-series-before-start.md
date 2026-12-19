@@ -2,10 +2,11 @@
 type: Decision
 title: "ADR 0195"
 description: "実装のループは、始めるときに、始めた端末で見つかる node と npm の版が `package.json` の `engines` の系列に合うかを確かめ、合わないときは始めない"
+status: deprecated
 ---
 
 - 日付: 2026-11-23
-- 関連仕様: [実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」
+- 関連仕様: 実装のループ「回す場所と始め方」（ADR 0349 で消した）
 - 置き換え: なし
 
 ## 背景
@@ -23,7 +24,7 @@ Node.js は 25.9 系、npm は 11.12 系を使い、`package.json` の `engines`
 
 ## 決定
 
-- ループは、始めるときに、始めた端末で見つかる `node` と `npm` の版を、`package.json` の `engines` の系列（`~X.Y` の形のメジャーとマイナー）と比べる。合わないときは、ループを始めず、使われる `node`・`npm` の場所と、直し方を表示する。決まりは [実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」に定める。Claude が決めた。
+- ループは、始めるときに、始めた端末で見つかる `node` と `npm` の版を、`package.json` の `engines` の系列（`~X.Y` の形のメジャーとマイナー）と比べる。合わないときは、ループを始めず、使われる `node`・`npm` の場所と、直し方を表示する。決まりは実装のループ「回す場所と始め方」（ADR 0349 で消した）に定める。Claude が決めた。
   - 理由: 系列の違う Node.js で、`package-lock.json` が書かれ、チェックが通ると、検証した版（ADR 0148）と違う版でマージされる。npm の警告だけでは、ループは止まらず、ユーザーも気づかない。どの `node` が見つかるかは、端末ごとの PATH で決まるので、リポジトリの側で版を変えることはできない。始める前に比べれば、ユーザーが、系列の合う端末から始め直せる。
   - `package.json` が無いときと、`engines` が `~X.Y` の形でないときは、比べない。
 

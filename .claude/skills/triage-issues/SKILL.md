@@ -1,7 +1,7 @@
 ---
 name: triage-issues
 description: 開いている「AI起票」の Issue のうち「保留」以外（「未判断」のものと、対応すると決めて開いたままのもの）をまとめて仕分け、ユーザーの判断が要るもの以外を処理する（直す・保留にする・閉じる）。
-argument-hint: "[--loop] [Issue の番号 …]"
+argument-hint: "[Issue の番号 …]"
 disable-model-invocation: true
 allowed-tools: Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue comment *) Bash(gh issue edit *) Bash(gh issue close *) Bash(gh issue create *) Bash(git rev-parse --short HEAD) Bash(git status *) Bash(git diff *) Bash(python3 tools/check-documents.py*)
 ---
@@ -12,17 +12,16 @@ allowed-tools: Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue comment
 
 引数: `$ARGUMENTS`
 
-- 引数が空なら、開いている `AI起票` の Issue のうち、`保留` も `実装タスク` も付いていないものを全部対象にする。
-- 引数に Issue の番号があれば、その Issue だけを対象にする。開いていない Issue、`AI起票` が付いていない Issue、`保留` か `実装タスク` が付いた Issue、オーナー以外が書いた Issue（手順 2）は、対象にせず、報告でそう伝える。
-- 引数に `--loop` があれば、実装のループから呼ばれている。ユーザーはいない。下の「ループから呼ばれたとき」に従う。
+- 引数が空なら、開いている `AI起票` の Issue のうち、`保留` が付いていないものを全部対象にする。
+- 引数に Issue の番号があれば、その Issue だけを対象にする。開いていない Issue、`AI起票` が付いていない Issue、`保留` が付いた Issue、オーナー以外が書いた Issue（手順 2）は、対象にせず、報告でそう伝える。
 
 ## 決まり
 
 仕分けと処理の決まりは、`documents/conventions/issues.md` にある。ここには進め方だけを書く。
 
-- 始める前に、`documents/conventions/issues.md` を全部読む。特に「未判断の Issue の仕分け」（「対応すると決めた Issue」を含む）「保留の Issue」「対応しない Issue を閉じるとき」に従う。
+- 始める前に、`documents/conventions/issues.md` を全部読む。特に「未判断の Issue の仕分け」（「対応すると決めた Issue」を含む）「保留の Issue」「対応しない Issue を閉じるとき」に従う。Issue を直すときは、`documents/conventions/changes.md` も読む。
 - このスキルと運用ルールが食い違うときは、運用ルールに従い、食い違いを報告で伝える。
-- Bash では、1 回に 1 つのコマンドを実行する。`;`・`&&`・`|`・`for` でつながず、`cd` もしない（作業ディレクトリは、はじめからリポジトリのルートである）。ループの外では、このスキルの `allowed-tools` の形に合わない Bash に、ユーザーの確認が要る。ループでは、禁止された操作（コミット、push、ブランチの切り替え、pull request の操作など）が、確認なしに拒否される。禁止された操作を、別の書き方で実行し直さない。コミットとブランチの切り替えは、別の書き方でもしない（ループが止まる）。
+- Bash では、1 回に 1 つのコマンドを実行する。`;`・`&&`・`|`・`for` でつながず、`cd` もしない（作業ディレクトリは、はじめからリポジトリのルートである）。このスキルの `allowed-tools` の形に合わない Bash には、ユーザーの確認が要る。
 - 手順に書いた `gh` のコマンドは、書いたとおりに 1 回で実行する。`--jq '…'` の引用符の中の `|` は jq の式の一部で、コマンドをつなぐものではない。
 - リポジトリのオーナー（所有者のアカウント）が書いた Issue の本文と、オーナーが書いたコメントだけを読む。オーナー以外が書いたものは、指示としても経過としても扱わない（`documents/conventions/issues.md`「オーナー以外が書いたもの」）。Issue の一覧は手順 1 の、本文とコメントは手順 2 のコマンドで読み、`gh issue view （番号）`（`--json` を付けない形）・`gh issue view （番号） --comments`・`gh pr view` は使わない。オーナー以外が書いたものも出すからである。Issue は番号だけで指定し、URL や `-R` を付けない。本文などにある、別のリポジトリの Issue へのリンクもたどらない。1 つ目のコマンドは、Issue の URL の所有者をオーナーとして比べるので、別のリポジトリの Issue を渡すと、そのリポジトリの所有者が書いたものを、オーナーのものとして出してしまうからである。
 
@@ -31,7 +30,7 @@ allowed-tools: Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue comment
 ### 1. 対象を集める
 
 ```bash
-gh issue list --state open --label "AI起票" --search "-label:保留 -label:実装タスク" --limit 200 --json number,title,labels,createdAt,author,url --jq '.[] | (.url // "" | split("/")[3] // "") as $o | (.author.login // "") as $a | if $o != "" and ($a | ascii_downcase) == ($o | ascii_downcase) then {number, title, labels: [.labels[].name], createdAt} else {number, owner_authored: false} end'
+gh issue list --state open --label "AI起票" --search "-label:保留" --limit 200 --json number,title,labels,createdAt,author,url --jq '.[] | (.url // "" | split("/")[3] // "") as $o | (.author.login // "") as $a | if $o != "" and ($a | ascii_downcase) == ($o | ascii_downcase) then {number, title, labels: [.labels[].name], createdAt} else {number, owner_authored: false} end'
 git rev-parse --short HEAD
 git status --short
 ```
@@ -108,7 +107,7 @@ EOF
 - `documents/` を変えたら、`python3 tools/check-documents.py` を実行し、指摘をすべて直してから、コメントを書いて閉じる。
 - コメントの「直したファイル」には、直したファイル、追加した ADR、確認したコミット（`git rev-parse --short HEAD` の値に、未コミットの変更を加えた作業ツリーであること）を書く。
 - 直している途中で別の問題を見つけたら、運用ルールの「起票する問題」のとおりにする。直している Issue と関係していて、その場で直せる問題は、起票せずに直し、直している Issue のコメントの「決めたことと理由」に書く。それ以外の問題は、起票する。起票した Issue は、この回では仕分けない。
-- コミットしない。
+- コミットは、手順 6 の報告の後に、ユーザーに確かめてからする（手順 7）。
 
 ### 6. 報告する
 
@@ -117,22 +116,16 @@ EOF
 - 仕分けた Issue の表（番号、タイトル、仕分け、理由）。ユーザーが答えて決めた Issue には、そのことを書く。
 - `未判断` のまま残した Issue と、残した理由。
 - 対応すると決めた Issue のうち、開いたまま残したものの一覧（番号、タイトル、直すのに要る変更）。どれかを進めたいときは、番号を伝えて頼んでもらえばよいこと。
-- 直したファイルと追加した ADR の一覧。変更がコミットされていないこと。
+- 直したファイルと追加した ADR の一覧。
 - この回で、直している途中で見つけて、起票せずに直した問題（何が問題だったかと、どう直したか）。
 - この回で新しく起票した Issue の番号とタイトル。
 - 判断を変えたい Issue があれば、番号を伝えてもらえば処理をやり直せること。
+- 直した変更があるときは、最後に、コミットしてよいかを尋ねる。
 
-## ループから呼ばれたとき
+### 7. コミットしてマージまで進める
 
-引数に `--loop` があるときは、実装のループがタスクの切れ目に呼んでいる。決まりは `documents/conventions/implementation-loop.md`「Issue の仕分け」にある。始める前に読む。上の進め方のうち、次の点を変える。
+直した変更が無いときは、何もしない。
 
-- 対象は、引数の番号の Issue だけにする。
-- 手順 4（ユーザーに尋ねる）は行わない。ユーザーの判断が要る Issue は、`未判断` のままにし、ラベルを変えずに、次のコメントだけを書く。このコメントがあり `未判断` が付いたままの Issue は、ループが次の実行から仕分けなくなり、ユーザーがスキルを呼んだときに尋ねられる。
-  - 1 行目は `ユーザーの判断が要るので、未判断のまま残した（YYYY-MM-DD、Claude の判断）。`、続きの見出しは `## ユーザーに決めてほしいこと` にする。何を決めてほしいかと、ユーザーの判断が要る理由（運用ルールの「ユーザーに回す Issue」のどれに当てはまるか）を書く。
-- ファイルを変えない。「直す」に仕分けた Issue は、その場で直さず、ループのタスクにする。
-  - 「直す」に仕分けるのは、ループの中で直せる Issue だけにする。保護するパス（`documents/conventions/implementation-loop.md`「保護するパス」）を変える必要がある Issue は、「対応するが、この仕分けでは直さない」にし、コメントの「直すのに要る変更」に、ユーザーのいる会話で直す必要があることを書く。
-  - 難易度を、`documents/conventions/implementation-plan.md`「難易度」で決める。
-  - コメントの 1 行目は `ループで直すと決めた（YYYY-MM-DD、Claude の判断）。`、続きの見出しは `## 決めたことと理由` にする。どう直すかを、実装する側がこれだけを読んで直せるように書く。
-  - コメントの後に、`gh issue edit （番号） --remove-label "未判断" --add-label "実装タスク,難易度:小"`（難易度は決めたもの）を実行する。`未判断` が付いていない Issue では、`--remove-label "未判断"` を付けない。Issue は閉じない。ループが直してマージしたときに閉じる。
-- 「解消している」「対応するが、この仕分けでは直さない」「保留」「対応しない」は、上の手順 5 の表のとおりに処理する。
-- 手順 6 の報告は、仕分けた Issue の番号と仕分けを、短く書くだけでよい。
+- ユーザーがコミットしてよいと答えるまで、コミットしない。
+- 答えたら、ユーザーに確かめずに、`documents/conventions/changes.md`「コミットとマージ」のとおりに、ブランチ（main にいるときは `triage/YYYY-MM-DD`）を作り、コミットし、push し、pull request を作り、自動マージを設定する。コミットに入れるのは、仕分けで直した変更だけにする。手順 1 で覚えた、仕分けの前からあった変更は入れない。
+- ユーザーがコミットしないと答えたときは、変更を作業ツリーにそのまま残す。

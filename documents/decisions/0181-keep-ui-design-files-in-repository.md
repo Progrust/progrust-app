@@ -5,7 +5,7 @@ description: "画面デザイン「Progrust UIデザイン」のファイルを�
 ---
 
 - 日付: 2026-11-23
-- 関連仕様: [画面デザインのファイルと変更の手順](../spec/screens/ui-design-files.md)、[画面の見た目とテーマ](../spec/screens/appearance.md)「画面デザイン」、[デザインシステムのファイルと変更の手順](../spec/screens/design-system-files.md)「変更の手順」、[リポジトリ構成](../spec/architecture/repository.md)、[テストの方針](../spec/non-functional/testing.md)「実行するとき」、[テストの方針](../spec/non-functional/testing.md)「CI」、[タスクの実装](../conventions/implementation-task.md)「作るとき」、[実装のレビュー](../conventions/implementation-review.md)「観点」、[実装計画とタスクの Issue](../conventions/implementation-plan.md)「タスクの Issue」
+- 関連仕様: [画面デザインのファイルと変更の手順](../spec/screens/ui-design-files.md)、[画面の見た目とテーマ](../spec/screens/appearance.md)「画面デザイン」、[デザインシステムのファイルと変更の手順](../spec/screens/design-system-files.md)「変更の手順」、[リポジトリ構成](../spec/architecture/repository.md)、[テストの方針](../spec/non-functional/testing.md)「実行するとき」、[テストの方針](../spec/non-functional/testing.md)「CI」、タスクの実装「作るとき」（ADR 0349 で消した）、実装のレビュー「観点」（ADR 0349 で消した）、実装計画とタスクの Issue「タスクの Issue」（ADR 0349 で消した）
 - 置き換え: なし
 
 ## 背景
@@ -42,7 +42,7 @@ Issue #113 は、次のことを挙げていた。実装のループが呼ぶ `c
 - デザインシステムを変えて画面デザインの中の写しを取り直すときに送る索引を、アーティファクトから取得したものではなく、リポジトリの `canvas.json` にする（Claude の判断。[デザインシステムのファイルと変更の手順](../spec/screens/design-system-files.md)「変更の手順」の 8）。
   - 理由: 取り直しの手順は、索引の `designSystems` の記録を書き換える。リポジトリの `canvas.json` を直さないと、次に画面デザインを送ったときに、記録が古い値に戻る。
 - `tools/design-system.py` で、画面デザインも検査し（`check`）、送る引数を出し（`files ui-design`）、取得したファイルと比べる（`compare ui-design`）（Claude の判断。[画面デザインのファイルと変更の手順](../spec/screens/ui-design-files.md)「検査」）。名前を省いた `check` が画面デザインも検査するので、CI と実装のループの機械のチェックでも検査される。
-- 画面を作るタスクの計画・実装・レビューでは、リポジトリの画面デザインのファイルを読む。計画では、タスクの「読む仕様」に画面デザインのファイルのパスを書き、配置や CSS の値を書き写さない（Claude の判断。[実装計画とタスクの Issue](../conventions/implementation-plan.md)「タスクの Issue」、[タスクの実装](../conventions/implementation-task.md)「作るとき」、[実装のレビュー](../conventions/implementation-review.md)「観点」）。
+- 画面を作るタスクの計画・実装・レビューでは、リポジトリの画面デザインのファイルを読む。計画では、タスクの「読む仕様」に画面デザインのファイルのパスを書き、配置や CSS の値を書き写さない（Claude の判断。実装計画とタスクの Issue「タスクの Issue」（ADR 0349 で消した）、タスクの実装「作るとき」（ADR 0349 で消した）、実装のレビュー「観点」（ADR 0349 で消した））。
   - 理由: Issue #113 の問題は、ループの中で画面デザインを読めないことだった。ファイルを置くだけでは、タスクがそのファイルを読むことにならない。
 - `styles/app.css` は、配置を読むためのものとし、アプリの画面の CSS にそのまま写さない（Claude の判断。[画面デザインのファイルと変更の手順](../spec/screens/ui-design-files.md)「読み方」）。
   - 理由: `styles/app.css` には、アプリの画面の CSS の書き方（[ADR 0177](0177-load-both-design-systems-and-write-app-css-with-classes.md)）に合わない規則と、画面デザインの中でだけ使う規則がある。

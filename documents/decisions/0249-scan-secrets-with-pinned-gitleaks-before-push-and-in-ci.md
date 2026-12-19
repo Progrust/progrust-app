@@ -1,11 +1,11 @@
 ---
 type: Decision
 title: "ADR 0249"
-description: "秘密の情報の検査を、パッチまで固定した gitleaks で行い、確かめる中身（push していないコミットの中身・差分・ファイルの名前、ステージした変更、作業ツリーの変更）をスクリプトが git で、置き換えの参照と出力の形を変える設定に左右されずに取り出して gitleaks の stdin に渡し、毎回の自己点検で検出できることを確かめ、実装のループでは GitHub の origin の main の道具と SHA で、フックを動かさずに、すべての push の直前に確かめて、失敗したら直しに回さずに push せずに止まり、守るのは誤って書いたときまでとし、CI では公式のリリースを SHA-256 で確かめて別のジョブで履歴全体を確かめる"
+description: "秘密の情報の検査を、パッチまで固定した gitleaks で行い、確かめる中身（push していないコミットの中身・差分・ファイルの名前、ステージした変更、作業ツリーの変更）をスクリプトが git で、置き換えの参照と出力の形を変える設定に左右されずに取り出して gitleaks の stdin に渡し、毎回の自己点検で検出できることを確かめ、実装のループでは GitHub の origin の main の道具と SHA で、フックを動かさずに、すべての push の直前に確かめて、失敗したら直しに回さずに push せずに止まり、守るのは誤って書いたときまでとし、CI では公式のリリースを SHA-256 で確かめて別のジョブで履歴全体を確かめる（ADR 0349 で実装のループの中で確かめることを変えた）"
 ---
 
 - 日付: 2026-11-25
-- 関連仕様: [開発環境と依存の版](../spec/architecture/development-environment.md)「秘密の情報の検査」、[開発環境と依存の版](../spec/architecture/development-environment.md)「開発に要るもの」、[開発環境と依存の版](../spec/architecture/development-environment.md)「開発で使うコマンド」、[テストの方針](../spec/non-functional/testing.md)「CI」、[テストの方針](../spec/non-functional/testing.md)「実行するとき」、[テストの方針](../spec/non-functional/testing.md)「テストの種類と道具」、[リポジトリ構成](../spec/architecture/repository.md)、[実装のループ](../conventions/implementation-loop.md)「機械のチェック」、[実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」、[実装のループ](../conventions/implementation-loop.md)「保護するパス」、[実装のループ](../conventions/implementation-loop.md)「直しと行き詰まり」、[実装のループ](../conventions/implementation-loop.md)「止まるとき」
+- 関連仕様: [開発環境と依存の版](../spec/architecture/development-environment.md)「秘密の情報の検査」、[開発環境と依存の版](../spec/architecture/development-environment.md)「開発に要るもの」、[開発環境と依存の版](../spec/architecture/development-environment.md)「開発で使うコマンド」、[テストの方針](../spec/non-functional/testing.md)「CI」、[テストの方針](../spec/non-functional/testing.md)「実行するとき」、[テストの方針](../spec/non-functional/testing.md)「テストの種類と道具」、[リポジトリ構成](../spec/architecture/repository.md)、実装のループ「機械のチェック」（ADR 0349 で消した）、実装のループ「回す場所と始め方」（ADR 0349 で消した）、実装のループ「保護するパス」（ADR 0349 で消した）、実装のループ「直しと行き詰まり」（ADR 0349 で消した）、実装のループ「止まるとき」（ADR 0349 で消した）
 - 置き換え: なし
 
 ## 背景
@@ -106,7 +106,7 @@ description: "秘密の情報の検査を、パッチまで固定した gitleaks
   - 理由: `check` のジョブは Tauri のビルドで長いので、待たずに結果が出るようにする。`fetch-depth` の既定（1）では、最後のコミットしか確かめられない。
   - 理由: SHA-256 をワークフローに書けば、配布元のファイルが差し替えられても気づける。スクリプトを使えば、CI でも版と自己点検を確かめられ、手元と同じコマンドで確かめられる。サードパーティの Action は、Action の中身と版を別に確かめる必要がある。
 - **版を変えるとき**: 同じ変更で、仕様の表、スクリプトの `GITLEAKS_VERSION`、ワークフローの `GITLEAKS_VERSION` と `GITLEAKS_SHA256` を直す（[開発環境と依存の版](../spec/architecture/development-environment.md)「秘密の情報の検査」）。
-- **守る範囲**: この検査が守るのは、人や AI エージェントが、誤って秘密の情報を書いてしまったときと、うっかり検査を弱めてしまったときである。わざと検査をすり抜けようとする操作（作業ツリーと共有する `.git` の参照・設定・オブジェクトを書き換える、`origin` の URL を変える、検査を通さずに直接 push する、など）は、守りの外とする。そのときに残る守りは、GitHub の Push protection と Secret scanning と、CI の検査である。仕様と運用ルールにも、この範囲を書く（[開発環境と依存の版](../spec/architecture/development-environment.md)「秘密の情報の検査」、[実装のループ](../conventions/implementation-loop.md)「機械のチェック」）。
+- **守る範囲**: この検査が守るのは、人や AI エージェントが、誤って秘密の情報を書いてしまったときと、うっかり検査を弱めてしまったときである。わざと検査をすり抜けようとする操作（作業ツリーと共有する `.git` の参照・設定・オブジェクトを書き換える、`origin` の URL を変える、検査を通さずに直接 push する、など）は、守りの外とする。そのときに残る守りは、GitHub の Push protection と Secret scanning と、CI の検査である。仕様と運用ルールにも、この範囲を書く（[開発環境と依存の版](../spec/architecture/development-environment.md)「秘密の情報の検査」、実装のループ「機械のチェック」（ADR 0349 で消した））。
   - 理由: 「背景」のとおり、ループの `claude` の権限は、わざとすり抜ける操作を止められない。`.git` を書き換える経路は多く、すべてを閉じるには、ループの `claude` を、リポジトリの `.git` に書けない環境に閉じ込める必要がある。それは、[ADR 0189](0189-run-loop-claude-with-bypass-permissions.md) の権限の限界と同じ問題で、この検査だけでは解けない。安く固められる経路だけを固め、守れる範囲を、言い過ぎずに書く。
 - **push の前の確認**: git のフック（`pre-push`）では行わず、手で `npm run secrets:check` を実行する決まりにする（[テストの方針](../spec/non-functional/testing.md)「実行するとき」）。
   - 理由: フックの設定はリポジトリの外（`.git/hooks` や `core.hooksPath` の設定）にあり、clone ごとに入れる手間が要る。ループの作業ツリーとフックを共有すると、ループの push の仕組みにも影響する。コミット前の確認（`npm run check`）も、手で実行する決まりにしてある。

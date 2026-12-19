@@ -6,12 +6,12 @@ status: deprecated
 ---
 
 - 日付: 2026-11-28
-- 関連仕様: [実装計画とタスクの Issue](../conventions/implementation-plan.md)「対象」、[動画の音声](../spec/content-format/video/voice.md)
+- 関連仕様: 実装計画とタスクの Issue「対象」（ADR 0349 で消した）、[動画の音声](../spec/content-format/video/voice.md)
 - 置き換え: なし
 
 ## 背景
 
-[ADR 0165](0165-implementation-plan-excludes-content.md) は、見本の教材のうち、作者の環境の VOICEPEAK が要る作業を `ループ対象外` のタスクにすると決めていた。理由は「ループは、VOICEPEAK を使えない」の一文だけで、確かめた記録は無かった。実装のループは作者の Mac で回る（[実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」）。
+[ADR 0165](0165-implementation-plan-excludes-content.md) は、見本の教材のうち、作者の環境の VOICEPEAK が要る作業を `ループ対象外` のタスクにすると決めていた。理由は「ループは、VOICEPEAK を使えない」の一文だけで、確かめた記録は無かった。実装のループは作者の Mac で回る（実装のループ「回す場所と始め方」（ADR 0349 で消した））。
 
 実装計画 M5（C 言語編）で、動画と音声のある見本の教材のタスク（#320）を `ループ対象外` にしたところ、ユーザーは次のように答えた。「作るのはサンプルの動画だと思うので私が聞いて確認する必要はないです。技術的に問題がないのであればループの中に含めておいてください。「ループは VOICEPEAK を使えない」も根拠がなさそうなら見直してください。」
 
@@ -23,7 +23,7 @@ Claude は、2026-11-28 に、作者の Mac で次のことを確かめた。
 
 ## 決定
 
-- 見本の教材の音声を、ループのタスクで作ってよいことにする。VOICEPEAK が要ることを理由に `ループ対象外` にしない（[実装計画とタスクの Issue](../conventions/implementation-plan.md)「対象」）。[ADR 0165](0165-implementation-plan-excludes-content.md) の「決定」の「見本の教材のうち、作者の環境の VOICEPEAK が要る作業は、`ループ対象外` のタスクにする。理由: ループは、VOICEPEAK を使えない。」を、この点で変える。
+- 見本の教材の音声を、ループのタスクで作ってよいことにする。VOICEPEAK が要ることを理由に `ループ対象外` にしない（実装計画とタスクの Issue「対象」（ADR 0349 で消した））。[ADR 0165](0165-implementation-plan-excludes-content.md) の「決定」の「見本の教材のうち、作者の環境の VOICEPEAK が要る作業は、`ループ対象外` のタスクにする。理由: ループは、VOICEPEAK を使えない。」を、この点で変える。
   - 理由: 上の「背景」のとおり、ユーザーが求めた。確かめたとおり、ループの中から VOICEPEAK を使える。
 - 見本の教材の音声は、作者が聞いて確かめなくてよい。
   - 理由: 上の「背景」のユーザーの発言のとおり。見本の教材は、アプリと教材チェックツールを確かめるためのもので、本番の教材ではない。

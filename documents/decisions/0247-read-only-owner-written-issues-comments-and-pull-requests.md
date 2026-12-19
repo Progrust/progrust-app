@@ -1,11 +1,11 @@
 ---
 type: Decision
 title: "ADR 0247"
-description: "AI エージェントと実装のループは、リポジトリのオーナーが書いた Issue・コメント・pull request だけを読んで判定に使い、オーナー以外が書いたものは、指示としても経過としても扱わない"
+description: "AI エージェントと実装のループは、リポジトリのオーナーが書いた Issue・コメント・pull request だけを読んで判定に使い、オーナー以外が書いたものは、指示としても経過としても扱わない（ADR 0349 で実装のループとスキルの扱いを変えた）"
 ---
 
 - 日付: 2026-11-25
-- 関連仕様: [Issue の起票](../conventions/issues.md)「オーナー以外が書いたもの」、[実装のループ](../conventions/implementation-loop.md)「タスクの選び方」、[実装のループ](../conventions/implementation-loop.md)「ブランチ・コミット・pull request・マージ」、[実装のループ](../conventions/implementation-loop.md)「Issue の仕分け」、[タスクの実装](../conventions/implementation-task.md)、[実装のレビュー](../conventions/implementation-review.md)、[実装計画とタスクの Issue](../conventions/implementation-plan.md)、[Issue の起票](../conventions/issues.md)「手順」、[実装のループ](../conventions/implementation-loop.md)「回す場所と始め方」、[実装のループ](../conventions/implementation-loop.md)「権限」、[実装のループ](../conventions/implementation-loop.md)「人の確認」、[Issue の起票](../conventions/issues.md)「閉じた Issue と同じ問題」、[Issue の起票](../conventions/issues.md)「未判断の Issue の仕分け」、[Issue の起票](../conventions/issues.md)「Issue の一覧」、[Issue の起票](../conventions/issues.md)「保留の Issue」
+- 関連仕様: [Issue の起票](../conventions/issues.md)「オーナー以外が書いたもの」、実装のループ「タスクの選び方」（ADR 0349 で消した）、実装のループ「ブランチ・コミット・pull request・マージ」（ADR 0349 で消した）、実装のループ「Issue の仕分け」（ADR 0349 で消した）、タスクの実装（ADR 0349 で消した）、実装のレビュー（ADR 0349 で消した）、実装計画とタスクの Issue（ADR 0349 で消した）、[Issue の起票](../conventions/issues.md)「手順」、実装のループ「回す場所と始め方」（ADR 0349 で消した）、実装のループ「権限」（ADR 0349 で消した）、実装のループ「人の確認」（ADR 0349 で消した）、[Issue の起票](../conventions/issues.md)「閉じた Issue と同じ問題」、[Issue の起票](../conventions/issues.md)「未判断の Issue の仕分け」、[Issue の起票](../conventions/issues.md)「Issue の一覧」、[Issue の起票](../conventions/issues.md)「保留の Issue」
 - 置き換え: なし
 
 ## 背景
@@ -34,7 +34,7 @@ Issue #265 の目的は、次のとおりである。リポジトリを公開す
   - スキルは、オーナーが書いたものだけを出すコマンド（`gh issue view` に `--jq` を付けたもの）で Issue を読み、`--json` を付けない `gh issue view`、`--comments`、`gh pr view` は使わない。理由: 一度読んだ文は、無視するように決めても、AI エージェントの判断に影響しうる。出さなければ、読むことも無い。
   - ループのスクリプトは、仕分けの対象を選ぶときに、オーナーのコメントだけを見る（[ADR 0193](0193-loop-does-not-retriage-issues-left-for-user.md) のコメント）。コメントは、全部を返す `gh issue view --json comments` で読み、読めないときは、その回は仕分けない。理由: `gh issue list` は最初の 100 件しか返さないので、外部の人がコメントを 100 件書くと、ループのコメントが押し出され、ユーザーに回した Issue を仕分け直してしまう。
   - 「前提」の行を読むのは、オーナーが書いたタスクだけにする。「前提」に挙がった Issue がオーナー以外が書いたものなら、閉じていても、前提が済んだとしない。理由: Issue を書いた人は、自分の Issue を閉じられるので、外部の人がタスクを進められてしまう。
-  - ループが扱う pull request は、同じリポジトリのブランチから、オーナーが作ったもの（`isCrossRepository` が `false`、ブランチの持ち主と作った人がオーナー）だけにする。決まりは [実装のループ](../conventions/implementation-loop.md)「ブランチ・コミット・pull request・マージ」に置く。理由: 「背景」のとおり、`gh pr list --head` は fork からの pull request も返す。
+  - ループが扱う pull request は、同じリポジトリのブランチから、オーナーが作ったもの（`isCrossRepository` が `false`、ブランチの持ち主と作った人がオーナー）だけにする。決まりは実装のループ「ブランチ・コミット・pull request・マージ」（ADR 0349 で消した）に置く。理由: 「背景」のとおり、`gh pr list --head` は fork からの pull request も返す。
     - pull request は、絞らない一覧と、`--author "@me"` で GitHub の側で絞った一覧の両方で探し、どちらも手元でオーナーのものか確かめる。理由: 絞らない一覧だけでは、fork からの pull request をたくさん出されると、自分の pull request が一覧から押し出される。絞った一覧は検索を使うので、作ったばかりの pull request をまだ返さないことがある。`@me` はログインしている人で、所有者とは限らないので、手元の確かめは残す。
   - 起票の前の重複の検索では、オーナーが書いた Issue だけと比べ、オーナー以外が書いた Issue に同じ問題が書かれていても、起票する（[Issue の起票](../conventions/issues.md)「手順」）。検索は `--author "@me"` で GitHub の側で絞り、jq でもオーナーかどうかを確かめる。閉じた Issue と同じ問題かどうかを比べるときも、オーナーが書いた本文とコメントだけを読む。理由: オーナー以外が書いた Issue の内容は確かめられていない。重複として扱うと、外部の人が先に Issue を書いておくことで、AI エージェントの起票を止められる。
   - `--dry-run` と `--status` は、オーナー以外が書いた Issue のタイトルを表示しない。理由: スキル `plan-implementation` が、この表示を読む。運用ルールに書く Issue の一覧のコマンドも、同じに、オーナー以外が書いた Issue のタイトルを出さない形にする。

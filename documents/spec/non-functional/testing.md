@@ -81,7 +81,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 ## 実行するとき
 
 - コミットする前に、`npm run check`（[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」）を実行し、通ることを確かめる。AI エージェントがコミットするときも同じにする。
-- push する前に、`npm run secrets:check`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」）を実行し、通ることを確かめる。AI エージェントが push するときも同じにする。実装のループは、機械のチェックと push の直前に実行する（[実装のループ](../../conventions/implementation-loop.md)「機械のチェック」）。
+- push する前に、`npm run secrets:check`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」）を実行し、通ることを確かめる。AI エージェントが push するときも同じにする。
 - `tools/check-secrets.py`・`.gitleaks.toml`・gitleaks の版を変えたときは、`python3 -I tools/tests/test_check_secrets.py` を実行する。
 - `tools/check-documents.py` を変えたときは、`python3 -I tools/tests/test_check_documents.py` を実行する（[ドキュメントの検査](../../conventions/checks.md)「テスト」）。
 - 教材を追加・変更したときは、教材チェックツールを実行する（[教材チェックツール](../content-guidelines/check-tool.md)）。
@@ -106,7 +106,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
   - CI が見つけるのは push の後なので、公開リポジトリでは、見つけた時点で、すでに公開されている。
 - CI の実行環境は GitHub Actions の ubuntu-latest である。CI の実行環境で、対応環境（[対応環境](environments.md)）ではない。Tauri が Linux でのビルドに要るライブラリを入れて実行する。
 - macOS に固有の動作を確かめるテストは、macOS のときだけ実行するようにし、CI では実行しない。CI の結果を、対応環境で動くことの確かめにしない。
-- 実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストも、macOS に固有の動作を確かめるテストとして扱い、CI では実行しない。教材チェックツールの C のレッスンの「模範解答」「初期コード」の判定も、macOS でないときは行わず、行わなかったことを警告として表示する（[教材チェックツール](../content-guidelines/check-tool.md)）。これらは、作者の Mac で行うコミット前の確認と、実装のループの機械のチェック（[実装のループ](../../conventions/implementation-loop.md)「機械のチェック」）で確かめる。
+- 実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストも、macOS に固有の動作を確かめるテストとして扱い、CI では実行しない。教材チェックツールの C のレッスンの「模範解答」「初期コード」の判定も、macOS でないときは行わず、行わなかったことを警告として表示する（[教材チェックツール](../content-guidelines/check-tool.md)）。これらは、作者の Mac で行うコミット前の確認（上の「実行するとき」）で確かめる。
 - 作者の Mac では通り、CI の実行環境でだけ失敗するビルドやテストがあるときは、アプリのコードを Linux に合わせて直さない。そのテストを macOS のときだけ実行するようにするか、そのビルドやテストを CI で実行するものから外す。
 - CI では、本番ビルドと、実物の `claude` と VOICEPEAK を使う確認を行わない。
 - CI が失敗したら、次の変更より先に直す。
