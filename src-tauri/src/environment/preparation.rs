@@ -10,7 +10,8 @@
 //! - 起動時に「実行する条件」を判定して、当てはまれば始め、当てはまらなければ `ready` にする処理は
 //!   [`prepare_crates_if_needed`]。判定そのものは [`judge`]。
 //! - 初回準備の手順そのもの（手順の 1〜5）は [`crate::runner::preparation::prepare`] が行う。アプリでは手順の 4
-//!   （`target-validate/` への複製）もする。
+//!   （`target-validate/` への複製）もする。手順の 1 の前に `target/` の古いビルド結果を消してよいのは、始める直前の
+//!   状態が `ready` でなかったときだけである（[`begin`]。ADR 0339）。
 //! - アプリの終了では、[`stop_crate_preparation_on_exit`] で、動いている初回準備の `cargo` を止める。
 //!   `prepared.json` は書かない（ADR 0236）。
 
@@ -203,6 +204,8 @@ fn start_on<R: Runtime>(
 pub(super) struct Started {
     run: u64,
     stopper: Stopper,
+    /// 初回準備の初めに、`target/` の古いビルド結果を消してよいか（[`PreparationSpec::remove_stale_target`]）。
+    remove_stale_target: bool,
 }
 
 /// 初回準備を始めてよいかを確かめ、状態を `preparing` にする。状態のロックを持つ間に呼ぶ。この後、ロックを
@@ -217,13 +220,22 @@ pub(super) fn begin(state: &mut State, only_after_failure: bool) -> Result<Start
     if only_after_failure && state.crates.status != CratesState::Failed {
         return Err(Refused::NotFailed(state.crates.status));
     }
+    // `ready` のときは、許可クレートを使う演習が実行・提出を始められたので、そのビルドが `target/` で動いている
+    // ことがある。動いているビルドのビルド先を消すと、そのビルドが失敗するので、消さない（ADR 0339）。ほかの状態
+    // （`not_started`・`failed`）では、許可クレートを使う演習の実行・提出を新しく始められない（`ready` の間に始まった
+    // ものが残っていることはある。ADR 0339「影響」）。
+    let remove_stale_target = state.crates.status != CratesState::Ready;
     state.last_run += 1;
     let run = state.last_run;
     // Stopper は一度止めると戻せないので、初回準備ごとに新しく作る。
     let stopper = Stopper::new();
     state.running = Some((run, stopper.clone()));
     state.crates = CratesStatus::preparing();
-    Ok(Started { run, stopper })
+    Ok(Started {
+        run,
+        stopper,
+        remove_stale_target,
+    })
 }
 
 /// [`begin`] で始めると決めた初回準備を、別のスレッドで動かす。終わったら、結果（`ready` か `failed`）を状態に
@@ -234,7 +246,11 @@ pub(super) fn spawn_preparation<R: Runtime>(
     tools: &RustTools,
     started: Started,
 ) {
-    let Started { run, stopper } = started;
+    let Started {
+        run,
+        stopper,
+        remove_stale_target,
+    } = started;
     let app = app.clone();
     let environment = environment.clone();
     let places = places(&app);
@@ -258,6 +274,7 @@ pub(super) fn spawn_preparation<R: Runtime>(
                     cargo: tools.cargo,
                     rustc: tools.rustc,
                     copy_validate_target: true,
+                    remove_stale_target,
                 },
                 &stopper,
             ),

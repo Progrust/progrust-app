@@ -25,7 +25,8 @@ use common::{LOCAL_URL, app, invoke};
 use fake_cargo::{cargo_calls, hanging_pid, set_behavior};
 use fake_rust::FakeRust;
 use progrust_lib::environment::preparation::{
-    Judgment, judge, start_crate_preparation, stop_crate_preparation_on_exit,
+    Judgment, judge, restart_crate_preparation, start_crate_preparation,
+    stop_crate_preparation_on_exit,
 };
 use progrust_lib::environment::{
     CargoSearch, ClangSearch, ClaudeSearch, CratesState, DetectedTools, ENVIRONMENT_UPDATED,
@@ -330,6 +331,60 @@ fn a_changed_rustc_starts_the_preparation_again() {
         rustc_verbose_version(fake.rustc())
             .unwrap()
             .contains("1.101.0")
+    );
+}
+
+/// 前の初回準備が残したビルド結果の目印のファイル。ビルド先 `dir` の中に置き、そのパスを返す。
+fn put_old_build(dir: &Path) -> std::path::PathBuf {
+    let path = dir.join("debug/deps/librand-0123abcd.rlib");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "前の初回準備の rustc で作った").unwrap();
+    path
+}
+
+/// rustc の版が変わった後の起動でやり直す初回準備は、`target/` の古いビルド結果を消してからビルドする。
+/// 許可クレートを使わない演習のビルド先（`target-std/`）は消さない（ADR 0339）。
+#[test]
+fn a_changed_rustc_at_startup_removes_the_old_builds_in_target() {
+    let mut fx = Fixture::new();
+    fx.write_ready_record(&FakeRust::new("1.100.0"));
+    let old_target = put_old_build(&fx.workspace().target());
+    let std_target = put_old_build(&fx.workspace().target_std());
+
+    let fake = FakeRust::new("1.101.0");
+    set_behavior(fake.cargo(), "fail", "fail");
+    fx.start(Some(&fake));
+    fx.wait_update("failed");
+
+    assert!(!old_target.exists(), "target/ の古いビルド結果が残った");
+    assert!(std_target.exists(), "target-std/ を消した");
+}
+
+/// `ready` から始めた初回準備（演習のビルドの失敗からのやり直しなど）は、rustc の版が変わっていても `target/` を
+/// 消さない。許可クレートを使う演習のビルドが `target/` で動いていることがあるからである（ADR 0339）。
+#[test]
+fn a_preparation_started_from_ready_keeps_target() {
+    let mut fx = Fixture::new();
+    let fake = FakeRust::new("1.100.0");
+    fx.write_ready_record(&fake);
+    fx.start(Some(&fake));
+    fx.wait_update("ready");
+    let old_target = put_old_build(&fx.workspace().target());
+
+    // アプリを開いている間に rustc を 1.101.0 にした（rustup update など）後で、演習のビルドの失敗からやり直す。
+    fs::write(fake.rustc().with_file_name("rust-version"), "1.101.0\n").unwrap();
+    set_behavior(fake.cargo(), "fail", "fail");
+    assert!(restart_crate_preparation(fx.app.handle()));
+    fx.wait_update("failed");
+
+    assert_eq!(
+        cargo_calls(fake.cargo()),
+        ["build --quiet"],
+        "初回準備の cargo build を動かしていない"
+    );
+    assert!(
+        old_target.exists(),
+        "ready から始めた初回準備で target/ を消した"
     );
 }
 

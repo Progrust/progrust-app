@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "許可クレートと作業領域"
-description: "許可クレートの一覧（`runner/allowed-crates.toml`）と同梱の `Cargo.lock`、`workspace/` のディレクトリ構成（C の演習の `c-project/` を含む）とビルド先の分け方、アプリ起動時と再検出のときの初回準備の条件・手順・準備中や失敗時の動作・アプリの終了のときの扱い、`prepared.json` の形、バックエンドが持つ初回準備の状態（`not_started`・`preparing`・`ready`・`failed`）、演習のビルドの失敗から初回準備のやり直しを判定する方法と、判定したときの実行・提出の扱いを定める。"
+description: "許可クレートの一覧（`runner/allowed-crates.toml`）と同梱の `Cargo.lock`、`workspace/` のディレクトリ構成（C の演習の `c-project/` を含む）とビルド先の分け方、アプリ起動時と再検出のときの初回準備の条件・手順（`rustc` が変わったときに `target/` の古いビルド結果を消すことを含む）・準備中や失敗時の動作・アプリの終了のときの扱い、`prepared.json` の形、バックエンドが持つ初回準備の状態（`not_started`・`preparing`・`ready`・`failed`）、演習のビルドの失敗から初回準備のやり直しを判定する方法と、判定したときの実行・提出の扱いを定める。"
 ---
 
 許可クレートと初回準備は、Rust の演習（レッスンの演習のうち Rust のレッスンのものと、生成問題）のものである。C の演習は許可クレートを使わず、初回準備と関係しない（[C の演習の作業領域とビルド](c-project-assembly.md)「作業領域」）。
@@ -62,6 +62,13 @@ rand = "=0.9.5"
   - 再検出で `cargo` が見つからなくなったときは、初回準備の状態を変えない。
 
 **手順**
+
+初めに、初回準備を始めるときの `prepared.json` の `rustc_version` が、今の `rustc -vV` の出力と異なるときは、`target/` を中身ごと消す。`prepared.json` の `status` と `crates_hash` は問わない。
+
+- `prepared.json` が無いとき・読み込めないときは消さない。同梱の `allowed-crates.toml`・`Cargo.lock` を読めないときと、今の `rustc -vV` の出力を得られないときも消さない（どちらも初回準備は失敗する）。
+- アプリで、初回準備を始める直前の初回準備の状態（下の「初回準備の状態」）が `ready` だったとき（再検出や、演習のビルドの失敗から始めたとき）は消さない。
+- 消すのは `target/` だけとする。`target-std/`・`target-std-validate/` は消さない。`target-validate/` は手順の 4 で作り直す。`c-project/` は関係しない。
+- 消せなかったときも、手順を続ける。
 
 1. `allcrates/` を作る（上の「作業領域」）。
 2. `warmup/` に、パッケージ名 `progrust_warmup`、edition 2024 で、`[dependencies]` が `allcrates/` への path 依存 1 行だけの `Cargo.toml`、同梱の `Cargo.lock`、`fn main() {}` だけを書いた `src/main.rs` を作る。

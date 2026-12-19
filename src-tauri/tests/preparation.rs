@@ -4,9 +4,13 @@
 //! - 許可クレートが空の一覧のテストは、ネットワークを使わない。
 //! - 名前が `with_network_` で始まるテストは、同梱の一覧（`rand`）をダウンロードするので、ネットワークが要る
 //!   （CI はネットワークを使える）。
+//! - 手順の 1 の前の、古い版の rustc で作った `target/` の消し方のテストは、偽の `cargo` も使う
+//!   （tests/fake_tools/cargo_behavior.rs）。
 //! - 手順の 4（`target-validate/` の複製）を含むテストは、`cp -c`（APFS のクローン）が macOS にしか無いので、
 //!   macOS のときだけ実行する（spec/non-functional/testing.md「CI」）。
 
+#[path = "fake_tools/cargo_behavior.rs"]
+mod fake_cargo;
 #[path = "fake_tools/rust.rs"]
 mod fake_rust;
 
@@ -14,12 +18,15 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
+use fake_cargo::{cargo_calls, hanging_pid, set_behavior};
 use fake_rust::FakeRust;
 use progrust_lib::runner::RunnerDir;
 use progrust_lib::runner::preparation::{PreparationOutcome, PreparationSpec, prepare};
 use progrust_lib::runner::prepared::{
     PreparedRecord, PreparedStatus, crates_hash, read_prepared, rustc_verbose_version,
+    write_prepared,
 };
 use progrust_lib::runner::process::Stopper;
 use progrust_lib::runner::project::{assemble_project, build_env};
@@ -70,6 +77,7 @@ fn spec(
         cargo: tools.0,
         rustc: tools.1,
         copy_validate_target,
+        remove_stale_target: true,
     }
 }
 
@@ -482,4 +490,306 @@ fn with_network_prepares_the_bundled_crates_and_builds_exercises_offline_without
             );
         }
     }
+}
+
+// ---- 古い版の rustc で作ったビルド結果（手順の 1 の前） ----
+
+/// 前の初回準備をした rustc の `rustc -vV` の出力（今の rustc と違う版）。
+const OLD_RUSTC: &str = "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\nrelease: 1.99.1\n";
+
+/// 前の初回準備が残したビルド結果の目印のファイル。ビルド先 `dir` の中に置き、そのパスを返す。
+fn put_old_build(dir: &Path) -> PathBuf {
+    let path = dir.join("debug/deps/librand-0123abcd.rlib");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "古い版の rustc で作った").unwrap();
+    path
+}
+
+/// `rustc_version` が `rustc_version` で、ほかの項目が `runner` の一覧のとおりの、成功の記録を書く。
+fn write_ready_by(workspace: &WorkspaceDir, runner: &RunnerDir, rustc_version: &str) {
+    write_prepared(
+        workspace,
+        &PreparedRecord::ready(
+            crates_hash(runner).unwrap(),
+            rustc_version,
+            "2026-11-24T19:02:00+09:00",
+        ),
+    )
+    .unwrap();
+}
+
+/// 偽の `cargo`・`rustc`（版は `version`）で、`cargo build` と `cargo test --no-run` が `behavior` で動くもの。
+fn fake_tools(version: &str, behavior: &str) -> (FakeRust, (PathBuf, PathBuf)) {
+    let fake = FakeRust::new(version);
+    set_behavior(fake.cargo(), behavior, behavior);
+    let tools = (fake.cargo().to_path_buf(), fake.rustc().to_path_buf());
+    (fake, tools)
+}
+
+/// 前の初回準備と rustc の版が違うときは、`target/` を消してからビルドする。`target-std/`・`target-std-validate/`・
+/// `target-validate/` は消さない（`target-validate/` は手順の 4 で作り直す）。
+#[test]
+fn a_changed_rustc_removes_target_before_building() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    let tools = real_cargo();
+    let rustc = tools.1.clone();
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    let old_target = put_old_build(&workspace.target());
+    let kept = [
+        put_old_build(&workspace.target_std()),
+        put_old_build(&workspace.target_std_validate()),
+        put_old_build(&workspace.target_validate()),
+    ];
+
+    let record = finished(
+        prepare(
+            &spec(runner.clone(), &workspace, tools, false),
+            &Stopper::new(),
+        )
+        .unwrap(),
+        &workspace,
+    );
+
+    assert_ready(&record, &runner, &rustc);
+    assert!(!old_target.exists(), "target/ の古いビルド結果が残った");
+    assert_built_warmup(&workspace, &runner);
+    for path in kept {
+        assert!(path.exists(), "{} を消した", path.display());
+    }
+}
+
+/// rustc の版が同じとき（前回が失敗、許可クレートの一覧が変わった）と、`prepared.json` が無い・読み込めないときは、
+/// `target/` を消さない。古いビルド結果を消してよいと渡されなかったときも、消さない。
+#[test]
+fn target_is_kept_unless_the_rustc_changed() {
+    type Prepare = fn(&WorkspaceDir, &RunnerDir, &str);
+    let cases: [(&str, Prepare, bool); 5] = [
+        (
+            "前回が失敗",
+            |workspace, runner, rustc| {
+                write_prepared(
+                    workspace,
+                    &PreparedRecord::failed(
+                        crates_hash(runner).unwrap(),
+                        rustc,
+                        "2026-11-24T19:02:00+09:00",
+                        "前の失敗",
+                    ),
+                )
+                .unwrap();
+            },
+            true,
+        ),
+        (
+            "crates_hash が異なる",
+            |workspace, _, rustc| {
+                write_prepared(
+                    workspace,
+                    &PreparedRecord::ready("0".repeat(64), rustc, "2026-11-24T19:02:00+09:00"),
+                )
+                .unwrap();
+            },
+            true,
+        ),
+        ("prepared.json が無い", |_, _, _| {}, true),
+        (
+            "読み込めない prepared.json",
+            |workspace, _, _| {
+                fs::create_dir_all(workspace.root()).unwrap();
+                fs::write(workspace.prepared_json(), "{ 壊れた").unwrap();
+            },
+            true,
+        ),
+        (
+            "rustc の版は違うが、消してよいと渡されない",
+            |workspace, runner, _| write_ready_by(workspace, runner, OLD_RUSTC),
+            false,
+        ),
+    ];
+    for (case, write, remove_stale_target) in cases {
+        let temp = TempDir::new().unwrap();
+        let runner = empty_runner(&temp);
+        let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+        let (fake, tools) = fake_tools("1.100.0", "succeed");
+        let rustc_version = rustc_verbose_version(fake.rustc()).unwrap();
+        write(&workspace, &runner, &rustc_version);
+        let old_target = put_old_build(&workspace.target());
+
+        let record = finished(
+            prepare(
+                &PreparationSpec {
+                    remove_stale_target,
+                    ..spec(runner, &workspace, tools, false)
+                },
+                &Stopper::new(),
+            )
+            .unwrap(),
+            &workspace,
+        );
+
+        assert_eq!(record.status, PreparedStatus::Ready, "{case}");
+        assert!(old_target.exists(), "{case}: target/ を消した");
+    }
+}
+
+/// rustc の版が変わったとき、`target/` が無くても、初回準備は進む。
+#[test]
+fn a_changed_rustc_without_target_prepares() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    let (fake, tools) = fake_tools("1.100.0", "succeed");
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    assert!(!workspace.target().exists());
+
+    let record = finished(
+        prepare(&spec(runner, &workspace, tools, false), &Stopper::new()).unwrap(),
+        &workspace,
+    );
+
+    assert_eq!(record.status, PreparedStatus::Ready, "{:?}", record.error);
+    assert_eq!(
+        cargo_calls(fake.cargo()),
+        ["build --quiet", "test --no-run --quiet"]
+    );
+    // 偽の cargo が、ビルド先を作った。
+    assert!(workspace.target().is_dir());
+}
+
+/// 消した後に cargo が失敗したときは、`failed` に今の rustc の出力を書く。次の初回準備（再試行）は、rustc の版が
+/// 同じなので、`target/` をもう一度は消さない。
+#[test]
+fn after_a_failure_following_the_removal_target_is_not_removed_again() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    let (fake, tools) = fake_tools("1.100.0", "fail");
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    let old_target = put_old_build(&workspace.target());
+
+    let record = finished(
+        prepare(
+            &spec(runner.clone(), &workspace, tools.clone(), false),
+            &Stopper::new(),
+        )
+        .unwrap(),
+        &workspace,
+    );
+    assert_eq!(record.status, PreparedStatus::Failed);
+    assert_eq!(
+        Some(&record.rustc_version),
+        rustc_verbose_version(fake.rustc()).as_ref()
+    );
+    assert!(!old_target.exists(), "target/ を消していない");
+
+    // 再試行の前に、同じ rustc でビルドした結果ができた（失敗の後に残ったビルド結果の代わり）。
+    let same_rustc_build = put_old_build(&workspace.target());
+    let record = finished(
+        prepare(&spec(runner, &workspace, tools, false), &Stopper::new()).unwrap(),
+        &workspace,
+    );
+    assert_eq!(record.status, PreparedStatus::Failed);
+    assert!(same_rustc_build.exists(), "同じ rustc のビルド結果を消した");
+}
+
+/// `rustc -vV` を実行できずに失敗したとき（記録の `rustc_version` は空）は、`target/` を消さない。次に今の rustc で
+/// 初回準備をするときは、記録の版と違うので消す。
+#[test]
+fn after_a_failure_without_rustc_the_next_preparation_removes_target() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    let old_target = put_old_build(&workspace.target());
+
+    let missing_rustc = temp.path().join("missing/rustc");
+    let record = finished(
+        prepare(
+            &spec(
+                runner.clone(),
+                &workspace,
+                (real_cargo().0, missing_rustc),
+                false,
+            ),
+            &Stopper::new(),
+        )
+        .unwrap(),
+        &workspace,
+    );
+    assert_eq!(record.status, PreparedStatus::Failed);
+    assert_eq!(record.rustc_version, "");
+    assert!(old_target.exists(), "今の rustc が分からないのに消した");
+
+    let (_fake, tools) = fake_tools("1.100.0", "succeed");
+    let record = finished(
+        prepare(&spec(runner, &workspace, tools, false), &Stopper::new()).unwrap(),
+        &workspace,
+    );
+    assert_eq!(record.status, PreparedStatus::Ready, "{:?}", record.error);
+    assert!(!old_target.exists(), "target/ の古いビルド結果が残った");
+}
+
+/// 始める前に止めたときは、`target/` を消さない。
+#[test]
+fn stopping_before_the_start_keeps_target() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    let (_fake, tools) = fake_tools("1.100.0", "succeed");
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    let old_target = put_old_build(&workspace.target());
+    let stopper = Stopper::new();
+    stopper.stop();
+
+    assert_eq!(
+        prepare(&spec(runner, &workspace, tools, false), &stopper).unwrap(),
+        PreparationOutcome::Stopped
+    );
+    assert!(old_target.exists());
+}
+
+/// 消した後に止めたとき（アプリの終了）は、`prepared.json` を書かない。記録は前の版の rustc のままなので、次の
+/// 初回準備で、その間にできたビルド結果ごと、もう一度消す。
+#[test]
+fn a_preparation_stopped_after_the_removal_removes_target_again_next_time() {
+    let temp = TempDir::new().unwrap();
+    let runner = empty_runner(&temp);
+    let workspace = WorkspaceDir::new(temp.path().join("workspace"));
+    let (fake, tools) = fake_tools("1.100.0", "hang");
+    write_ready_by(&workspace, &runner, OLD_RUSTC);
+    let before = read_prepared(&workspace).unwrap();
+    let old_target = put_old_build(&workspace.target());
+
+    let stopper = Stopper::new();
+    let outcome = std::thread::scope(|scope| {
+        let running = scope.spawn(|| {
+            prepare(
+                &spec(runner.clone(), &workspace, tools.clone(), false),
+                &stopper,
+            )
+        });
+        // cargo build まで進んだ（その前に target/ を消した）ところで止める。
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while hanging_pid(fake.cargo()).is_none() {
+            assert!(Instant::now() < deadline, "偽の cargo が動き出さない");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!old_target.exists(), "cargo の前に target/ を消していない");
+        stopper.stop();
+        running.join().unwrap()
+    });
+    assert_eq!(outcome.unwrap(), PreparationOutcome::Stopped);
+    assert_eq!(read_prepared(&workspace).unwrap(), before);
+
+    // 止めた後にできたビルド結果も、次の初回準備で消す。
+    let partial = put_old_build(&workspace.target());
+    set_behavior(fake.cargo(), "succeed", "succeed");
+    let record = finished(
+        prepare(&spec(runner, &workspace, tools, false), &Stopper::new()).unwrap(),
+        &workspace,
+    );
+    assert_eq!(record.status, PreparedStatus::Ready, "{:?}", record.error);
+    assert!(!partial.exists());
 }

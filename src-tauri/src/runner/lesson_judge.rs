@@ -343,6 +343,8 @@ fn prepare_crates(options: &LessonJudgeOptions) -> Result<(), LessonJudgeError> 
         cargo: options.cargo.clone(),
         rustc: options.rustc.clone(),
         copy_validate_target: false,
+        // 判定のプログラムは 1 つずつ動き、作業領域でほかのビルドが動いていないので、古いビルド結果を消してよい。
+        remove_stale_target: true,
     };
     // 止める操作は無い（判定のプログラムは、初回準備が終わるまで待つ）。
     match prepare(&spec, &Stopper::new()) {
