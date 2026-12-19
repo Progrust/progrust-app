@@ -2,6 +2,7 @@
 type: Decision
 title: "ADR 0277"
 description: "見本の教材の音声を、実装のループのタスクで、作者の Mac の VOICEPEAK を使って作ってよいことにし、VOICEPEAK が要ることを理由に `ループ対象外` にしない"
+status: deprecated
 ---
 
 - 日付: 2026-11-28

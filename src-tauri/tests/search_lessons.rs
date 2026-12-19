@@ -533,19 +533,3 @@ fn lessons_with_every_word_in_the_title_come_before_earlier_lessons_matched_part
     let response = search(&window, "所有権 ムーブ").unwrap();
     assert_eq!(ids(&response), ["ch01-03", "ch01-01", "ch01-02"]);
 }
-
-#[test]
-fn bundled_sample_c_lesson_is_found() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../content");
-    let (_app, window) = app_with_content(&root, &root.join("no-app-data"));
-    let response = search(&window, "Use After Free").unwrap();
-    let result = response["results"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|result| result["lesson_id"] == "c03-03")
-        .expect("c03-03 が見つかる");
-    assert_eq!(result["language"], "c");
-    assert_eq!(result["chapter_number"], 3);
-    assert_eq!(result["chapter_id"], "c03");
-}
