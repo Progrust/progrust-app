@@ -4,8 +4,11 @@
 //! - [`prepare`] が、手順の 1〜5 を順に行う。`allcrates/`・`warmup/` を作り、`warmup/` を `cargo build` と
 //!   `cargo test --no-run` でビルドし（ビルド先は `target/`）、求められたときは `target/` を `target-validate/` に
 //!   APFS のクローン（`cp -c`）で複製して、結果を `prepared.json` に書く。
+//! - 手順の 1 の前に、求められたときは、前回の `prepared.json` の `rustc_version` が今の `rustc -vV` の出力と
+//!   異なれば、`target/` を消す（古い版の `rustc` で作ったビルド結果を消す。ADR 0339）。
 //! - 何を使うか（同梱の許可クレートの一覧と `Cargo.lock`、作業領域のルート、`cargo`・`rustc` のパス、手順の 4 を
-//!   するかどうか）は [`PreparationSpec`] で渡す。教材チェックツールの判定の作業領域では、手順の 4 をしない（ADR 0242）。
+//!   するかどうか、古いビルド結果を消してよいか）は [`PreparationSpec`] で渡す。教材チェックツールの判定の作業領域
+//!   では、手順の 4 をしない（ADR 0242）。
 //! - `cargo` と `cp` は、子プロセスの部品（[`super::process`]）の [`Stopper`] で起動する。[`Stopper::stop`] で止めると、
 //!   `prepared.json` を書かずに [`PreparationOutcome::Stopped`] を返す（ADR 0236）。
 //! - 初回準備の状態をメモリに持つこと、始める条件の判定（[`super::prepared::needs_preparation`]）、いつ始めるか、
@@ -20,7 +23,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::RunnerDir;
-use super::prepared::{PreparedRecord, crates_hash_of, rustc_verbose_version, write_prepared};
+use super::prepared::{
+    PreparedRecord, built_by_other_rustc, crates_hash_of, read_prepared, rustc_verbose_version,
+    write_prepared,
+};
 use super::process::{Limits, OutputLimit, ProcessSpec, Stopper, Termination};
 use super::project::{ALLOWED_CRATES_PACKAGE, PACKAGE_NAME};
 use super::workspace::WorkspaceDir;
@@ -56,6 +62,10 @@ pub struct PreparationSpec {
     /// 手順の 4（`target/` を `target-validate/` に複製する）をするか。アプリでは `true`、教材チェックツールの
     /// 判定の作業領域では `false`（ADR 0242）。
     pub copy_validate_target: bool,
+    /// 手順の 1 の前に、前回の `prepared.json` の `rustc_version` が今の `rustc -vV` の出力と異なれば、`target/` を
+    /// 消すか（ADR 0339）。アプリで、初回準備を始める直前の初回準備の状態が `ready` だったとき（`target/` で許可
+    /// クレートを使う演習のビルドが動いていることがある）は `false`。それ以外のときと、教材チェックツールでは `true`。
+    pub remove_stale_target: bool,
 }
 
 /// 初回準備の終わり方。
@@ -122,6 +132,13 @@ fn run_steps(
             spec.rustc.display()
         ))
     })?;
+
+    // 手順の 1 の前: 前回の初回準備と rustc の版が違えば、target/ の古いビルド結果を消す。今の rustc を得た直後に
+    // 消す。この後に失敗すると、prepared.json には今の rustc_version を書くので、次の初回準備では消さないからである。
+    if spec.remove_stale_target {
+        remove_stale_target(&spec.workspace, rustc_version);
+    }
+
     let allowed_crates = String::from_utf8(allowed_crates).map_err(|_| {
         StepError::Failed(format!(
             "同梱の許可クレートの一覧が UTF-8 ではありません（{}）。",
@@ -159,6 +176,18 @@ fn run_steps(
         copy_validate_target(&spec.workspace, stopper)?;
     }
     Ok(())
+}
+
+/// 作業領域の `prepared.json` の `rustc_version` が `rustc_version`（今の `rustc -vV` の出力）と異なれば、`target/` を
+/// 中身ごと消す（[`built_by_other_rustc`]）。`prepared.json` が無い・読み込めないときは消さない。
+///
+/// 消せなかったときも、初回準備を続ける。残った古いビルド結果は、cargo が使わない（ビルド結果の名前と fingerprint に
+/// rustc の版が入る）ので、ディスクを使うだけである。
+fn remove_stale_target(workspace: &WorkspaceDir, rustc_version: &str) {
+    let recorded = read_prepared(workspace).ok().flatten();
+    if built_by_other_rustc(recorded.as_ref(), rustc_version) {
+        let _ = remove_path_io(&workspace.target());
+    }
 }
 
 /// `allcrates/` の `Cargo.toml`。`[dependencies]` は `allowed-crates.toml` の内容そのまま。
@@ -574,6 +603,7 @@ mod tests {
             cargo: PathBuf::from(env!("CARGO")),
             rustc: PathBuf::from(env!("CARGO")).with_file_name("rustc"),
             copy_validate_target: false,
+            remove_stale_target: true,
         };
         assert_eq!(
             prepare(&spec, &stopper).unwrap(),

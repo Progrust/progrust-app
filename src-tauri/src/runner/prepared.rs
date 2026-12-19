@@ -10,6 +10,8 @@
 //!   [`rustc_verbose_version`] で得る。
 //! - 初回準備を実行するかは [`needs_preparation`] で、読んだ記録と、今のハッシュ値と `rustc -vV` の出力から
 //!   判定する。ファイルもプロセスも使わない。
+//! - 初回準備の初めに `target/` の古いビルド結果を消すかは [`built_by_other_rustc`] で、同じく読んだ記録と今の
+//!   `rustc -vV` の出力から判定する（ADR 0339）。
 
 use std::io;
 use std::path::Path;
@@ -188,6 +190,16 @@ pub fn needs_preparation(
         || recorded.rustc_version != rustc_version
 }
 
+/// `target/` に、今と違う版の `rustc` で作ったビルド結果が残っているとみなすか（spec/exercise-runner/
+/// crates-and-workspace.md「初回準備」の「手順」の前の、古いビルド結果を消す条件）。
+///
+/// `recorded` は初回準備を始めるときに読んだ `prepared.json`、`rustc_version` は今の `rustc -vV` の出力。
+/// 記録があり、その `rustc_version` が今のものと異なるときだけ `true`。`status` と `crates_hash` は見ない。
+/// 記録が無い（読み込めない）ときは `false`。
+pub fn built_by_other_rustc(recorded: Option<&PreparedRecord>, rustc_version: &str) -> bool {
+    recorded.is_some_and(|recorded| recorded.rustc_version != rustc_version)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -230,6 +242,26 @@ mod tests {
         // 版の行が同じでも、ほかの行（commit-hash、host など）が違えば、別の rustc とみなす。
         let other_host = format!("{RUSTC}host: x86_64-apple-darwin\n");
         assert!(needs_preparation(Some(&ready()), HASH, &other_host));
+    }
+
+    /// 古いビルド結果を消すのは、記録の `rustc_version` が今のものと異なるときだけ（status は問わない）。
+    #[test]
+    fn builds_by_another_rustc_only_when_the_recorded_rustc_differs() {
+        let updated = RUSTC.replace("1.100.0", "1.101.0");
+        let failed = PreparedRecord::failed(HASH, RUSTC, "2026-11-24T19:02:00+09:00", "失敗");
+        // rustc の版が変わった。成功の記録でも、失敗の記録でも消す。
+        assert!(built_by_other_rustc(Some(&ready()), &updated));
+        assert!(built_by_other_rustc(Some(&failed), &updated));
+        // `rustc -vV` を実行できずに失敗した記録（rustc_version が空）も、今の版と異なる。
+        let without_rustc = PreparedRecord::failed(HASH, "", "2026-11-24T19:02:00+09:00", "失敗");
+        assert!(built_by_other_rustc(Some(&without_rustc), RUSTC));
+        // 同じ rustc なら、前回が失敗でも、crates_hash が変わっても消さない。
+        assert!(!built_by_other_rustc(Some(&ready()), RUSTC));
+        assert!(!built_by_other_rustc(Some(&failed), RUSTC));
+        let other_crates = PreparedRecord::ready("9b2c", RUSTC, "2026-11-24T19:02:00+09:00");
+        assert!(!built_by_other_rustc(Some(&other_crates), RUSTC));
+        // 記録が無いときは消さない。
+        assert!(!built_by_other_rustc(None, RUSTC));
     }
 
     #[test]

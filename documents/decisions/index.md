@@ -173,6 +173,7 @@
 * [ADR 0273](0273-build-leak-check-library-from-embedded-source.md) - C の演習の提出のメモリリークの検査のライブラリを、バックエンドに埋め込んだ C のソースから提出のたびに学習者の clang でビルドし、学習者の実行ファイルのコードから呼ばれた malloc・calloc・realloc・strdup を数え、検査の起動がふつうに終わらなかったテストケースを runtime_error にする
 * [ADR 0288](0288-collapse-repeated-frames-in-sanitizer-report.md) - C の演習の提出の memory_error の report で、` in ` から後ろが同じフレームの行が 3 行以上続くところを、最初の行と、残りの回数を伝える 1 行にまとめる
 * [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
+* [ADR 0339](0339-remove-old-target-when-rustc-changes.md) - 初回準備を始めるときの prepared.json の rustc の版が今の rustc と異なれば、手順の初めに target/ を消す。target-std/・target-std-validate/ は消さず、初回準備を始める直前の状態が ready のときも消さない
 
 # レッスン進行・進捗管理
 
