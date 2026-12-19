@@ -46,6 +46,10 @@ export type VideoPlayerProps = {
   initialFrame: number;
   // 音量・ミュート・再生速度・字幕の初期値。
   initialSettings: VideoSettings;
+  // 外で変わった音量・ミュート・再生速度・字幕（動画画面の上で開いたレッスン検索の動画のモーダルで
+  // 変えたもの。documents/spec/screens/lesson-search.md）。値が変わったら（別のオブジェクトを渡したら）、
+  // プレーヤーの設定をこれにする。onSettingsChange は呼ばない。
+  syncedSettings?: VideoSettings | null;
   endAction: VideoEndAction | null;
   // 再生中の文が変わった。開いたときの文では呼ばない。
   onSentenceChange?: (sentenceId: string) => void;
@@ -95,6 +99,7 @@ export function VideoPlayer({
   lessonKind,
   initialFrame,
   initialSettings,
+  syncedSettings = null,
   endAction,
   onSentenceChange,
   onPause,
@@ -106,6 +111,14 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   // 設定は、読み込みの前後で変わらないよう、ここで持つ。
   const [settings, setSettings] = useState(initialSettings);
+  // 外で変わった設定に合わせる。Player を作り直すと再生位置が開いたときに戻るので、作り直さずに合わせる。
+  const [lastSynced, setLastSynced] = useState(syncedSettings);
+  if (syncedSettings !== lastSynced) {
+    setLastSynced(syncedSettings);
+    if (syncedSettings !== null) {
+      setSettings(syncedSettings);
+    }
+  }
   const changeSettings = (patch: Partial<VideoSettings>) => {
     const next = { ...settings, ...patch };
     // 同じ位置を押したときや、ドラッグしても値が変わらないときは知らせない。

@@ -15,7 +15,6 @@ import { getLesson, listChapters } from "../commands/content";
 import type { Chapter, LessonDetail, LessonKind } from "../commands/content";
 import { openLesson, saveVideoPosition } from "../commands/progress";
 import type { LessonProgress } from "../commands/progress";
-import { getSettings } from "../commands/settings";
 import type { Settings } from "../commands/settings";
 import { useEnvironmentStatus } from "../environment/useEnvironmentStatus";
 import { lessonRoute, nextLesson } from "../lessons/nextLesson";
@@ -34,8 +33,10 @@ import {
 import type { SaveTrigger } from "./videoScreenLogic";
 import { VideoPlayer } from "./VideoPlayer";
 import type { VideoLoad } from "./VideoPlayer";
+import type { VideoSettings } from "./VideoPlayer";
 import {
   DEFAULT_VIDEO_SETTINGS,
+  readSettings,
   toVideoSettings,
   useSaveVideoSettings,
 } from "./videoSettings";
@@ -116,7 +117,7 @@ async function load(
     chaptersPromise,
     detailPromise,
     progressPromise,
-    getSettings(),
+    readSettings(),
     loadLessonVideo(lessonId),
   ]);
   const video = lessonVideoOf(lessonId, detail, code, chapters);
@@ -261,10 +262,41 @@ function VideoScreenBody({
   }, [hasLoaded]);
 
   // 音量・ミュート・再生速度・字幕の保存。
-  const saveSettings = useSaveVideoSettings(loaded?.settings ?? null);
+  const saveSettings = useSaveVideoSettings(hasLoaded);
 
   // 上にレッスン検索の動画のモーダルが開いているか（ADR 0331）。
   const { isOpen: covered } = useLessonModal();
+
+  // モーダルを閉じたら、モーダルで変えた設定を読み、プレーヤーの設定をそれに合わせる
+  // （documents/spec/screens/lesson-search.md、ADR 0338）。動画を読み込む前に閉じたときは、読み込んだ後に合わせる。
+  const [syncedSettings, setSyncedSettings] = useState<VideoSettings | null>(
+    null,
+  );
+  const coveredSinceSync = useRef(false);
+  useEffect(() => {
+    if (covered) {
+      coveredSinceSync.current = true;
+      return;
+    }
+    if (!hasLoaded || !coveredSinceSync.current) {
+      return;
+    }
+    coveredSinceSync.current = false;
+    let cancelled = false;
+    readSettings().then(
+      (settings) => {
+        if (!cancelled) {
+          setSyncedSettings(toVideoSettings(settings));
+        }
+      },
+      () => {
+        // 読めなかったときは、プレーヤーの設定を変えない。
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [covered, hasLoaded]);
 
   const chapters = known.chapters;
   const found = useMemo(
@@ -366,6 +398,7 @@ function VideoScreenBody({
               ? DEFAULT_VIDEO_SETTINGS
               : toVideoSettings(loaded.settings)
           }
+          syncedSettings={syncedSettings}
           endAction={endAction}
           onSentenceChange={(id) => {
             sentenceId.current = id;

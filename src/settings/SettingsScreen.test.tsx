@@ -1,9 +1,14 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Settings } from "../commands/settings";
+import { JobsProvider } from "../jobs/JobsProvider";
+import { ToastProvider } from "../notifications/Toasts";
+import { NavigationContext } from "../router";
+import { LessonModalContext } from "../search/lessonModalContext";
 import { resetTheme } from "../theme";
 import { renderSettings } from "./renderSettings";
+import { SettingsScreen } from "./SettingsScreen";
 
 let stored: Settings;
 let saved: Settings[];
@@ -111,6 +116,46 @@ it("テーマを変えると、保存を待たずに、ルート要素の data-t
   expect(document.documentElement.dataset.theme).toBe("light");
   await waitFor(() => {
     expect(saved).toHaveLength(2);
+  });
+});
+
+it("レッスン検索の動画のモーダルで変えた動画の設定を、閉じたら表示し、次の保存でも元に戻さない", async () => {
+  const navigation = {
+    route: { name: "settings" } as const,
+    navigate: () => {},
+  };
+  // isOpen は、上にレッスン検索の動画のモーダルが開いているか。
+  const tree = (isOpen: boolean) => (
+    <NavigationContext value={navigation}>
+      <LessonModalContext value={{ isOpen, openLessonModal: () => {} }}>
+        <ToastProvider>
+          <JobsProvider>
+            <SettingsScreen />
+          </JobsProvider>
+        </ToastProvider>
+      </LessonModalContext>
+    </NavigationContext>
+  );
+  const { rerender } = render(tree(false));
+  await screen.findByRole("radio", { name: "1 倍" });
+  rerender(tree(true));
+  // モーダルで、再生速度と字幕を変えて保存した。
+  stored = {
+    ...stored,
+    video: { ...stored.video, playback_rate: 2, captions: true },
+  };
+  rerender(tree(false));
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: "2 倍" })).toBeChecked(),
+  );
+  expect(screen.getByRole("switch", { name: "表示する" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "ダーク" }));
+  await waitFor(() => {
+    expect(saved).toHaveLength(1);
+  });
+  expect(stored).toMatchObject({
+    theme: "dark",
+    video: { volume: 1, muted: false, playback_rate: 2, captions: true },
   });
 });
 
