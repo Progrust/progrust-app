@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "演習のファイル形式"
-description: "演習のファイル（`problem.md`・`explanation.md`・`starter/`・`solution/`）、問題文と解説に持たせる見出し、`stdout` 方式の `cases.json` と `test` 方式の `judge_tests.rs` の書き方、C の演習のファイル（`main.c` と `cases.json` だけ）を定める。"
+description: "演習のファイル（`problem.md`・`explanation.md`・`starter/`・`solution/`）、問題文に持たせる見出しとその順、解説に持たせる見出し、`stdout` 方式の `cases.json` と `test` 方式の `judge_tests.rs` の書き方、C の演習のファイル（`main.c` と `cases.json` だけ）を定める。"
 ---
 
 ## ファイル
@@ -19,11 +19,11 @@ description: "演習のファイル（`problem.md`・`explanation.md`・`starter
 
 ## 問題文（problem.md）
 
-以下の見出しを持つ。
+以下の見出しを持つ。見出しは、表の順に書く。書き方は [演習の作成ルール](../content-guidelines/exercise.md)「問題文」に従う。
 
 | 見出し | 内容 |
 |---|---|
-| `## 問題` | 何を作るか |
+| `## 問題` | 最初の段落に、やること（何をすれば正解か）。その後に、必要なら題材の説明 |
 | `## 入力` | 標準入力の形式（`stdout` 方式で入力がある場合） |
 | `## 出力` | 出力の形式（`stdout` 方式）、または実装する関数のシグネチャと仕様（`test` 方式） |
 | `## 例` | 入出力例、または呼び出し例 |
@@ -83,7 +83,7 @@ C のレッスンの演習（[レッスン定義の形式（lesson.json）](less
 
 | ファイル | 内容 |
 |---|---|
-| `problem.md` | 問題文。見出しは Rust の演習と同じ |
+| `problem.md` | 問題文。見出しとその順は Rust の演習と同じ |
 | `explanation.md` | 解説。見出しは Rust の演習と同じ |
 | `starter/main.c` | 初期コード。パッケージを作らないので、`src/` も `Cargo.toml` も無い |
 | `solution/main.c` | 模範解答 |

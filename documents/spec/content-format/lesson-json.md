@@ -13,7 +13,7 @@ Rust のレッスンと生成問題の `lesson.json` は、次の形である。
   "kind": "lesson",
   "title": "所有権のムーブ",
   "summary": "代入や関数呼び出しで所有権が移動する仕組みを学ぶ",
-  "tags": ["ムーブ", "move", "代入", "E0382"],
+  "tags": ["move", "代入", "E0382"],
   "primary_elements": ["ownership.move"],
   "secondary_elements": ["fn.basic", "string.basic"],
   "estimated_minutes": 20,
@@ -32,7 +32,7 @@ Rust のレッスンと生成問題の `lesson.json` は、次の形である。
 | `id` / `chapter` | レッスン ID と所属する章の ID。`chapters.json` と一致すること |
 | `kind` | `lesson` / `video_only`（動画のみのレッスン）/ `chapter_review` / `generated`（生成問題のみ） |
 | `title` / `summary` | 表示名と、レッスン一覧に表示する 1 行の説明 |
-| `tags` | 検索ワード（string[]）。レッスン検索の対象にする語（[レッスン検索](../screens/lesson-search.md)）。`kind` が `lesson`・`video_only` のレッスンでは必須で、1 件以上を書く。空の文字列と、同じレッスンの中での重複は書けない |
+| `tags` | 検索ワード（string[]）。レッスン検索の対象にする語（[レッスン検索](../screens/lesson-search.md)）。語の選び方は [検索ワードの選び方](../content-guidelines/tags.md) に従う。`kind` が `lesson`・`video_only` のレッスンでは必須で、1 件以上を書く。空の文字列と、同じレッスンの中での重複は書けない |
 | `primary_elements` | 主要素の ID（Rust のレッスンと生成問題）。件数は、`lesson`・`generated` では 1〜2 件、`chapter_review` では 2〜5 件。`video_only` では空の配列にする。`lesson` では、[章とレッスンの一覧](../curriculum/chapters/index.md) の「主要素」と同じ要素を、同じ順に書く |
 | `secondary_elements` | 副要素の ID（Rust のレッスンと生成問題）。`video_only` では空の配列にする |
 | `estimated_minutes` | 目安の所要時間（分） |
@@ -74,7 +74,7 @@ C の章（[章とレッスンの並びの形式（chapters.json）](chapters-js
   "kind": "lesson",
   "title": "ヒープと malloc・free",
   "summary": "malloc で確保したメモリを free で解放する流れを学ぶ",
-  "tags": ["ヒープ", "malloc", "free", "メモリリーク"],
+  "tags": ["メモリの確保", "メモリの解放", "heap", "sizeof", "calloc"],
   "primary_elements": [],
   "secondary_elements": [],
   "estimated_minutes": 20,

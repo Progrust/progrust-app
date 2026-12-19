@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "動画のシーンの書き方"
-description: "シーンを React（TSX）の部品として書くときの決まり（`index.tsx` の default export、現在のフレームだけから絵を決めること、画像と図の扱い）と、共通部品（`useCues()`・`useLesson()`・`LessonTitle`・`CodeBlock`・`Camera`）を定める。"
+description: "シーンを React（TSX）の部品として書くときの決まり（`index.tsx` の default export、現在のフレームだけから絵を決めること、レッスン専用の CSS で動画のデザインシステムの部品の見た目を上書きしないこと、画像と図の扱い）と、共通部品（`useCues()`・`useLesson()`・`LessonTitle`・`CodeBlock`・`Camera`）を定める。"
 ---
 
 シーンは React（TSX）の部品として書く。使える要素と部品、動き、レイアウトは制限しない。守ることは、この節の決まりと [動画でのコードの表示](code-display.md)〜[動画のコードの禁止事項](prohibited-code.md) とする。
@@ -23,6 +23,8 @@ export default {
 - 絵は、現在のフレームだけから決まるように書く。同じフレームは、通して再生したときも、再生位置を移した直後も、同じ絵になる。CSS のアニメーションとトランジション、タイマー、乱数は使わない。
 - 見た目は、動画のデザインシステムのトークン（CSS 変数）と部品のクラス（`callout`・`mark` など）で指定する。
 - レッスン専用の部品と CSS を、`video/` の中に作ってよい。CSS は普通の CSS で書く。CSS の効く範囲は [動画を構成するファイル](structure.md) に定める。
+  - レッスン専用の CSS で、動画のデザインシステム（[画面の見た目とテーマ](../../screens/appearance.md)「デザインシステム」）が定める部品（`callout`・コードブロックなど、部品のクラスと共通部品が出力するもの）の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きしない。部品の位置・幅・高さ・並びは変えてよい。
+  - 部品の見た目が足りないときは、レッスンで上書きせず、動画のデザインシステムに部品か種類を足して、全レッスンで使う。
 - 画像は、レッスンの `assets/` か全レッスン共通の `content/assets/` に置いたファイルを import して使う。
 - 図（SVG）には `role="img"` と、図の要点を表す `aria-label` を付ける。画像には `alt` を付ける。
 

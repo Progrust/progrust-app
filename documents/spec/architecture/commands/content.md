@@ -116,7 +116,7 @@ description: "教材のコマンド `list_chapters`（章とレッスンの一�
       "chapter_number": 4,
       "title": "所有権のムーブ",
       "title_highlights": [{ "start": 4, "end": 7 }],
-      "matched_tags": [{ "tag": "ムーブ", "highlights": [{ "start": 0, "end": 3 }] }]
+      "matched_tags": [{ "tag": "move", "highlights": [{ "start": 0, "end": 4 }] }]
     }
   ]
 }

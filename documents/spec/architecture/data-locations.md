@@ -34,6 +34,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 読み取り専用。リポジトリ上の原本をビルド時にリソースとして同梱する。
 
 - `content/` は、ビルドスクリプト（`src-tauri/build.rs`）が、リポジトリの `content/` から同梱するファイルだけを `src-tauri/gen/bundled/content/` に写し、Tauri がそれを `{app_resources}/content/` に入れる。写すときに、`.` で始まる名前のファイルとディレクトリ（`.DS_Store` など）も除く。
+  - 教材を作るためだけのファイルは同梱しない。定型のセリフ（`content/phrases.md`。[定型のセリフ](../content-guidelines/phrases.md)）と、レッスンの設計メモ（`content/lessons/{lesson_id}/design.md`。[レッスンの設計メモ](../content-guidelines/design-notes.md)）である。
 - `runner/` は、ビルドスクリプトが、リポジトリの `runner/` の `allowed-crates.toml` と `Cargo.lock` だけを `src-tauri/gen/bundled/runner/` に写し、Tauri がそれを `{app_resources}/runner/` に入れる。
 - `prompts/` は、ビルドスクリプトが、リポジトリの `prompts/` の直下の `.md` のファイルだけを `src-tauri/gen/bundled/prompts/` に写し、Tauri がそれを `{app_resources}/prompts/` に入れる。
 - `templates/` は、ビルドスクリプトが、リポジトリの `documents/spec/learning-record-and-analysis/templates/` の `record.md.tmpl` と `analysis.md.tmpl` だけを、`.tmpl` を取った名前で `src-tauri/gen/bundled/templates/` に写し、Tauri がそれを `{app_resources}/templates/` に入れる。
@@ -42,7 +43,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 
 ```
 {app_resources}/
-├── content/                        # 教材（原本: リポジトリの content/。動画のコードと、動画が読み込む画像を除く。動画の音声は含める（spec/architecture/responsibilities.md）。形式は spec/content-format/index.md）
+├── content/                        # 教材（原本: リポジトリの content/。動画のコードと、動画が読み込む画像と、定型のセリフ（phrases.md）と、レッスンの設計メモ（lessons/{lesson_id}/design.md）を除く。動画の音声は含める（spec/architecture/responsibilities.md）。形式は spec/content-format/index.md）
 ├── templates/                      # 学習記録・分析のテンプレート（原本: リポジトリの documents/spec/learning-record-and-analysis/templates/ の record.md.tmpl と analysis.md.tmpl。同梱するときに .tmpl を取る）
 │   ├── record.md
 │   └── analysis.md

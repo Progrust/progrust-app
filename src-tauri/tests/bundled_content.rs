@@ -29,8 +29,9 @@ const BUNDLED: [&str; 14] = [
     "lessons/ch02-test/exercise/judge_tests.rs",
 ];
 
-/// 同梱しないファイル（動画のコードと、動画が読み込む画像と、`.` で始まる名前のファイル）。
-const NOT_BUNDLED: [&str; 11] = [
+/// 同梱しないファイル（動画のコードと、動画が読み込む画像と、定型のセリフと、レッスンの設計メモと、
+/// `.` で始まる名前のファイル）。
+const NOT_BUNDLED: [&str; 13] = [
     "assets/common.png",
     "lessons/ch01-hello/assets/scene.png",
     "lessons/ch01-hello/video/index.tsx",
@@ -39,6 +40,8 @@ const NOT_BUNDLED: [&str; 11] = [
     "lessons/ch01-hello/video/lesson.css",
     "lessons/ch01-hello/video/durations.json",
     "lessons/ch01-hello/video/cue-reference.json",
+    "phrases.md",
+    "lessons/ch01-hello/design.md",
     ".DS_Store",
     "lessons/ch01-hello/video/voice/.DS_Store",
     "lessons/.hidden/lesson.json",

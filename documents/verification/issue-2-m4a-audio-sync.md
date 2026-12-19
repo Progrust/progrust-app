@@ -7,7 +7,7 @@ description: "1 文 1 ファイルの .m4a を Player の中で同期して再�
 - 日付: 2026-11-21
 - Issue: [#2](https://github.com/Progrust/progrust-app/issues/2)
 - 確かめた OS: macOS 27.2.1（Apple M1）
-- 関連仕様: [動画の音声](../spec/content-format/video/voice.md)、[動画のタイムラインと合図](../spec/content-format/video/timeline-and-cues.md)、[教材データ形式の未決事項](../spec/content-format/open-questions.md)、[ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md)、[ADR 0066](../decisions/0066-trim-comma-pauses-to-0-2-seconds.md)
+- 関連仕様: [動画の音声](../spec/content-format/video/voice.md)、[動画のタイムラインと合図](../spec/content-format/video/timeline-and-cues.md)、教材データ形式の未決事項（いまは無い文書）、[ADR 0063](../decisions/0063-generate-narration-with-voicepeak-and-bundle.md)、[ADR 0066](../decisions/0066-trim-comma-pauses-to-0-2-seconds.md)
 
 ## 環境
 
