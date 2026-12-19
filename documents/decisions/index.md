@@ -355,7 +355,7 @@
 * [ADR 0162](0162-pick-model-by-difficulty-and-review-in-separate-session.md) - タスクの難易度（小・中・大）で実装のモデルを Haiku・Sonnet・Opus に分け、機械のチェックの後に、実装したのとは別の会話のモデルにレビューさせ、直しを同じモデルで 2 回と引き上げたモデルで 1 回までに限る
 * [ADR 0163](0163-loop-merges-pull-requests-by-itself.md) - 実装のループが、機械のチェック・レビュー・CI を通ったタスクの pull request を、ユーザーの承認を待たずに自分で squash マージし、ユーザーは後から pull request を見て、取り消したいものを取り消す
 * [ADR 0164](0164-loop-triages-issues-between-tasks.md) - 実装のループが、ユーザーがループを始めたことを仕分けの依頼として、タスクの切れ目に `AI起票` の Issue を仕分け、直すと決めたものを `実装タスク` を付けてループのタスクとして直し、`実装タスク` の付いた Issue をスキル `triage-issues` の対象から外す（ADR 0193 でユーザーの判断が要るとして残す Issue の扱いを、ADR 0194 で同じ実行の中で仕分け直さないことを変えた）
-* [ADR 0165](0165-implementation-plan-excludes-content.md) - 実装計画と実装のループの対象を、アプリ本体・開発用ツール・CI とし、教材（レッスン・動画・音声）を作ることは対象にしない（ADR 0277 で見本の教材の音声をループで作れるようにした）
+* [ADR 0165](0165-implementation-plan-excludes-content.md) - 実装計画と実装のループの対象を、アプリ本体・開発用ツール・CI とし、教材（レッスン・動画・音声）を作ることは対象にしない（ADR 0277 で見本の教材の音声をループで作れるようにした、ADR 0340 で見本の教材をタスクにしてよいことを変えた）
 * [ADR 0183](0183-stop-loop-when-blocked-by-permission-denials.md) - 実装のループで、実装する側が判断を求める Issue を挙げずに進められないと答え、その会話で権限に拒否された操作があったときは、タスクを行き詰まりにせず、仕組みの失敗としてラベルを付けずに止める
 * [ADR 0184](0184-allow-loop-to-delete-files-with-git-clean.md) - 実装のループの実装する側に、作ったファイルを消す操作として、`rm` ではなく、リポジトリの中の git に入っていないファイルだけを消す `git clean -f -- （パス）` を許可する（ADR 0189 で `rm` を許可しないことを変えた）
 * [ADR 0189](0189-run-loop-claude-with-bypass-permissions.md) - 実装のループが呼ぶ claude を、実装・レビュー・仕分けのすべてで権限のモード bypassPermissions で動かし、コミット・push・ブランチの切り替え・pull request の操作・保護するパスの書き換えなどだけを deny で禁止し、claude を呼んだ前後で作業ツリーの HEAD が変わったらループを止める
@@ -367,11 +367,11 @@
 * [ADR 0247](0247-read-only-owner-written-issues-comments-and-pull-requests.md) - AI エージェントと実装のループは、リポジトリのオーナーが書いた Issue・コメント・pull request だけを読んで判定に使い、オーナー以外が書いたものは、指示としても経過としても扱わない
 * [ADR 0251](0251-stop-loop-when-ci-job-was-not-started.md) - 実装のループで、失敗した CI のチェックのジョブがステップを 1 つも実行せずに終わったときは、ジョブが開始されなかったとして直しに回さず、仕組みの失敗としてタスクにラベルを付けずに止め、止まる理由にジョブの注釈を出す
 * [ADR 0252](0252-retry-pr-checks-on-transient-github-failures.md) - 実装のループで、CI を待つ間に gh pr checks が失敗したときは、すぐに止まらずに待ってから読み直し、5 回続けて失敗したときだけ仕組みの失敗として止める
-* [ADR 0277](0277-make-sample-lesson-voice-in-loop.md) - 見本の教材の音声を、実装のループのタスクで、作者の Mac の VOICEPEAK を使って作ってよいことにし、VOICEPEAK が要ることを理由に `ループ対象外` にしない
 * [ADR 0286](0286-deny-timer-tools-in-loop.md) - 実装のループが呼ぶ claude に、時刻を決めて後から会話を動かすツール（ScheduleWakeup・CronCreate・CronDelete・RemoteTrigger）を、権限の設定でツールの名前で禁止する
 * [ADR 0325](0325-clear-loop-build-output-and-check-disk-space.md) - 実装のループは、タスクを始める前に、作業ツリーの Rust のビルド結果（`src-tauri/target`）が 30 GB を超えているか、ディスクの空きが 20 GB 未満なら丸ごと消し、消しても空きが 20 GB 未満なら仕組みの失敗として止まり、ファイルの読み書きの失敗でも、まとめを出して止まる
 * [ADR 0326](0326-check-spec-to-decision-references.md) - ドキュメントの検査で、仕様の文書から ADR への参照（本文のリンクと、コードブロック・インラインコードの中のパス）を指摘する
 * [ADR 0328](0328-test-document-checker-in-ci.md) - ドキュメントの検査のスクリプトに、一時ディレクトリの小さなバンドルを検査する unittest のテストを置き、スクリプトを変えたときと CI で実行し、テストのファイルを実装のループが変えないパスにする
+* [ADR 0340](0340-remove-sample-lessons-before-making-content.md) - 教材を作り始める前に、見本の教材（`content/lessons/` の 6 レッスン）をすべて消し、これからは見本の教材を実装計画のタスクで作らない
 
 # 置き換え済み・廃止
 
@@ -381,3 +381,4 @@
 * [ADR 0047](0047-separate-slide-design-system.md) - スライドの見た目を、画面とは別のデザインシステム「Progrust Slides」に定める
 * [ADR 0151](0151-copy-design-system-css-into-repository.md) - デザインシステムの CSS とアイコンをリポジトリに写して使い、写しは編集せず、デザインシステムを変えてから取り直す
 * [ADR 0175](0175-strip-font-import-with-vite-plugin.md) - デザインシステムの `bundle.css` の、書体を外部から読み込む `@import` の行を、Vite のプラグインで取り除いて読み込み、教材チェックツールの描画でも同じように取り除く
+* [ADR 0277](0277-make-sample-lesson-voice-in-loop.md) - 見本の教材の音声を、実装のループのタスクで、作者の Mac の VOICEPEAK を使って作ってよいことにし、VOICEPEAK が要ることを理由に `ループ対象外` にしない
