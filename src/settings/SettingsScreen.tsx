@@ -10,7 +10,9 @@ import {
   updateSettings,
 } from "../commands/settings";
 import type { PlaybackRate, Settings, Theme } from "../commands/settings";
+import { useLessonModal } from "../search/lessonModalContext";
 import { applyTheme } from "../theme";
+import { readSettings } from "../video/videoSettings";
 import { AiSection } from "./AiSection";
 import { AppSection } from "./AppSection";
 import { EnvironmentSection } from "./EnvironmentSection";
@@ -104,6 +106,31 @@ export function SettingsView({
   const changeVideo = (patch: Partial<Settings["video"]>) => {
     change({ ...latest.current, video: { ...latest.current.video, ...patch } });
   };
+
+  // レッスン検索の動画のモーダルを閉じたら、モーダルで変えた動画の設定を読み、画面と次の保存に使う値を
+  // それに合わせる（documents/spec/screens/lesson-search.md、ADR 0338）。合わせないと、次の保存で
+  // モーダルで変えた値を古い値で上書きする。
+  const { isOpen: covered } = useLessonModal();
+  const coveredSinceSync = useRef(false);
+  useEffect(() => {
+    if (covered) {
+      coveredSinceSync.current = true;
+      return;
+    }
+    if (!coveredSinceSync.current) {
+      return;
+    }
+    coveredSinceSync.current = false;
+    queue.current = queue.current.then(async () => {
+      try {
+        const { video } = await readSettings();
+        latest.current = { ...latest.current, video };
+        setSettings((current) => ({ ...current, video }));
+      } catch {
+        // 読めなかったときは、画面の値を変えない。
+      }
+    });
+  }, [covered]);
 
   // パスを保存して、検出し直す。保存は設定の保存の順番に並べ、保存できなかったときは検出し直さずに reject する。
   const saveToolPath = (

@@ -12,7 +12,6 @@ import { ChapterChip } from "../ChapterChip";
 import { findLesson, numberChapters } from "../chapterNumbers";
 import { getLesson, listChapters } from "../commands/content";
 import type { Chapter } from "../commands/content";
-import { getSettings } from "../commands/settings";
 import type { Settings } from "../commands/settings";
 import { lessonRoute } from "../lessons/nextLesson";
 import type { Route } from "../router";
@@ -22,6 +21,7 @@ import { VideoPlayer } from "../video/VideoPlayer";
 import type { VideoLoad } from "../video/VideoPlayer";
 import {
   DEFAULT_VIDEO_SETTINGS,
+  readSettings,
   toVideoSettings,
   useSaveVideoSettings,
 } from "../video/videoSettings";
@@ -50,7 +50,7 @@ async function load(
   const [chapters, detail, settings, code] = await Promise.all([
     chaptersPromise,
     getLesson(lessonId),
-    getSettings(),
+    readSettings(),
     loadLessonVideo(lessonId),
   ]);
   return { settings, video: lessonVideoOf(lessonId, detail, code, chapters) };
@@ -102,7 +102,7 @@ export function VideoModal({
   }, []);
 
   const loaded = state.state === "ready" ? state.loaded : null;
-  const saveSettings = useSaveVideoSettings(loaded?.settings ?? null);
+  const saveSettings = useSaveVideoSettings(loaded !== null);
 
   const found = useMemo(
     () =>

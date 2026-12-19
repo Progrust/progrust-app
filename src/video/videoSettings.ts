@@ -2,7 +2,7 @@
 // documents/spec/screens/settings-screen.md「settings.json」）の読み替えと保存。
 // 動画画面と、レッスン検索の動画のモーダルで使う（documents/spec/screens/lesson-search.md）。
 import { useCallback, useEffect, useRef } from "react";
-import { updateSettings } from "../commands/settings";
+import { getSettings, updateSettings } from "../commands/settings";
 import type { Settings } from "../commands/settings";
 import type { VideoSettings } from "./VideoControls";
 
@@ -23,35 +23,48 @@ export function toVideoSettings(settings: Settings): VideoSettings {
   };
 }
 
-// 音量・ミュート・再生速度・字幕を `update_settings` で保存する関数を返す。loaded は読み込んだ設定の全体で、
-// 読み込むまでは null（保存しない）。続けて変えたときに順番が入れ替わらないよう、1 つずつ送る。
+// 動画画面とレッスン検索の動画のモーダルの、設定の保存と読み込みを、頼んだ順に 1 つずつ行う。
+// モーダルで続けて変えた設定の保存が、閉じた後に残っていても、その後の読み込みは保存の後になる。
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
+}
+
+// 設定を読む。先に頼んだ保存が済んでから読むので、直前に変えた値も入る。
+export function readSettings(): Promise<Settings> {
+  return enqueue(getSettings);
+}
+
+// 音量・ミュート・再生速度・字幕を `update_settings` で保存する関数を返す。enabled は、画面が設定を
+// 読み込んだか（読み込むまでは保存しない）。保存のたびに設定を読み直し、`video` だけを変えて送る。
+// 開いたときに読んだ設定を元にすると、別の画面（モーダル）で変えた値を古い値で上書きするためである。
 export function useSaveVideoSettings(
-  loaded: Settings | null,
+  enabled: boolean,
 ): (next: VideoSettings) => void {
-  const base = useRef<Settings | null>(null);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enabledRef = useRef(enabled);
   useEffect(() => {
-    base.current = loaded;
-  }, [loaded]);
+    enabledRef.current = enabled;
+  }, [enabled]);
   return useCallback((next: VideoSettings) => {
-    queue.current = queue.current.then(async () => {
-      const current = base.current;
-      if (current === null) {
-        return;
-      }
-      try {
-        base.current = await updateSettings({
-          ...current,
-          video: {
-            volume: next.volume,
-            muted: next.muted,
-            playback_rate: next.playbackRate,
-            captions: next.captions,
-          },
-        });
-      } catch {
-        // 保存に失敗しても、いまの再生には使い続ける。
-      }
+    if (!enabledRef.current) {
+      return;
+    }
+    enqueue(async () => {
+      const current = await getSettings();
+      await updateSettings({
+        ...current,
+        video: {
+          volume: next.volume,
+          muted: next.muted,
+          playback_rate: next.playbackRate,
+          captions: next.captions,
+        },
+      });
+    }).catch(() => {
+      // 保存に失敗しても、いまの再生には使い続ける。
     });
   }, []);
 }

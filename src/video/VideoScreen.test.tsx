@@ -13,6 +13,7 @@ import type { Chapter, Script } from "../commands/content";
 import { ToastProvider } from "../notifications/Toasts";
 import { NavigationContext } from "../router";
 import type { Route } from "../router";
+import { LessonModalContext } from "../search/lessonModalContext";
 import type { Durations } from "./timeline";
 import { VideoScreen } from "./VideoScreen";
 
@@ -165,6 +166,8 @@ function setup(
       ? "video_only"
       : "lesson");
   const calls: Calls = [];
+  // settings.json。update_settings で保存したものを、次の get_settings で返す。
+  const stored = { settings: baseSettings };
   let lessonFailures = options.failLesson === true ? 1 : 0;
   mockIPC(
     (command, args) => {
@@ -200,9 +203,12 @@ function setup(
             recovered_draft_file_name: options.recoveredDraft ?? null,
           };
         case "get_settings":
-          return baseSettings;
+          return stored.settings;
         case "update_settings":
-          return (args as { settings: unknown }).settings;
+          stored.settings = (
+            args as { settings: typeof baseSettings }
+          ).settings;
+          return stored.settings;
         case "save_video_position":
           return baseProgress;
         default:
@@ -212,15 +218,20 @@ function setup(
     { shouldMockEvents: true },
   );
   const navigate = vi.fn<(route: Route) => void>();
-  const view = render(
+  // isOpen は、上にレッスン検索の動画のモーダルが開いているか。
+  const tree = (isOpen: boolean) => (
     <NavigationContext value={{ route: { name: "video", lessonId }, navigate }}>
-      {/* App と同じく、トーストを出せるようにする。 */}
-      <ToastProvider>
-        <VideoScreen lessonId={lessonId} />
-      </ToastProvider>
-    </NavigationContext>,
+      <LessonModalContext value={{ isOpen, openLessonModal: () => {} }}>
+        {/* App と同じく、トーストを出せるようにする。 */}
+        <ToastProvider>
+          <VideoScreen lessonId={lessonId} />
+        </ToastProvider>
+      </LessonModalContext>
+    </NavigationContext>
   );
-  return { calls, navigate, ...view };
+  const view = render(tree(false));
+  const setModalOpen = (isOpen: boolean) => view.rerender(tree(isOpen));
+  return { calls, navigate, stored, setModalOpen, ...view };
 }
 
 function commands(calls: Calls, name: string) {
@@ -570,6 +581,64 @@ describe("設定の保存", () => {
       settings: {
         ...baseSettings,
         video: { ...baseSettings.video, captions: false, playback_rate: 2 },
+      },
+    });
+  });
+});
+
+describe("レッスン検索の動画のモーダルを閉じた後", () => {
+  it("モーダルで変えた設定にプレーヤーを合わせ、再生位置は変えない", async () => {
+    const { stored, setModalOpen, container } = setup("ch04-02", {
+      progress: { last_sentence_id: "a2" },
+    });
+    await ready();
+    expect(container.querySelector(".pg-captions")).toHaveTextContent("二つ目");
+    setModalOpen(true);
+    // モーダルで、ミュートと再生速度を変えて保存した。
+    stored.settings = {
+      ...baseSettings,
+      video: { ...baseSettings.video, muted: true, playback_rate: 2 },
+    };
+    setModalOpen(false);
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "再生速度" })).toHaveValue(
+        "2",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "ミュート" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(container.querySelector(".pg-captions")).toHaveTextContent("二つ目");
+  });
+
+  it("閉じた後に動画画面で設定を変えても、モーダルで変えた設定を元に戻さない", async () => {
+    const { calls, stored, setModalOpen } = setup("ch04-02");
+    await ready();
+    setModalOpen(true);
+    stored.settings = {
+      ...baseSettings,
+      video: { ...baseSettings.video, muted: true, playback_rate: 2 },
+    };
+    setModalOpen(false);
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "再生速度" })).toHaveValue(
+        "2",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "字幕" }));
+    await waitFor(() =>
+      expect(commands(calls, "update_settings")).toHaveLength(1),
+    );
+    expect(commands(calls, "update_settings")[0]).toEqual({
+      settings: {
+        ...baseSettings,
+        video: {
+          ...baseSettings.video,
+          muted: true,
+          playback_rate: 2,
+          captions: false,
+        },
       },
     });
   });

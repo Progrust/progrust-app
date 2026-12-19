@@ -312,6 +312,7 @@
 * [ADR 0331](0331-pause-video-screen-when-search-modal-opens.md) - 動画画面で再生している間にレッスン検索のモーダルを開いたら、動画画面の動画を一時停止し、閉じても自動では再開しない。モーダルを開いている間は下の画面のショートカットを効かせず、フォーカスをモーダルに移して、閉じたら戻す
 * [ADR 0332](0332-notify-recovered-files-with-toasts.md) - 読み込めない settings.json・progress.json・jobs.json・下書きを退避したことをトーストで知らせ、試行ログの退避はログにだけ記録する。知らせる道として take_recovered_files・files_recovered と open_lesson の recovered_draft_file_name を作る
 * [ADR 0334](0334-open-logs-folder-from-settings-app-section.md) - 設定画面の「アプリ」の区分に「ログのフォルダを開く」を置き、open_in_os の logs で logs/ を開く
+* [ADR 0338](0338-sync-video-screen-settings-after-search-modal.md) - レッスン検索のモーダルで動画の設定を変えたら、閉じた後の下の画面（動画画面のプレーヤーと設定画面）もその設定にする
 
 # 非機能要件
 
