@@ -56,6 +56,8 @@ pub const GENERATION_RULE_FILES: [(&str, &str); 3] = [
 ///
 /// 動画のコード（`lessons/{lesson_id}/video/` のうち `script.json` と `voice/` 以外のファイル）と、
 /// 動画が読み込む画像（`assets/` と `lessons/{lesson_id}/assets/`）は同梱しない。
+/// 教材を作るためだけのファイル（定型のセリフの `phrases.md` と、レッスンの設計メモの
+/// `lessons/{lesson_id}/design.md`）も、アプリが使わないので同梱しない。
 /// `.` で始まる名前のファイルとディレクトリ（`.DS_Store` など）も、教材ではないので同梱しない。
 pub fn is_bundled(relative: &Path) -> bool {
     let mut names = Vec::new();
@@ -72,8 +74,8 @@ pub fn is_bundled(relative: &Path) -> bool {
         names.push(name);
     }
     match names.as_slice() {
-        [] | ["assets", ..] => false,
-        ["lessons", _, "assets", ..] => false,
+        [] | ["assets", ..] | ["phrases.md"] => false,
+        ["lessons", _, "assets", ..] | ["lessons", _, "design.md"] => false,
         ["lessons", _, "video", "script.json"] => true,
         ["lessons", _, "video", "voice", _, ..] => true,
         ["lessons", _, "video", ..] => false,

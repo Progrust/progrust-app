@@ -1,10 +1,10 @@
 ---
 type: Specification
 title: "教材のディレクトリ構成"
-description: "`content/` の下の `chapters.json`・`elements.json`・`voice.json`・`readings.json`・`terms.json`・`assets/`・`lessons/`（レッスンごとの `lesson.json`・`video/`・`exercise/`）の配置と、動画の共通部品と音声を作るツールを `content/` の外に置くことを定める。"
+description: "`content/` の下の `chapters.json`・`elements.json`・`voice.json`・`readings.json`・`terms.json`・`phrases.md`・`assets/`・`lessons/`（レッスンごとの `lesson.json`・`design.md`・`video/`・`exercise/`）の配置と、教材を作るためだけのファイル（`phrases.md`・`design.md`）を同梱しないことと、動画の共通部品と音声を作るツールを `content/` の外に置くことを定める。"
 ---
 
-リポジトリの `content/` に置き、アプリに同梱する。同梱のしかたは [フロントエンドとバックエンドの役割分担](../architecture/responsibilities.md)・[データの保存場所](../architecture/data-locations.md)「アプリ同梱データ（`{app_resources}`）」 に定める。
+リポジトリの `content/` に置き、アプリに同梱する。ただし、教材を作るためだけのファイル（定型のセリフの `phrases.md` と、レッスンの設計メモの `design.md`）など、同梱しないものがある。同梱するものと、同梱のしかたは [フロントエンドとバックエンドの役割分担](../architecture/responsibilities.md)・[データの保存場所](../architecture/data-locations.md)「アプリ同梱データ（`{app_resources}`）」 に定める。
 
 ```
 content/
@@ -13,10 +13,12 @@ content/
 ├── voice.json                      # 声の設定（spec/content-format/video/voice.md）。全レッスン共通
 ├── readings.json                   # 読みの対応表（spec/content-format/video/voice.md）。全レッスン共通
 ├── terms.json                      # 訳語の表（spec/content-format/terms-json.md）。全レッスン共通
+├── phrases.md                      # 定型のセリフ（spec/content-guidelines/phrases.md）。全レッスン共通。同梱しない
 ├── assets/                         # 全レッスン共通の画像
 └── lessons/
     └── {lesson_id}/
         ├── lesson.json             # レッスン定義（spec/content-format/lesson-json.md）
+        ├── design.md               # 設計メモ（spec/content-guidelines/design-notes.md）。同梱しない
         ├── video/                  # 動画（spec/content-format/video/index.md）。章末復習レッスンにはない
         │   ├── script.json         # 台本（spec/content-format/video/script-json.md）
         │   ├── index.tsx           # 動画の入口（spec/content-format/video/scenes.md）

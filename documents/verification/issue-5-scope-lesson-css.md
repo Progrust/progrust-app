@@ -7,7 +7,7 @@ description: "レッスン専用の CSS をそのレッスンの動画の中に�
 - 日付: 2026-11-21
 - Issue: [#5](https://github.com/Progrust/progrust-app/issues/5)
 - 確かめた OS: macOS 27.2.1（Apple M1）
-- 関連仕様: [教材データ形式の未決事項](../spec/content-format/open-questions.md)、[動画のシーン](../spec/content-format/video/scenes.md)、[動画のコードの構成](../spec/content-format/video/structure.md)
+- 関連仕様: 教材データ形式の未決事項（いまは無い文書）、[動画のシーン](../spec/content-format/video/scenes.md)、[動画のコードの構成](../spec/content-format/video/structure.md)
 
 ## 環境
 
@@ -149,7 +149,7 @@ css = `@scope (${sel}) {\n${css}\n}`;
   - 候補 2（`@scope`）も、候補 3 と同じ範囲に閉じ込められた。違いは、`@scope` の中の `:root` が無効になることと、Safari 17.4 より前の WebKit では使えないこと。対応環境（macOS 27.2.1）の WebKit では使える。
   - 候補 4（Shadow DOM）は最も強く閉じ込められるが、CSS を文字列で集める仕組み、デザインシステムの CSS の `:root` → `:host`、テーマ・章を Shadow の中に渡すこと、CSS の二重持ちが要る。
   - 候補 1（CSS Modules）は、要素のセレクタが漏れる。lint で禁じる前提になる。
-- 合わせて決める必要がある点（候補 3 を選ぶ場合）。どちらも決めずに、[教材データ形式の未決事項](../spec/content-format/open-questions.md)に残した（ADR 0093）。
+- 合わせて決める必要がある点（候補 3 を選ぶ場合）。どちらも決めずに、教材データ形式の未決事項（いまは無い文書）に残した（ADR 0093）。
   - アプリのグローバルな CSS が動画に効く逆向きの漏れを、どう扱うか。
   - 詳細度が 1 段上がる（`[data-lesson] .x`）ので、デザインシステムの部品を上書きしやすくなる。レッスンの CSS でデザインシステムの部品を上書きしてよいかを決める。
 - 一度表示したレッスンの CSS（Vite の動的 import の CSS）は、レッスンを閉じても文書から外れない。閉じ込めない CSS は、その後に開くすべての画面に効き続ける。

@@ -199,6 +199,7 @@ Progrust Video は、Progrust のレッスンの動画（仕様書 `content-form
 
 - 動画のコードには、章もテーマも書かない。`data-chapter`・`data-theme` はアプリが付ける（「章カラーとの連動」「ライトとダーク」）。
 - レッスン専用の部品と CSS を作ってよい（仕様の `content-format/video/scenes.md`）。その場合も、色はこのシステムのトークンと色クラスだけを使い（仕様の `content-format/video/colors.md`・`content-format/video/prohibited-code.md`）、寸法・書体・角丸・線はこの README のトークンに合わせる。
+- このシステムの部品（上の表のクラスと、共通部品が出力する HTML）の見た目（色・書体・文字の大きさ・余白・線・角丸・影）は、レッスン専用の CSS で上書きしない。部品の位置・幅・高さ・並びは変えてよい。見た目が足りないときは、レッスンで上書きせず、このシステムに部品か種類を足して、全レッスンで使う（仕様の `content-format/video/scenes.md`）。
 
 ## 寸法とグリッド
 

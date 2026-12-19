@@ -43,6 +43,7 @@
 * [ADR 0309](0309-refresh-job-list-after-reset.md) - リセットで `jobs.json` からジョブが消えたときは `job_updated` を送らず、画面はリセットのコマンドが戻ったあとに `list_jobs` を呼び直してジョブの一覧を作り直す
 * [ADR 0330](0330-upgrade-remotion-to-4-0-550-for-ws-vulnerability.md) - npm audit が報告した間接の依存 ws の脆弱性に対応して、remotion と @remotion/ で始まるパッケージを 4.0.550 に上げ、ws を直った版にする
 * [ADR 0336](0336-search-highlights-widen-to-normalized-units.md) - レッスン検索の小文字化を 1 文字ずつにし、正規化で長さが変わる部分の途中で一致したときは強調する範囲をその部分の元の文字全体に広げ、起動時に索引を作れなくても起動を止めずに search_lessons がそのエラーを返す
+* [ADR 0345](0345-do-not-bundle-content-authoring-files.md) - 教材を作るためだけのファイル（定型のセリフの `content/phrases.md` と、レッスンの設計メモの `content/lessons/{lesson_id}/design.md`）を、アプリに同梱しない
 
 # 教材データ形式
 
@@ -85,6 +86,7 @@
 * [ADR 0264](0264-number-chapters-per-language-and-c-chapter-ids.md) - C の章の ID を `c{NN}` にし、章の番号と章カラーを同じ言語の章の中での位置で決め、レッスン一覧を「C 言語編」「Rust 編」に区切る
 * [ADR 0265](0265-c-lessons-without-elements-records-and-generation.md) - C のレッスンに要素を持たせず、学習記録・分析・演習問題生成の対象にしないが、試行セッションは作って試行ログを残す
 * [ADR 0270](0270-highlight-c-code-in-editor-videos-and-chat.md) - エディタ・動画・質疑応答の回答で C のコードも色分けし、動画では clang の診断とメモリの検査の報告も色付けし、字句の区分と色をデザインシステムに足すことは未決事項に残す
+* [ADR 0346](0346-do-not-override-video-design-system-components-in-lesson-css.md) - レッスン専用の CSS で、動画のデザインシステムの部品の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きせず、配置だけを変えてよいとし、見た目が足りないときはデザインシステムに部品か種類を足す
 
 # カリキュラム
 
@@ -121,6 +123,12 @@
 * [ADR 0282](0282-narration-understandable-by-audio-alone.md) - 動画を、音声だけで話の筋が分かり、画面の要素にはすべてナレーションで触れて話す順に出し、画面の文を読み上げるだけにせず、コードは何のコードかから話し、画面の上のものを指示語だけで指さないように作る
 * [ADR 0283](0283-share-readings-and-terms-tables-across-lessons.md) - コードの読み方と教材の訳語を全レッスン共通の表でそろえ、決まった語の読みを読みの対応表（readings.json）に、組み合わせの読み方を仕様に、訳語を同梱する訳語の表（terms.json）に持つ
 * [ADR 0285](0285-content-check-finds-clang-without-app-settings.md) - progrust-judge は、レッスンの言語を教材のディレクトリの chapters.json の章の language から決め、C のレッスンを判定するときだけ、アプリの検出から設定で指定したパスを除いた順（PATH → /usr/bin）で clang を探し、アプリの設定は読まない
+* [ADR 0341](0341-put-what-to-do-first-in-problem-statement.md) - 問題文の見出しの順を決め、`## 問題` の最初の段落に、何をすれば正解かが分かる「やること」を 1〜3 文で書き、それと初期コードのコメントだけで何をすればよいかが分かるようにする。見出しの名前は変えない
+* [ADR 0342](0342-starter-code-todo-comments-without-hints.md) - 初期コードのコメントには、学習者が「何を」すればよいかを `// TODO:` で始めて書いてよく、「どうやって」（使う構文・関数・手順、コード片、誤りの直し方と直す行の場所、模範解答の一部）は書かない
+* [ADR 0343](0343-keep-shared-narration-phrases-in-content.md) - 複数のレッスンで使うセリフ（定型のセリフ）を `content/phrases.md` の Markdown の表で管理して言い回しをそろえ、他のレッスンでも使いそうなセリフを作るたびに、台本の文を書く人が自分で判断して表に足す
+* [ADR 0344](0344-keep-lesson-design-notes.md) - レッスンごとに、台本や動画のコード・JSON に入らない意図を短い設計メモ（`content/lessons/{lesson_id}/design.md`）に残してレッスンの完成後も保ち、動画の計画（プラン）は全部は残さない
+* [ADR 0347](0347-how-to-choose-lesson-search-tags.md) - レッスンの検索ワード（`tags`）には、主に扱う語・コードに出る名前・英語の呼び名・初めて説明するエラーのコードを、3〜8 語を目安に大事な順に書き、タイトルにある語・多くのレッスンに当てはまる語・予告するだけの語・1 文字の記号・表記の違いだけの語を書かない
+* [ADR 0348](0348-use-actual-program-output-in-rust-videos.md) - Rust のレッスンの動画に載せるプログラムの実行結果も、コンパイラの出力と同じく、実際に実行して得た出力を使い、行を省くことだけを認める
 
 # コード実行・判定
 
