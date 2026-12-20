@@ -46,6 +46,9 @@ pub enum BuildCommand {
     Build,
     /// テスト実行と `test` 方式の判定のビルド（`cargo test --no-run`）。
     TestNoRun,
+    /// Clippy の検査（`cargo clippy`）。アプリは使わない。教材のコードを動かすツール（[`super::content_run`]）が、
+    /// ビルドと同じ出力の読み取りで、Clippy の警告を得るのに使う（ADR 0353）。
+    Clippy,
 }
 
 impl BuildCommand {
@@ -54,6 +57,7 @@ impl BuildCommand {
         match self {
             Self::Build => &["build", "--offline", "--quiet", MESSAGE_FORMAT],
             Self::TestNoRun => &["test", "--offline", "--quiet", "--no-run", MESSAGE_FORMAT],
+            Self::Clippy => &["clippy", "--offline", "--quiet", MESSAGE_FORMAT],
         }
     }
 }

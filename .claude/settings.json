@@ -17,7 +17,23 @@
     "allow": [
       "Bash(gh issue list *)",
       "Bash(gh issue create *)",
-      "Bash(git rev-parse --short HEAD)"
+      "Bash(git rev-parse --short HEAD)",
+      "Bash(npm run content:context *)",
+      "Bash(npm run content:new *)",
+      "Bash(npm run content:run *)",
+      "Bash(npm run content:check)",
+      "Bash(npm run content:check *)",
+      "Bash(npm run content:voice *)",
+      "Bash(npm run content:stills *)",
+      "Bash(npm run lint)",
+      "Bash(npm run check)",
+      "Bash(npm run secrets:check)",
+      "Bash(python3 tools/check-documents.py*)",
+      "Bash(python3 tools/design-system.py check)",
+      "Bash(git status *)",
+      "Bash(git branch --show-current)",
+      "Bash(git switch -c content/*)",
+      "Bash(git diff *)"
     ]
   }
 }

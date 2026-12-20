@@ -5,7 +5,7 @@ description: "AI エージェントが、ユーザーのいる会話で、アプ
 ---
 
 - AI エージェントがリポジトリのファイルを変えるのは、ユーザーのいる会話である。ユーザーに頼まれた作業と、スキル `triage-issues` で直すと決めた Issue（[Issue の起票](issues.md)「未判断の Issue の仕分け」）が対象になる。
-- 文書（`documents/`）を変えるときは、ここの決まりに加えて、当てはまる運用ルールに従う。教材を作るときは、教材の作成ルール（[教材作成ガイドライン](../spec/content-guidelines/index.md)）にも従う。
+- 文書（`documents/`）を変えるときは、ここの決まりに加えて、当てはまる運用ルールに従う。教材を作るときは、教材の作成ルール（[教材作成ガイドライン](../spec/content-guidelines/index.md)）と、[教材の作り方](lesson-authoring.md) にも従う。
 
 ## 始める前
 

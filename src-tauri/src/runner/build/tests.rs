@@ -584,6 +584,16 @@ fn cargo_arguments_follow_the_spec() {
             "--message-format=json-diagnostic-rendered-ansi"
         ]
     );
+    // 教材のコードを動かすツールの Clippy の検査も、ビルドと同じ出力の形で受け取る（ADR 0353）。
+    assert_eq!(
+        BuildCommand::Clippy.args(),
+        [
+            "clippy",
+            "--offline",
+            "--quiet",
+            "--message-format=json-diagnostic-rendered-ansi"
+        ]
+    );
     assert_eq!(BUILD_TIME_LIMIT, Duration::from_secs(120));
     assert_eq!(
         timeout_message(BUILD_TIME_LIMIT),

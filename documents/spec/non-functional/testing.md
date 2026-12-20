@@ -10,7 +10,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 |---|---|---|
 | バックエンドの自動テスト | `src-tauri/` | `cargo test` |
 | フロントエンドの自動テスト | `src/` の関数・フック・部品 | Vitest。React の部品は React Testing Library と jsdom で描画する |
-| 開発用ツールの自動テスト | `tools/` の Node.js で動くツール（教材チェックツール、音声を作るツール、教材の動画の静止画を保存するツール） | Vitest |
+| 開発用ツールの自動テスト | `tools/` の Node.js で動くツール（教材チェックツール、音声を作るツール、教材の動画の静止画を保存するツール、教材のコードを動かすツールの起動の部分、教材のレッスンの前提を出すツール、教材のレッスンのひな形を作るツール） | Vitest |
 | 秘密の情報の検査のテスト | `tools/check-secrets.py`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」） | Python の `unittest`（`tools/tests/test_check_secrets.py`）。一時ディレクトリに作った git のリポジトリで、本物の git と gitleaks を使う。gitleaks が無いときと版が違うときは、飛ばさずに失敗する |
 | ドキュメントの検査のテスト | `tools/check-documents.py`（[ドキュメントの検査](../../conventions/checks.md)） | Python の `unittest`（`tools/tests/test_check_documents.py`）。一時ディレクトリに作った小さな OKF のバンドルを検査する |
 | 教材のチェック | `content/` | 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)） |
@@ -106,7 +106,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
   - CI が見つけるのは push の後なので、公開リポジトリでは、見つけた時点で、すでに公開されている。
 - CI の実行環境は GitHub Actions の ubuntu-latest である。CI の実行環境で、対応環境（[対応環境](environments.md)）ではない。Tauri が Linux でのビルドに要るライブラリを入れて実行する。
 - macOS に固有の動作を確かめるテストは、macOS のときだけ実行するようにし、CI では実行しない。CI の結果を、対応環境で動くことの確かめにしない。
-- 実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストも、macOS に固有の動作を確かめるテストとして扱い、CI では実行しない。教材チェックツールの C のレッスンの「模範解答」「初期コード」の判定も、macOS でないときは行わず、行わなかったことを警告として表示する（[教材チェックツール](../content-guidelines/check-tool.md)）。これらは、作者の Mac で行うコミット前の確認（上の「実行するとき」）で確かめる。
+- 実物の `clang` とメモリリークの検査のライブラリを使う C の演習のテストも、macOS に固有の動作を確かめるテストとして扱い、CI では実行しない。教材チェックツールの C のレッスンの「模範解答」「初期コード」の判定も、macOS でないときは行わず、行わなかったことを警告として表示する（[教材チェックツール](../content-guidelines/check-tool.md)）。教材のコードを動かすツール（[教材のコードを動かすツール](../content-guidelines/run-tool.md)）の C のコードのテストも、同じく macOS のときだけ実行する。これらは、作者の Mac で行うコミット前の確認（上の「実行するとき」）で確かめる。
 - 作者の Mac では通り、CI の実行環境でだけ失敗するビルドやテストがあるときは、アプリのコードを Linux に合わせて直さない。そのテストを macOS のときだけ実行するようにするか、そのビルドやテストを CI で実行するものから外す。
 - CI では、本番ビルドと、実物の `claude` と VOICEPEAK を使う確認を行わない。
 - CI が失敗したら、次の変更より先に直す。

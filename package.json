@@ -25,6 +25,9 @@
     "content:check": "node tools/content-check/main.ts",
     "content:voice": "node tools/content-voice/main.ts",
     "content:stills": "node tools/content-stills/main.ts",
+    "content:run": "node tools/content-run/main.ts",
+    "content:context": "node tools/content-context/main.ts",
+    "content:new": "node tools/content-new/main.ts",
     "runner:lock": "node tools/runner-lock/main.ts"
   },
   "dependencies": {
