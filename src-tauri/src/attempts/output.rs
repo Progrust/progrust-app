@@ -45,7 +45,7 @@ pub(crate) fn truncate_chars(mut text: String, limit: usize) -> String {
 /// - OSC（`ESC ]` から BEL か `ESC \` まで）。端末へのリンクなど。
 /// - 中間の文字を持つもの（`ESC ( B` など）。
 /// - そのほかの `ESC` と次の 1 文字。
-fn strip_ansi(text: &str) -> String {
+pub(crate) fn strip_ansi(text: &str) -> String {
     const ESC: char = '\u{1b}';
     const BEL: char = '\u{7}';
     let mut stripped = String::with_capacity(text.len());

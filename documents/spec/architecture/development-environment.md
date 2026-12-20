@@ -145,12 +145,15 @@ Remotion のスキル（`remotion-best-practices`）は、git に入れない（
 | `npm run icon` | アプリのアイコンのファイルを、元の絵から作り直す（[アプリのアイコン](../screens/app-icon.md)「変える手順」） |
 | `npm run lint` | lint と型検査（上の表の lint のすべて） |
 | `npm run format` | 整形（上の表の整形のすべて）。`npm run format:check` は、整形が済んでいるかを確かめるだけで、ファイルを変えない |
-| `npm test` | 自動テスト（Vitest と `cargo test`。[テストの方針](../non-functional/testing.md)）。`cargo test` と、`npm run lint` の Clippy は、Cargo の feature `content-check` を付けて、教材チェックツールが使う判定のプログラム（[教材チェックツール](../content-guidelines/check-tool.md)）も対象にする |
+| `npm test` | 自動テスト（Vitest と `cargo test`。[テストの方針](../non-functional/testing.md)）。`cargo test` と、`npm run lint` の Clippy は、Cargo の feature `content-check` を付けて、教材チェックツールが使う判定のプログラム（[教材チェックツール](../content-guidelines/check-tool.md)）と、教材のコードを動かすプログラム（[教材のコードを動かすツール](../content-guidelines/run-tool.md)）も対象にする |
 | `npm run check` | コミット前の確認。`npm run lint`、`npm run format:check`、`npm test` を順に実行する |
 | `npm run secrets:check` | 秘密の情報の検査（上の「秘密の情報の検査」。`python3 -I tools/check-secrets.py`）。push の前に実行する。`npm run secrets:check -- --all` で、すべての参照から届くコミットを確かめる |
 | `npm run content:check` | 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)）。`content/` のすべての教材を検査する |
 | `npm run runner:lock` | 許可クレートの `Cargo.lock`（`runner/Cargo.lock`）を、`runner/allowed-crates.toml` から作り直す（[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md)「許可クレート」）。クレートの索引を読むので、ネットワークが要ることがある |
 | `npm run content:voice` | 音声を作るツール（[動画の音声](../content-format/video/voice.md)）。作者の環境の VOICEPEAK と ffmpeg を使う。`--where` で、ナレーションの言葉の位置を出す |
 | `npm run content:stills` | 教材の動画の静止画を保存するツール（[教材の動画の静止画を保存するツール](../content-guidelines/stills-tool.md)）。CI では実行しない |
+| `npm run content:run` | 教材のコードを、アプリの実行・提出と同じ方法でビルド・実行して出力を得るツール（[教材のコードを動かすツール](../content-guidelines/run-tool.md)）。CI では実行しない |
+| `npm run content:context` | 教材を作る AI のための、作るレッスンの前提を出すツール（[教材のレッスンの前提を出すツール](../content-guidelines/context-tool.md)）。`--lesson` でレッスンを指定する（`--next` で、まだディレクトリの無い最初のレッスンを選ぶ）。CI では実行しない |
+| `npm run content:new` | レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から作るツール（[教材のレッスンのひな形を作るツール](../content-guidelines/new-lesson-tool.md)）。`--lesson` でレッスンを指定する。CI では実行しない |
 
 - Tauri が開発時の起動と本番ビルドの前に実行するフロントエンドだけのコマンド（`beforeDevCommand`・`beforeBuildCommand`）は、`npm run dev:web`（Vite の開発サーバー）と `npm run build:web`（Vite のビルド）にする。

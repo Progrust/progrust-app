@@ -88,7 +88,6 @@
 * [ADR 0270](0270-highlight-c-code-in-editor-videos-and-chat.md) - エディタ・動画・質疑応答の回答で C のコードも色分けし、動画では clang の診断とメモリの検査の報告も色付けし、字句の区分と色をデザインシステムに足すことは未決事項に残す
 * [ADR 0346](0346-do-not-override-video-design-system-components-in-lesson-css.md) - レッスン専用の CSS で、動画のデザインシステムの部品の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きせず、配置だけを変えてよいとし、見た目が足りないときはデザインシステムに部品か種類を足す
 * [ADR 0351](0351-word-timing-from-pause-edges-and-reading-length.md) - ナレーションの言葉の位置を、音声を作るときに実測した句読点の無音の端と声の出始め・出終わりの間を、読みの長さ（漢字 1 字 1.75）の割合で按分して求め、`timing.json` に記録し、`at` にそのまま書ける秒に換算して出す
-* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする
 
 # カリキュラム
 
@@ -131,6 +130,10 @@
 * [ADR 0344](0344-keep-lesson-design-notes.md) - レッスンごとに、台本や動画のコード・JSON に入らない意図を短い設計メモ（`content/lessons/{lesson_id}/design.md`）に残してレッスンの完成後も保ち、動画の計画（プラン）は全部は残さない
 * [ADR 0347](0347-how-to-choose-lesson-search-tags.md) - レッスンの検索ワード（`tags`）には、主に扱う語・コードに出る名前・英語の呼び名・初めて説明するエラーのコードを、3〜8 語を目安に大事な順に書き、タイトルにある語・多くのレッスンに当てはまる語・予告するだけの語・1 文字の記号・表記の違いだけの語を書かない
 * [ADR 0348](0348-use-actual-program-output-in-rust-videos.md) - Rust のレッスンの動画に載せるプログラムの実行結果も、コンパイラの出力と同じく、実際に実行して得た出力を使い、行を省くことだけを認める
+* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする
+* [ADR 0353](0353-run-content-code-with-app-runner.md) - 教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける
+* [ADR 0354](0354-print-lesson-context-with-separate-command.md) - 教材を作る AI のために、作るレッスンの前提（学習順での位置、使ってよい範囲、後で学ぶこと、前のレッスンの設計メモ、ディレクトリの状態）を、文書から手で組み立てさせず、教材チェックツールに入れない別のコマンド `npm run content:context` で Markdown にして出す
+* [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
 
 # コード実行・判定
 
@@ -366,6 +369,7 @@
 * [ADR 0340](0340-remove-sample-lessons-before-making-content.md) - 教材を作り始める前に、見本の教材（`content/lessons/` の 6 レッスン）をすべて消し、これからは見本の教材を実装計画のタスクで作らない（ADR 0349 で見本の教材を実装計画のタスクで作らないことを変えた）
 * [ADR 0349](0349-retire-implementation-plan-and-loop.md) - アプリの実装を終えたので、実装計画・タスクの実装・レビュー・実装のループの運用ルールと、それを動かすスクリプト・スキル・権限のファイルを消し、これからの変更はユーザーのいる会話で進めて、その決まりを運用ルール「変更の進め方」に置く
 * [ADR 0350](0350-ask-before-commit-then-merge-without-asking.md) - ユーザーのいる会話で作業が終わったら、コミットする前にユーザーに確かめ、コミットした後は確かめずに push・pull request の作成・自動マージの設定まで行う
+* [ADR 0356](0356-make-lessons-with-role-subagents.md) - レッスンを、ユーザーが呼ぶスキル `make-lesson` で、ディレクター（呼んだ会話）が役割ごとのサブエージェント（プランナー・デザイナー・イグザミナーは Opus、クリエイターは Sonnet、レビュアーは Fable）を呼んで 1 つずつ作り、ユーザーの受講を経てから 1 レッスン 1 pull request でコミットし、その決まりを運用ルール「教材の作り方」に、進め方をスキルと役割の定義に置く
 
 # 置き換え済み・廃止
 

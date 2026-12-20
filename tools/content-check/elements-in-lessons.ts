@@ -4,7 +4,11 @@
 // lesson.json を読めないことや形の誤りは、「構成」「定義」が報告する。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readChapterList, type ListedChapter } from "./curriculum-list.ts";
+import {
+  introducedPositions,
+  readChapterList,
+  type ListedChapter,
+} from "./curriculum-list.ts";
 import {
   isCLesson,
   isPrepared,
@@ -47,14 +51,7 @@ export function checkLearnedElements({
   if (!list) return [];
   const order = list.flatMap((c) => c.rows.map((r) => r.id));
   // 要素 → 学習順で最初にその要素を主要素とするレッスンの位置。
-  const introduced = new Map<string, number>();
-  list
-    .flatMap((c) => c.rows)
-    .forEach((row, index) => {
-      for (const id of row.primaryElements) {
-        if (!introduced.has(id)) introduced.set(id, index);
-      }
-    });
+  const introduced = introducedPositions(list);
 
   const out: Finding[] = [];
   for (const { entry, value } of readLessons(contentDir)) {

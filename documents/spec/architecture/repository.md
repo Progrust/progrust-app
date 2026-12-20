@@ -15,13 +15,13 @@ progrust-app/
 ├── content/             # 教材の原本（動画のコードと音声を含む。形式は spec/content-format/index.md）
 ├── prompts/             # AI への指示文の原本
 ├── runner/              # 許可クレートの定義（allowed-crates.toml と Cargo.lock。spec/exercise-runner/crates-and-workspace.md）
-├── tools/               # 教材チェックツール、音声を作るツール、静止画を保存するツール、デザインシステムの検査の道具、ドキュメントと秘密の情報の検査のスクリプトなどの開発用ツール（spec/content-guidelines/check-tool.md、spec/content-format/video/voice.md、spec/content-guidelines/stills-tool.md、spec/screens/design-system-files.md、conventions/checks.md、spec/architecture/development-environment.md）
+├── tools/               # 教材チェックツール、音声を作るツール、静止画を保存するツール、教材のコードを動かすツール、レッスンの前提を出すツール、レッスンのひな形を作るツール、デザインシステムの検査の道具、ドキュメントと秘密の情報の検査のスクリプトなどの開発用ツール（spec/content-guidelines/check-tool.md、spec/content-format/video/voice.md、spec/content-guidelines/stills-tool.md、spec/content-guidelines/run-tool.md、spec/content-guidelines/context-tool.md、spec/content-guidelines/new-lesson-tool.md、spec/screens/design-system-files.md、conventions/checks.md、spec/architecture/development-environment.md）
 ├── src/                 # フロントエンド
 │   └── video/           # 動画の共通部品（プレーヤー・タイムライン・教材用の部品。spec/content-format/video/scenes.md）
 ├── src-tauri/           # バックエンド
 │   ├── build.rs         # ビルドスクリプト。同梱する教材と許可クレートの定義（`runner/`）と指示文（`prompts/`）を選んで写す（spec/architecture/data-locations.md「アプリ同梱データ（`{app_resources}`）」）
 │   ├── build/           # ビルドスクリプトの部品。テストからも使う
-│   ├── src/bin/         # 教材チェックツールが使う、判定だけを行うコマンドラインのプログラム。Cargo の feature `content-check` を付けたときだけビルドする（spec/content-guidelines/check-tool.md）
+│   ├── src/bin/         # 教材チェックツールが使う、判定だけを行うコマンドラインのプログラムと、教材のコードをアプリと同じ方法でビルド・実行するコマンドラインのプログラム。Cargo の feature `content-check` を付けたときだけビルドする（spec/content-guidelines/check-tool.md、spec/content-guidelines/run-tool.md）
 │   ├── app-icon.svg     # アプリのアイコンの元の絵（spec/screens/app-icon.md）
 │   ├── icons/           # アプリに入れるアイコンのファイル。元の絵から作る（spec/screens/app-icon.md「変える手順」）
 │   └── tests/           # バックエンドのテストと、テスト用の偽のツール（spec/non-functional/testing.md）
@@ -53,7 +53,7 @@ progrust-app/
 | `node_modules/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/`、`__pycache__/`、`.DS_Store` | 依存とビルドの出力、OS やツールが作るもの |
 | `.agents/`、`.claude/skills/remotion-best-practices` | Remotion のスキル（配布元は GitHub の `remotion-dev/skills`）。リポジトリで配らない。手元では `skills-lock.json` から入れ直す（[開発環境と依存の版](development-environment.md)「エージェントのスキル」） |
 
-- `.claude/skills/` のうち、ここに挙げないスキル（`triage-issues` など、このリポジトリのために書いたもの）は git に入れる。
+- `.claude/skills/` のうち、ここに挙げないスキル（`triage-issues`・`make-lesson` など、このリポジトリのために書いたもの）と、`.claude/agents/` のサブエージェントの定義（教材を作る役割。[教材の作り方](../../conventions/lesson-authoring.md)）は git に入れる。
 
 ## 公開
 
