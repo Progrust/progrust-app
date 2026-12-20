@@ -40,6 +40,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 - `templates/` は、ビルドスクリプトが、リポジトリの `documents/spec/learning-record-and-analysis/templates/` の `record.md.tmpl` と `analysis.md.tmpl` だけを、`.tmpl` を取った名前で `src-tauri/gen/bundled/templates/` に写し、Tauri がそれを `{app_resources}/templates/` に入れる。
 - `generation-rules/` は、ビルドスクリプトが、リポジトリの `documents/spec/` の 3 つの文書（`content-guidelines/exercise.md`、`content-guidelines/practice.md`、`curriculum/exercise-constraints.md`）だけを `src-tauri/gen/bundled/generation-rules/` に写し、Tauri がそれを `{app_resources}/generation-rules/` に入れる。問題生成の入力に使う（[演習問題生成で AI に渡す入力](../exercise-generation/ai-input.md)）。
 - 開発時の起動（`npm run dev`）でも、同じものを読む。Tauri のビルドが、同梱するファイルを実行ファイルの隣に写し、そこが `{app_resources}` になる。
+  - ビルドスクリプトは、Tauri のビルドが写す前に、前のビルドで実行ファイルの隣に写したもの（`content/`・`runner/`・`prompts/`・`templates/`・`generation-rules/`）を消す。リポジトリから消したファイル（消したレッスンなど）は、次のビルドで実行ファイルの隣からも消える。
 
 ```
 {app_resources}/

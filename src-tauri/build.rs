@@ -51,5 +51,13 @@ fn main() {
     )
     .expect("同梱する問題生成の文書を写せない");
 
+    // 前のビルドで実行ファイルの隣に写したものを消し、`tauri_build::build()` に写し直させる。
+    // Tauri のビルドは上書きして写すだけで、リポジトリから消したファイル（消したレッスンなど）を消さないため。
+    let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR が無い"));
+    let profile_dir = bundled_content::profile_dir_from_out_dir(&out_dir)
+        .expect("OUT_DIR から実行ファイルを置くディレクトリを求められない");
+    bundled_content::remove_copied_resources(profile_dir)
+        .expect("前のビルドで実行ファイルの隣に写したものを消せない");
+
     tauri_build::build()
 }

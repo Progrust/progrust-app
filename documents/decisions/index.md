@@ -44,6 +44,7 @@
 * [ADR 0330](0330-upgrade-remotion-to-4-0-550-for-ws-vulnerability.md) - npm audit が報告した間接の依存 ws の脆弱性に対応して、remotion と @remotion/ で始まるパッケージを 4.0.550 に上げ、ws を直った版にする
 * [ADR 0336](0336-search-highlights-widen-to-normalized-units.md) - レッスン検索の小文字化を 1 文字ずつにし、正規化で長さが変わる部分の途中で一致したときは強調する範囲をその部分の元の文字全体に広げ、起動時に索引を作れなくても起動を止めずに search_lessons がそのエラーを返す
 * [ADR 0345](0345-do-not-bundle-content-authoring-files.md) - 教材を作るためだけのファイル（定型のセリフの `content/phrases.md` と、レッスンの設計メモの `content/lessons/{lesson_id}/design.md`）を、アプリに同梱しない
+* [ADR 0357](0357-remove-resources-copied-next-to-executable-before-build.md) - ビルドスクリプトが、Tauri のビルドの処理の前に、前のビルドで実行ファイルの隣に写した同梱データ（content/・runner/・prompts/・templates/・generation-rules/）を消し、リポジトリから消したファイルが開発時の起動のアプリに残らないようにする
 
 # 教材データ形式
 
