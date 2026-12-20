@@ -1,0 +1,18 @@
+{
+  "id": "c01-01",
+  "chapter": "c01",
+  "kind": "video_only",
+  "title": "なぜ C 言語から学ぶのか",
+  "summary": "Rust の特徴と、Rust の前に C でメモリの扱いを学ぶ理由、C の演習の進め方を知る",
+  "tags": [
+    "ガベージコレクション",
+    "GC",
+    "メモリ管理",
+    "メモリ安全",
+    "garbage collection",
+    "メモリの検査"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 6
+}
