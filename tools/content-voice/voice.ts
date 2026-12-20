@@ -28,6 +28,7 @@ import {
   type ScriptSentence,
 } from "../content-check/video-files.ts";
 import { trimCommaPauses } from "./silence.ts";
+import { measureParts, type TimingRecord } from "./timing.ts";
 import { parseWav, serializeWav } from "./wav.ts";
 
 // 声の設定（content/voice.json）。
@@ -111,6 +112,7 @@ interface LessonPlan {
   sentences: ScriptSentence[];
   durations: Record<string, unknown>;
   cueReference: Record<string, unknown>;
+  timing: Record<string, unknown>;
 }
 
 // 作り直す文。`durations.json` の say・voice が台本の say・声の設定と同じで、音声ファイルがある文は、作り直さない。
@@ -243,6 +245,7 @@ function prepare(options: VoiceOptions): {
       "cue-reference.json",
       fileErrors,
     );
+    const timing = readRecordFile(entry, "timing.json", fileErrors);
     if (fileErrors.length > 0) {
       lessonErrors.push(...fileErrors.map((m) => `${m}${skip}`));
       continue;
@@ -253,7 +256,7 @@ function prepare(options: VoiceOptions): {
         if (!ids.has(id)) errors.push(`--cue の文 ${id} が、${rel} にない`);
       }
     }
-    plans.push({ entry, sentences, durations, cueReference });
+    plans.push({ entry, sentences, durations, cueReference, timing });
   }
   return { voice, voiceValue, plans, errors, lessonErrors };
 }
@@ -316,6 +319,7 @@ export function generateVoices(
       sentences,
       durations: oldDurations,
       cueReference: oldCue,
+      timing: oldTiming,
     }: LessonPlan,
     voice: VoiceSettings,
   ) {
@@ -324,18 +328,22 @@ export function generateVoices(
     const ids = new Set(sentences.map((s) => s.id));
     const durations = ordered(sentences, oldDurations);
     const cueReference = ordered(sentences, oldCue);
-    const durationsPath = videoPath(entry, "durations.json");
-    const cuePath = videoPath(entry, "cue-reference.json");
+    const timing = ordered(sentences, oldTiming);
+    const records: [string, Record<string, unknown>][] = [
+      ["durations.json", durations],
+      ["cue-reference.json", cueReference],
+      ["timing.json", timing],
+    ];
     const save = () => {
-      if (Object.keys(durations).length > 0 || existsSync(durationsPath)) {
-        writeJsonIfChanged(durationsPath, ordered(sentences, durations));
-      }
-      if (Object.keys(cueReference).length > 0 || existsSync(cuePath)) {
-        writeJsonIfChanged(cuePath, ordered(sentences, cueReference));
+      for (const [file, record] of records) {
+        const path = videoPath(entry, file);
+        if (Object.keys(record).length > 0 || existsSync(path)) {
+          writeJsonIfChanged(path, ordered(sentences, record));
+        }
       }
     };
 
-    // 台本にない文の音声ファイルと、durations.json・cue-reference.json の記録を消す。
+    // 台本にない文の音声ファイルと、durations.json・cue-reference.json・timing.json の記録を消す。
     const files = existsSync(voiceDir) ? readdirSync(voiceDir) : [];
     for (const name of files) {
       if (name.endsWith(".m4a") && !ids.has(name.slice(0, -".m4a".length))) {
@@ -344,13 +352,15 @@ export function generateVoices(
         log(`${tag} 台本にない文の音声 voice/${name} を消した`);
       }
     }
-    for (const id of Object.keys(oldDurations)) {
-      if (!ids.has(id))
-        log(`${tag} 台本にない文 ${id} の記録を durations.json から消した`);
-    }
-    for (const id of Object.keys(oldCue)) {
-      if (!ids.has(id))
-        log(`${tag} 台本にない文 ${id} の記録を cue-reference.json から消した`);
+    for (const [file, old] of [
+      ["durations.json", oldDurations],
+      ["cue-reference.json", oldCue],
+      ["timing.json", oldTiming],
+    ] as const) {
+      for (const id of Object.keys(old)) {
+        if (!ids.has(id))
+          log(`${tag} 台本にない文 ${id} の記録を ${file} から消した`);
+      }
     }
     save();
 
@@ -368,11 +378,8 @@ export function generateVoices(
       const trimmedPath = join(work, `${sentence.id}.wav`);
       const m4aPath = join(work, `${sentence.id}.m4a`);
       tools.synthesize(sentence.say, voice, rawPath);
-      const trimmed = trimCommaPauses(
-        parseWav(readFileSync(rawPath)),
-        sentence.say,
-        voice.pause,
-      );
+      const raw = parseWav(readFileSync(rawPath));
+      const trimmed = trimCommaPauses(raw, sentence.say, voice.pause);
       if (!trimmed.ok) {
         errors.push(
           `${videoRel(entry, "script.json")}: 文 ${sentence.id} の音声を作れなかった。${trimmed.message}。say の句読点を見直す（無音の見つけ方は documents/spec/content-format/video/voice.md）`,
@@ -391,6 +398,17 @@ export function generateVoices(
         voice: voiceValue,
       };
       durations[sentence.id] = record;
+      const timingRecord: TimingRecord = {
+        say: sentence.say,
+        seconds,
+        parts: measureParts(
+          raw,
+          sentence.say,
+          trimmed.silences,
+          trimmed.ranges,
+        ),
+      };
+      timing[sentence.id] = timingRecord;
       if (!(sentence.id in cueReference)) cueReference[sentence.id] = seconds;
       save();
       generated.push(`${entry.id}/${sentence.id}`);

@@ -10,7 +10,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 |---|---|---|
 | バックエンドの自動テスト | `src-tauri/` | `cargo test` |
 | フロントエンドの自動テスト | `src/` の関数・フック・部品 | Vitest。React の部品は React Testing Library と jsdom で描画する |
-| 開発用ツールの自動テスト | `tools/` の Node.js で動くツール（教材チェックツール、音声を作るツール） | Vitest |
+| 開発用ツールの自動テスト | `tools/` の Node.js で動くツール（教材チェックツール、音声を作るツール、教材の動画の静止画を保存するツール） | Vitest |
 | 秘密の情報の検査のテスト | `tools/check-secrets.py`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」） | Python の `unittest`（`tools/tests/test_check_secrets.py`）。一時ディレクトリに作った git のリポジトリで、本物の git と gitleaks を使う。gitleaks が無いときと版が違うときは、飛ばさずに失敗する |
 | ドキュメントの検査のテスト | `tools/check-documents.py`（[ドキュメントの検査](../../conventions/checks.md)） | Python の `unittest`（`tools/tests/test_check_documents.py`）。一時ディレクトリに作った小さな OKF のバンドルを検査する |
 | 教材のチェック | `content/` | 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)） |

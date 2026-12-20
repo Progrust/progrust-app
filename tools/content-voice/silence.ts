@@ -28,13 +28,26 @@ const PERIOD = new Set(["。", "．", "？", "！", "?", "!"]);
 // 句読点の並びの間にあっても、句読点の並びを切らない文字。
 const SPACE = /\s/u;
 
-// `say` の文の途中にある句読点を、順に返す。続けて並んだ句読点（「？！」など）は 1 つと数え、
-// 「。」の類を含めば period とする。先頭と末尾の句読点は、音声の先頭と末尾の無音にあたるので数えない。
-export function sentenceMarks(say: string): Mark[] {
+// `say` の文の途中の句読点で区切った区間。`start`・`end` は、区間の最初の文字と、最後の文字の次の、
+// `say` の中の位置（UTF-16 の単位）。区間の前後の句読点と空白は含まない。
+export interface SayPart {
+  text: string;
+  start: number;
+  end: number;
+}
+
+// `say` を、文の途中の句読点と、句読点で区切った区間に分ける。区間の数は、いつも句読点の数より 1 つ多い。
+// 続けて並んだ句読点（「？！」など）は 1 つと数え、「。」の類を含めば period とする。
+// 先頭と末尾の句読点は、音声の先頭と末尾の無音にあたるので数えない。
+export function splitSay(say: string): { marks: Mark[]; parts: SayPart[] } {
   const marks: Mark[] = [];
+  const parts: SayPart[] = [];
   let run: Mark | undefined;
   let seenText = false;
-  for (const ch of say) {
+  let partStart = 0;
+  let textEnd = 0;
+  for (let i = 0; i < say.length;) {
+    const ch = String.fromCodePoint(say.codePointAt(i) ?? 0);
     const kind = COMMA.has(ch)
       ? "comma"
       : PERIOD.has(ch)
@@ -43,12 +56,29 @@ export function sentenceMarks(say: string): Mark[] {
     if (kind !== undefined) {
       run = run === "period" || kind === "period" ? "period" : "comma";
     } else if (!SPACE.test(ch)) {
-      if (run !== undefined && seenText) marks.push(run);
+      if (run !== undefined && seenText) {
+        marks.push(run);
+        parts.push(part(say, partStart, textEnd));
+        partStart = i;
+      }
+      if (!seenText) partStart = i;
       run = undefined;
       seenText = true;
+      textEnd = i + ch.length;
     }
+    i += ch.length;
   }
-  return marks;
+  parts.push(part(say, partStart, textEnd));
+  return { marks, parts };
+}
+
+function part(say: string, start: number, end: number): SayPart {
+  return { text: say.slice(start, end), start, end };
+}
+
+// `say` の文の途中にある句読点を、順に返す（数え方は splitSay）。
+export function sentenceMarks(say: string): Mark[] {
+  return splitSay(say).marks;
 }
 
 // 無音とみなす振幅（16 ビットのサンプルの絶対値）。
@@ -144,6 +174,8 @@ export type TrimResult =
       ok: true;
       wav: Wav;
       silences: MarkedSilence[];
+      // 取り除いた範囲（切り詰める前の音声のフレーム）。
+      ranges: Silence[];
       // 取り除いた長さ（秒）。
       removedSeconds: number;
     }
@@ -171,6 +203,7 @@ export function trimCommaPauses(
     ok: true,
     wav: removeRanges(wav, ranges),
     silences,
+    ranges,
     removedSeconds: removed / wav.sampleRate,
   };
 }

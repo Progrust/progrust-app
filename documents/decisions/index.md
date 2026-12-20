@@ -87,6 +87,8 @@
 * [ADR 0265](0265-c-lessons-without-elements-records-and-generation.md) - C のレッスンに要素を持たせず、学習記録・分析・演習問題生成の対象にしないが、試行セッションは作って試行ログを残す
 * [ADR 0270](0270-highlight-c-code-in-editor-videos-and-chat.md) - エディタ・動画・質疑応答の回答で C のコードも色分けし、動画では clang の診断とメモリの検査の報告も色付けし、字句の区分と色をデザインシステムに足すことは未決事項に残す
 * [ADR 0346](0346-do-not-override-video-design-system-components-in-lesson-css.md) - レッスン専用の CSS で、動画のデザインシステムの部品の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きせず、配置だけを変えてよいとし、見た目が足りないときはデザインシステムに部品か種類を足す
+* [ADR 0351](0351-word-timing-from-pause-edges-and-reading-length.md) - ナレーションの言葉の位置を、音声を作るときに実測した句読点の無音の端と声の出始め・出終わりの間を、読みの長さ（漢字 1 字 1.75）の割合で按分して求め、`timing.json` に記録し、`at` にそのまま書ける秒に換算して出す
+* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする
 
 # カリキュラム
 

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "ch01",
+    "title": "静止画のテスト",
+    "description": "教材の動画の静止画を保存するツールのテスト（tools/content-stills/stills.test.ts）",
+    "lessons": ["demo"]
+  }
+]

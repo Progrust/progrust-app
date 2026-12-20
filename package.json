@@ -24,6 +24,7 @@
     "secrets:check": "python3 -I tools/check-secrets.py",
     "content:check": "node tools/content-check/main.ts",
     "content:voice": "node tools/content-voice/main.ts",
+    "content:stills": "node tools/content-stills/main.ts",
     "runner:lock": "node tools/runner-lock/main.ts"
   },
   "dependencies": {

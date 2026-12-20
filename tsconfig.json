@@ -19,6 +19,8 @@
     "content/lessons/*/video/**/*.ts",
     "content/lessons/*/video/**/*.tsx",
     "tools/content-check/render-entry.tsx",
-    "tools/content-check/render-lesson.d.ts"
+    "tools/content-check/render-lesson.d.ts",
+    "tools/content-stills/part-entry.tsx",
+    "tools/content-stills/part-module.d.ts"
   ]
 }
