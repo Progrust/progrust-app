@@ -146,7 +146,7 @@ export function buildContext(
   const before = rows.slice(0, position);
   if (isC) {
     out(
-      "C のレッスンには、学習順でそれより前の C のレッスンの「主に扱う内容」だけを登場させる（このレッスン自身の「主に扱う内容」を含む）。Rust の要素・コードは登場させない。",
+      "C のレッスンには、学習順でそれより前の C のレッスンの「主に扱う内容」だけを登場させる（このレッスン自身の「主に扱う内容」を含む）。Rust に触れるときは、C の章の教材の作成ルール（documents/spec/content-guidelines/c-lessons.md）の「Rust に触れるとき」に従う（Rust のコードを載せてよいのは c01-01 の動画だけ）。",
       "",
     );
     out(

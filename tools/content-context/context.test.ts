@@ -126,6 +126,13 @@ describe("使ってよい範囲", () => {
     expect(range).not.toContain("ch01-01");
   });
 
+  it("C のレッスンは、Rust に触れるときの決まりを指す（c01-01 の動画の例外を消さない）", () => {
+    const range = section(context("c01-03"), "使ってよい範囲");
+    expect(range).toContain("「Rust に触れるとき」");
+    expect(range).toContain("c01-01 の動画だけ");
+    expect(range).not.toContain("Rust の要素・コードは登場させない");
+  });
+
   it("C の最初のレッスンは、前のレッスンがない", () => {
     expect(section(context("c01-01"), "使ってよい範囲")).toContain("なし");
   });
