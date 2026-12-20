@@ -6,7 +6,8 @@
 // `progrust-render-check-lesson` を、そのレッスンの video/index.tsx に向ける（render.ts）。
 //
 // アプリの LessonVideo と同じ文脈（合図・レッスン・code_blocks）をシーンに与える。音声は鳴らさない。
-// テーマは既定（ライト）のまま、章カラーは章の番号から決める。
+// 章カラーは章の番号から決める。テーマは、inputProps の theme があれば、アプリと同じく祖先の要素の
+// data-theme で渡す（静止画を保存するツール tools/content-stills/ が渡す）。無ければ既定（ライト）のまま。
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import {
   AbsoluteFill,
@@ -49,6 +50,7 @@ type RenderProps = {
   cueReference: CueReference;
   lesson: LessonDefinition;
   chapters: Chapter[];
+  theme?: "light" | "dark";
 };
 
 // 表示している LessonTitle の数を、描いたフレームとともにブラウザの console に出す印。render.ts が読む。
@@ -58,7 +60,8 @@ const WIDTH = 1280;
 const HEIGHT = 720;
 
 function SceneFrame(props: RenderProps) {
-  const { sceneId, script, durations, cueReference, lesson, chapters } = props;
+  const { sceneId, script, durations, cueReference, lesson, chapters, theme } =
+    props;
   const frame = useCurrentFrame();
   const timeline = useMemo(
     () => computeTimeline(script, durations, cueReference),
@@ -86,17 +89,19 @@ function SceneFrame(props: RenderProps) {
     throw new Error(`index.tsx に、シーン ${sceneId} の部品がない`);
   }
   return (
-    <AbsoluteFill data-chapter={chapterColor(info.chapterNumber)}>
-      <AbsoluteFill data-lesson={lesson.id}>
-        <LessonContext.Provider value={info}>
-          <CodeBlocksContext.Provider value={codeBlocks}>
-            <CuesContext.Provider value={cues}>
-              <LessonTitleCountContext.Provider value={countTitle}>
-                <Scene />
-              </LessonTitleCountContext.Provider>
-            </CuesContext.Provider>
-          </CodeBlocksContext.Provider>
-        </LessonContext.Provider>
+    <AbsoluteFill data-theme={theme}>
+      <AbsoluteFill data-chapter={chapterColor(info.chapterNumber)}>
+        <AbsoluteFill data-lesson={lesson.id}>
+          <LessonContext.Provider value={info}>
+            <CodeBlocksContext.Provider value={codeBlocks}>
+              <CuesContext.Provider value={cues}>
+                <LessonTitleCountContext.Provider value={countTitle}>
+                  <Scene />
+                </LessonTitleCountContext.Provider>
+              </CuesContext.Provider>
+            </CodeBlocksContext.Provider>
+          </LessonContext.Provider>
+        </AbsoluteFill>
       </AbsoluteFill>
     </AbsoluteFill>
   );

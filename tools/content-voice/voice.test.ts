@@ -23,7 +23,7 @@ import {
   voicepeakArgs,
 } from "./external.ts";
 import { parseVoiceArgs, USAGE } from "./main.ts";
-import { pauseSilences } from "./silence.ts";
+import { findSilences, pauseSilences, SILENCE, splitSay } from "./silence.ts";
 import { parseWav, serializeWav, wavSeconds } from "./wav.ts";
 import {
   generateVoices,
@@ -33,6 +33,7 @@ import {
   type VoiceSettings,
   type VoiceTools,
 } from "./voice.ts";
+import { findWhere } from "./where.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const RATE = 8000;
@@ -191,6 +192,10 @@ function durations(contentDir: string, lesson = "ch01-01") {
 
 function cueReference(contentDir: string, lesson = "ch01-01") {
   return readJson(join(videoDir(contentDir, lesson), "cue-reference.json"));
+}
+
+function timing(contentDir: string, lesson = "ch01-01") {
+  return readJson(join(videoDir(contentDir, lesson), "timing.json"));
 }
 
 function voiceFiles(contentDir: string, lesson = "ch01-01") {
@@ -390,6 +395,200 @@ describe("音声を作る", () => {
     expect(Object.keys(durations(contentDir))).toEqual(["t1", "m2"]);
     expect(Object.keys(cueReference(contentDir))).toEqual(["t1", "m2"]);
     expect(result.removed).toEqual(["lessons/ch01-01/video/voice/m1.m4a"]);
+  });
+});
+
+describe("言葉の位置（timing.json）", () => {
+  it("作った文ごとに、say・音声の長さと、区間ごとの声の始まりと終わりを書く。秒は書き出した音声での位置である", () => {
+    const contentDir = setup();
+    expect(run(contentDir, fakeTools()).exitCode).toBe(0);
+    const records = timing(contentDir);
+    const lengths = durations(contentDir);
+    expect(Object.keys(records)).toEqual(["t1", "m1", "m2"]);
+    for (const s of SENTENCES) {
+      const record = records[s.id];
+      expect(record.say).toBe(s.say);
+      expect(record.seconds).toBe(lengths[s.id].seconds);
+      expect(record.parts.map((p: { text: string }) => p.text)).toEqual(
+        splitSay(s.say).parts.map((p) => p.text),
+      );
+      // 書き出した音声の、先頭と末尾の無音と、句読点にあたる無音の端と一致する。
+      const out = parseWav(
+        readFileSync(join(videoDir(contentDir), "voice", `${s.id}.m4a`)),
+      );
+      const total = out.samples.length;
+      const edges = findSilences(out, SILENCE.noiseDb)
+        .filter(
+          (x) =>
+            x.start === 0 ||
+            x.end === total ||
+            x.end - x.start >= SILENCE.minSeconds * RATE,
+        )
+        .flatMap((x) => [x.start / RATE, x.end / RATE])
+        .slice(1, -1);
+      const recorded = record.parts.flatMap(
+        (p: { start: number; end: number }) => [p.start, p.end],
+      );
+      expect(recorded).toHaveLength(edges.length);
+      recorded.forEach((v: number, i: number) =>
+        expect(v).toBeCloseTo(edges[i], 3),
+      );
+    }
+    // 偽の音声の m2: 0.05 秒の無音、14 字（1.4 秒）、「、」0.2 秒、12 字、「。」0.9 秒、3 字、「、」0.2 秒、6 字。
+    expect(records.m2.parts).toEqual([
+      { text: "文字列のなかみはヒープにあり", start: 0.05, end: 1.45 },
+      { text: "エスワンがその所有者です", start: 1.65, end: 2.85 },
+      { text: "つぎに", start: 3.75, end: 4.05 },
+      { text: "代入を見ます", start: 4.25, end: 4.85 },
+    ]);
+  });
+
+  it("作り直さない文の記録は残し、作り直した文の記録を書き換え、台本にない文の記録は消す", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    const before = timing(contentDir);
+    const changed = "二行目で、変数エスワンに、ストリングのあたいを入れます。";
+    writeScript(contentDir, "ch01-01", [
+      { id: "m1", say: changed },
+      SENTENCES[2],
+    ]);
+    const result = run(contentDir, fakeTools());
+    expect(result.exitCode).toBe(0);
+    expect(result.logs).toContain(
+      "[ch01-01] 台本にない文 t1 の記録を timing.json から消した",
+    );
+    const after = timing(contentDir);
+    expect(Object.keys(after)).toEqual(["m1", "m2"]);
+    expect(after.m2).toEqual(before.m2);
+    expect(after.m1.say).toBe(changed);
+    expect(after.m1.parts).toHaveLength(3);
+  });
+
+  it("timing.json を JSON として読めないレッスンは、音声を作らない", () => {
+    const contentDir = setup();
+    writeFileSync(join(videoDir(contentDir), "timing.json"), "{");
+    const tools = fakeTools();
+    expect(run(contentDir, tools).exitCode).toBe(1);
+    expect(tools.said).toEqual([]);
+  });
+});
+
+function where(contentDir: string, queries: string[], lesson = "ch01-01") {
+  const logs: string[] = [];
+  const errors: string[] = [];
+  const result = findWhere({
+    contentDir,
+    lesson,
+    queries,
+    log: (line) => logs.push(line),
+    error: (line) => errors.push(line),
+  });
+  return { ...result, logs, errorLines: errors };
+}
+
+function writeCueReference(contentDir: string, value: unknown) {
+  writeFileSync(
+    join(videoDir(contentDir), "cue-reference.json"),
+    JSON.stringify(value),
+  );
+}
+
+describe("言葉の位置を聞く指定（--where）", () => {
+  it("文の ID だけなら、区間ごとの声の始まりと終わりの秒を出す", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    const result = where(contentDir, ["m2"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.logs[0]).toContain("[ch01-01] m2:");
+    expect(result.logs[0]).toContain("いまの音声での秒をそのまま出す");
+    expect(result.logs.slice(1)).toEqual([
+      "  1. 0.05〜1.45  文字列のなかみはヒープにあり",
+      "  2. 1.65〜2.85  エスワンがその所有者です",
+      "  3. 3.75〜4.05  つぎに",
+      "  4. 4.25〜4.85  代入を見ます",
+    ]);
+  });
+
+  it("「文の ID:言葉」なら、その言葉が始まる秒と終わる秒を出す", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    const result = where(contentDir, ["m2:代入を見ます", "m2:つぎに、代入"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.logs[0]).toContain(
+      '[ch01-01] m2「代入を見ます」: 始まり 4.25 秒、終わり 4.85 秒（at("m2", 4.25)）',
+    );
+    // 「代入」は、漢字 2 字と「を見ます」（漢字 1 字とかな 3 字）の割合で按分する。
+    const end = 4.25 + 0.6 * ((2 * 1.75) / (3 * 1.75 + 3));
+    expect(result.logs[1]).toContain(
+      `始まり 3.75 秒、終わり ${end.toFixed(2)} 秒`,
+    );
+  });
+
+  it("出す秒は、cue-reference.json の長さの音声での秒に換算する。記録のない文は換算しない", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    const seconds = durations(contentDir).m2.seconds;
+    writeCueReference(contentDir, { m2: seconds * 2 });
+    const result = where(contentDir, ["m2:つぎに", "m1"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.logs[0]).toContain("始まり 7.50 秒、終わり 8.10 秒");
+    expect(result.logs[0]).toContain(
+      `cue-reference.json の長さ（${seconds * 2} 秒）の音声での秒に換算した（いまの音声 ${seconds} 秒での秒 × 2.0000）`,
+    );
+    expect(result.logs[1]).toContain(
+      "cue-reference.json に記録がないので、いまの音声",
+    );
+  });
+
+  it("say が台本と違う文（音声が古い文）と、timing.json に記録のない文はエラーにし、作り直すよう伝える", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    writeScript(contentDir, "ch01-01", [
+      SENTENCES[0],
+      {
+        id: "m1",
+        say: "二行目で、変数エスワンに、ストリングのあたいを入れます。",
+      },
+      SENTENCES[2],
+    ]);
+    const stale = where(contentDir, ["m1"]);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.errorLines[0]).toContain(
+      "npm run content:voice -- --lesson ch01-01 で音声を作り直してから聞く",
+    );
+
+    writeScript(contentDir, "ch01-01", SENTENCES);
+    const records = timing(contentDir);
+    delete records.t1;
+    records.m2.say = "ちがう。";
+    writeFileSync(
+      join(videoDir(contentDir), "timing.json"),
+      JSON.stringify(records),
+    );
+    const missing = where(contentDir, ["t1", "m2:つぎに", "m1:二行目"]);
+    expect(missing.exitCode).toBe(1);
+    expect(missing.errors).toHaveLength(2);
+    expect(missing.errors[0]).toContain("--all で音声を作り直してから聞く");
+    expect(missing.errors[1]).toContain("文 m2 の位置の記録");
+    expect(missing.logs).toHaveLength(1);
+  });
+
+  it("台本にない文・見つからない言葉・2 か所以上ある言葉と、動画のないレッスンはエラーにする", () => {
+    const contentDir = setup();
+    run(contentDir, fakeTools());
+    const result = where(contentDir, ["x9", "m2:ラスト", "m2:の"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toEqual([
+      expect.stringContaining("文 x9 が"),
+      expect.stringContaining("「ラスト」が say にない"),
+      expect.stringContaining("2 か所以上"),
+    ]);
+    expect(where(contentDir, ["m2"], "ch01-review").errors[0]).toContain(
+      "動画がない",
+    );
+    expect(where(contentDir, ["m2"], "ch99-01").errors[0]).toContain(
+      "chapters.json にない",
+    );
   });
 });
 
@@ -745,6 +944,44 @@ describe("コマンドの指定", () => {
     });
   });
 
+  it("--where は、--lesson を 1 つだけ書いたときに使え、--all・--cue とは一緒に使えない", () => {
+    expect(
+      parseVoiceArgs([
+        "--lesson",
+        "ch01-01",
+        "--where",
+        "m3",
+        "--where",
+        "m3:ヒープに置かれ",
+      ]),
+    ).toEqual({
+      kind: "where",
+      options: {
+        contentDir: `${root}content`,
+        lesson: "ch01-01",
+        queries: ["m3", "m3:ヒープに置かれ"],
+      },
+    });
+    expect(parseVoiceArgs(["--where", "m3"]).kind).toBe("error");
+    expect(
+      parseVoiceArgs([
+        "--lesson",
+        "ch01-01",
+        "--lesson",
+        "ch01-02",
+        "--where",
+        "m3",
+      ]).kind,
+    ).toBe("error");
+    expect(
+      parseVoiceArgs(["--lesson", "ch01-01", "--where", "m3", "--all"]).kind,
+    ).toBe("error");
+    expect(
+      parseVoiceArgs(["--lesson", "ch01-01", "--where", "m3", "--cue", "m3"])
+        .kind,
+    ).toBe("error");
+  });
+
   it("知らない指定はエラーにし、--help では使い方を表示する", () => {
     expect(parseVoiceArgs(["--speed", "100"]).kind).toBe("error");
     expect(parseVoiceArgs(["ch01-01"]).kind).toBe("error");
@@ -753,6 +990,7 @@ describe("コマンドの指定", () => {
       "--lesson",
       "--all",
       "--cue",
+      "--where",
       "--content",
       "--help",
     ]) {

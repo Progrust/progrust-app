@@ -7,6 +7,7 @@ import {
   removeRanges,
   sentenceMarks,
   SILENCE,
+  splitSay,
   trimCommaPauses,
   trimRanges,
 } from "./silence.ts";
@@ -63,6 +64,55 @@ describe("sentenceMarks", () => {
     expect(
       sentenceMarks("ここで「ムーブ」という言葉が、出てきました。"),
     ).toEqual(["comma"]);
+  });
+});
+
+describe("splitSay", () => {
+  it("文の途中の句読点で区切った区間を、前後の句読点と空白を除いて、say の中の位置とともに返す", () => {
+    const say =
+      "文字列のなかみはヒープにあり、エスワンがその所有者です。つぎに、代入を見ます。";
+    const { marks, parts } = splitSay(say);
+    expect(marks).toEqual(["comma", "period", "comma"]);
+    expect(parts.map((p) => p.text)).toEqual([
+      "文字列のなかみはヒープにあり",
+      "エスワンがその所有者です",
+      "つぎに",
+      "代入を見ます",
+    ]);
+    for (const p of parts) expect(say.slice(p.start, p.end)).toBe(p.text);
+    expect(splitSay("なぜでしょうか？　理由は、あとで見ます。").parts).toEqual([
+      { text: "なぜでしょうか", start: 0, end: 7 },
+      { text: "理由は", start: 9, end: 12 },
+      { text: "あとで見ます", start: 13, end: 19 },
+    ]);
+  });
+
+  it("区間の数は、いつも文の途中の句読点の数より 1 つ多い", () => {
+    for (const say of [
+      "本当ですか？！ はい、そうです",
+      "まず、。つぎに",
+      "三行目でエスワンをエスツーに代入します。",
+      "、はい",
+      "「、はい」",
+      "ここで「ムーブ」という言葉が、出てきました。",
+      "。",
+      "",
+    ]) {
+      const { marks, parts } = splitSay(say);
+      expect(parts.length).toBe(marks.length + 1);
+      expect(marks).toEqual(sentenceMarks(say));
+    }
+    expect(splitSay("、はい").parts).toEqual([
+      { text: "はい", start: 1, end: 3 },
+    ]);
+    expect(splitSay("「、はい」").parts.map((p) => p.text)).toEqual([
+      "「",
+      "はい」",
+    ]);
+    expect(splitSay("ひと つ、ふた つ").parts.map((p) => p.text)).toEqual([
+      "ひと つ",
+      "ふた つ",
+    ]);
   });
 });
 

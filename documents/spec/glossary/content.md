@@ -25,6 +25,7 @@ description: "言語、章、レッスン、動画、台本、演習、要素、
 | 定型のセリフ | phrase | 複数のレッスンの台本で使うセリフ。全レッスンで言い回しをそろえる（`content/phrases.md`。[定型のセリフ](../content-guidelines/phrases.md)） |
 | 設計メモ | design note | レッスンごとに、台本や動画のコード・JSON に入らない意図を残す短い文書（`content/lessons/{lesson_id}/design.md`。[レッスンの設計メモ](../content-guidelines/design-notes.md)） |
 | 合図 | cue | 絵を動かす位置の指定。「文の開始 + 秒」で表す（[動画のタイムラインと合図](../content-format/video/timeline-and-cues.md)） |
+| 見た目の部品 | visual part | シーンの見た目を、時間から切り離して状態の番号ごとに描く部品（`video/parts/{名前}.tsx`）。シーンが合図で状態を切り替えて使う（[動画のシーンの書き方](../content-format/video/scenes.md)「見た目の部品」） |
 | 声の設定 | voice settings | 音声を作るときの VOICEPEAK のナレーターと設定値。全レッスン共通（`content/voice.json`。[動画の音声](../content-format/video/voice.md)） |
 | 読みの対応表 | readings | 読み間違えやすい語とコードの決まった語（キーワード・型名など）と、`say` に書く読みの対応。全レッスン共通（`content/readings.json`。[動画の音声](../content-format/video/voice.md)、[ナレーションでのコードの読み方](../content-guidelines/readings.md)） |
 | 訳語の表 | terms | 教材で使う語と使わない語（言葉のゆれ）の対応。全レッスン共通で、質疑応答と演習問題生成の AI にも渡す（`content/terms.json`。[教材で使う訳語](../content-guidelines/terms.md)） |

@@ -2,8 +2,8 @@
 // 準備中でないレッスンの動画を、画面なしの Chrome で描画する（技術検証は
 // documents/verification/issue-7-render-check-in-ci.md）。
 //
-// - レッスンごとに、入口（render-entry.tsx）を Remotion のバンドラーでバンドルする。レッスン専用の CSS の
-//   変換は、アプリの Vite のプラグインと同じものを使う。
+// - レッスンごとに、入口（render-entry.tsx）を Remotion のバンドラーでバンドルする（render-setup.ts）。
+//   レッスン専用の CSS の変換は、アプリの Vite のプラグインと同じものを使う。
 // - シーンごとに、最初のフレーム、各文の開始位置のフレーム、最後のフレームを描画する。音声は鳴らさない。
 // - 描画で起きたエラー（例外と、ブラウザの console のエラー）を、レッスン・シーン・フレームとともに報告する。
 // - 最初のシーンで表示している LessonTitle の数を数え、1 つでないと「表紙」のエラーにする。
@@ -29,7 +29,7 @@ import {
   type Timeline,
 } from "../../src/video/timeline.ts";
 import { isFile, readLessonJson, type LessonEntry } from "./lesson-files.ts";
-import type { RenderCssLoaderOptions } from "./render-css-loader.ts";
+import { bundleLesson, firstLine, openRenderBrowser } from "./render-setup.ts";
 import type { CheckOptions, Finding } from "./types.ts";
 import {
   isRecord,
@@ -42,25 +42,22 @@ import {
 export const RENDER_CHECK = "描画";
 export const COVER_CHECK = "表紙";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const ENTRY = fileURLToPath(new URL("./render-entry.tsx", import.meta.url));
-const CSS_LOADER = fileURLToPath(
-  new URL("./render-css-loader.ts", import.meta.url),
-);
 // 入口が読み込む、レッスンの video/index.tsx の名前（render-lesson.d.ts）。
-const LESSON_MODULE = "progrust-render-check-lesson";
+export const LESSON_MODULE = "progrust-render-check-lesson";
 // 入口が console に出す、表示している LessonTitle の数の印（render-entry.tsx）。
 const TITLE_COUNT =
   /^progrust-render-check:lesson-title frame=(\d+) count=(-?\d+)$/;
 
-// render-entry.tsx の RenderProps と同じ形。
-type RenderProps = {
+// render-entry.tsx の RenderProps と同じ形。theme は、静止画を保存するツール（tools/content-stills/）だけが渡す。
+export type RenderProps = {
   sceneId: string;
   script: Script;
   durations: Durations;
   cueReference: CueReference;
   lesson: LessonDefinition;
   chapters: Chapter[];
+  theme?: "light" | "dark";
 };
 
 interface Target {
@@ -82,11 +79,6 @@ function error(
     lesson: entry.id,
     message,
   };
-}
-
-function firstLine(e: unknown): string {
-  const text = e instanceof Error ? e.message : String(e);
-  return text.trim().split("\n")[0];
 }
 
 // chapters.json を、useLesson() の材料の形（list_chapters の chapters）にする。
@@ -187,55 +179,6 @@ function framesOf(scene: Timeline["scenes"][number]): Map<number, string[]> {
   return new Map([...frames].sort(([a], [b]) => a - b));
 }
 
-// webpack の設定に、レッスンの入口の名前と、CSS の変換を足す。
-// webpack の型を直接は読み込まないので、使う部分だけの形にする。
-interface WebpackConfig {
-  resolve?: {
-    alias?: unknown;
-    modules?: string[];
-  };
-  module?: { rules?: unknown[] };
-}
-
-function overrideWebpack<T extends WebpackConfig>(
-  config: T,
-  target: Target,
-): T {
-  const videoDir = realpathSync(videoPath(target.entry, ""));
-  const loader = (options: RenderCssLoaderOptions) => ({
-    loader: CSS_LOADER,
-    options,
-  });
-  const alias = config.resolve?.alias;
-  return {
-    ...config,
-    resolve: {
-      ...config.resolve,
-      alias: {
-        ...(isRecord(alias) ? alias : {}),
-        [`${LESSON_MODULE}$`]: join(videoDir, "index.tsx"),
-      },
-      // 教材のディレクトリがリポジトリの外にあっても、react・remotion をリポジトリから読む。
-      modules: [
-        ...(config.resolve?.modules ?? ["node_modules"]),
-        join(ROOT, "node_modules"),
-      ],
-    },
-    module: {
-      ...config.module,
-      rules: [
-        {
-          test: /\.css$/i,
-          include: videoDir,
-          enforce: "pre",
-          use: [loader({ lessonId: target.entry.id })],
-        },
-        ...(config.module?.rules ?? []),
-      ],
-    },
-  };
-}
-
 // フレームの一覧の表示。例: 「0（最初）、18（文 m2 の開始）」。
 function frameList(frames: [number, string[]][]): string {
   return frames
@@ -247,7 +190,6 @@ async function renderLesson(
   target: Target,
   browser: HeadlessBrowser,
 ): Promise<Finding[]> {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
   const { entry, props, timeline } = target;
   const findings: Finding[] = [];
@@ -255,14 +197,13 @@ async function renderLesson(
   try {
     let serveUrl: string;
     try {
-      serveUrl = await bundle({
+      const videoDir = realpathSync(videoPath(entry, ""));
+      serveUrl = await bundleLesson({
         entryPoint: ENTRY,
-        outDir: join(work, "bundle"),
-        rootDir: ROOT,
-        publicDir: join(work, "public"),
-        enableCaching: false,
-        onProgress: () => {},
-        webpackOverride: (config) => overrideWebpack(config, target),
+        videoDir,
+        lessonId: entry.id,
+        aliases: { [LESSON_MODULE]: join(videoDir, "index.tsx") },
+        workDir: work,
       });
     } catch (e) {
       return [
@@ -384,16 +325,10 @@ export async function checkRender({
   const { targets, findings } = readTargets(contentDir);
   if (targets.length === 0) return findings;
 
-  const { ensureBrowser, openBrowser } = await import("@remotion/renderer");
   let browser: HeadlessBrowser;
   try {
     // 画面なしの Chrome（Chrome Headless Shell）が無ければ、ダウンロードする。
-    await ensureBrowser({ logLevel: "error" });
-    browser = await openBrowser("chrome", {
-      chromeMode: "headless-shell",
-      chromiumOptions: { gl: "swangle" },
-      logLevel: "error",
-    });
+    browser = await openRenderBrowser();
   } catch (e) {
     return [
       ...findings,

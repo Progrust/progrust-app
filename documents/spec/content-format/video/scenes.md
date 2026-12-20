@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "動画のシーンの書き方"
-description: "シーンを React（TSX）の部品として書くときの決まり（`index.tsx` の default export、現在のフレームだけから絵を決めること、レッスン専用の CSS で動画のデザインシステムの部品の見た目を上書きしないこと、画像と図の扱い）と、共通部品（`useCues()`・`useLesson()`・`LessonTitle`・`CodeBlock`・`Camera`）を定める。"
+description: "シーンを React（TSX）の部品として書くときの決まり（`index.tsx` の default export、現在のフレームだけから絵を決めること、レッスン専用の CSS で動画のデザインシステムの部品の見た目を上書きしないこと、画像と図の扱い）と、共通部品（`useCues()`・`useLesson()`・`LessonTitle`・`CodeBlock`・`Camera`）と、見た目の部品（`video/parts/{名前}.tsx` に置き、状態の番号 `state` を受け取ってその状態の画面を返す部品と、状態の数 `states`）の形を定める。"
 ---
 
 シーンは React（TSX）の部品として書く。使える要素と部品、動き、レイアウトは制限しない。守ることは、この節の決まりと [動画でのコードの表示](code-display.md)〜[動画のコードの禁止事項](prohibited-code.md) とする。
@@ -54,4 +54,31 @@ export const MoveScene = () => {
   const marked = frame >= at("m5", 0.5) ? 1 : 0;
   return <CodeBlock block="main" marks={[{ line: 3, text: "s1", progress: marked }]} />;
 };
+```
+
+**見た目の部品**
+
+シーンの見た目を、時間から切り離して、状態ごとに描く部品を、見た目の部品とする。シーンは、見た目の部品を import し、合図で状態を切り替え、状態の間の動きを足して使う。見た目の部品は、静止画を保存するツール（[教材の動画の静止画を保存するツール](../../content-guidelines/stills-tool.md)）で、音声が無くても状態ごとに画像にできる。
+
+- 置き場所は `video/parts/{名前}.tsx` とし、1 ファイルに 1 部品を置く。`{名前}` は部品の名前（例: `HeapView`）。
+- 部品は default export する。props の `state`（状態の番号。1 から始まる整数）を受け取り、その状態の画面を返す。
+- 状態の数は、同じファイルで `export const states = 3;` のように、1 以上の整数で書く。
+- 部品は、シーンと同じく、基準サイズ（1280×720）の画面全体を返す。いちばん外の要素は、動画のデザインシステムのステージ（`video-stage` のクラスの要素）にする。
+- 部品の中では、時間（`useCurrentFrame()`）と合図（`useCues()`）を使わない。絵は `state` と props だけから決める。`useLesson()`・`LessonTitle`・`CodeBlock` などの共通部品は使える。
+- 動きのために、`state` のほかの props を足してよい。足す props は省けるものにし、省いたときは、その状態の動き終わった画面にする。静止画を保存するツールは、`state` だけを渡す。
+
+```tsx
+// video/parts/HeapView.tsx（import は省略）
+// 状態 1: スタックだけ。状態 2: ヒープに値を置く。状態 3: 矢印でつなぐ。
+export const states = 3;
+
+export default function HeapView({ state }: { state: number }) {
+  return (
+    <div className="video-stage" data-layout="diagram">
+      <Stack />
+      {state >= 2 && <Heap />}
+      {state >= 3 && <Arrow />}
+    </div>
+  );
+}
 ```

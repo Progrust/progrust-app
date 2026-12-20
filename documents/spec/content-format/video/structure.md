@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "動画を構成するファイル"
-description: "`video/` に置くファイル（`script.json`・`index.tsx`・`voice/`・`durations.json`・`cue-reference.json`）とそれを書く人、Remotion の Player での描画、画面の比率とフレームレート、再生時のテーマと章の指定（祖先の要素の属性と `inputProps`）、Player の組み込みの操作を使わないこと、レッスン専用の CSS をそのレッスンの動画の中に閉じ込めることを定める。"
+description: "`video/` に置くファイル（`script.json`・`index.tsx`・見た目の部品の `parts/`・`voice/`・`durations.json`・`cue-reference.json`）とそれを書く人、Remotion の Player での描画、画面の比率とフレームレート、再生時のテーマと章の指定（祖先の要素の属性と `inputProps`）、Player の組み込みの操作を使わないこと、レッスン専用の CSS をそのレッスンの動画の中に閉じ込めることを定める。"
 ---
 
 1 レッスンの動画を、`video/` の次のファイルで表す。
@@ -10,10 +10,12 @@ description: "`video/` に置くファイル（`script.json`・`index.tsx`・`vo
 |---|---|---|
 | `script.json` | 台本（[動画の台本（script.json）](script-json.md)） | 作者 |
 | `index.tsx` | 動画の入口（[動画のシーンの書き方](scenes.md)） | 作者 |
+| `parts/{名前}.tsx` | 見た目の部品（[動画のシーンの書き方](scenes.md)「見た目の部品」） | 作者 |
 | そのほかの `.tsx`・`.ts`・`.css` | シーンと、このレッスン専用の部品（[動画のシーンの書き方](scenes.md)） | 作者 |
 | `voice/{文の ID}.m4a` | 音声（[動画の音声](voice.md)） | 音声を作るツール |
 | `durations.json` | 音声の長さ（[動画の音声](voice.md)） | 音声を作るツール |
 | `cue-reference.json` | 合図を合わせたときの音声の長さ（[動画のタイムラインと合図](timeline-and-cues.md)） | 音声を作るツール |
+| `timing.json` | 言葉の位置（[動画の音声](voice.md)）。教材を作るためのもので、アプリは読まない | 音声を作るツール |
 
 - 動画は、動画ファイルに書き出さない。アプリが Remotion の Player（`@remotion/player`）で描画する。
 - 画面は 16:9、30fps とする。作者は 1280×720 の基準サイズで内容を作り、アプリが表示領域に合わせて拡大・縮小する。

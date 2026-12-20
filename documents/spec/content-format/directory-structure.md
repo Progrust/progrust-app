@@ -22,10 +22,12 @@ content/
         ├── video/                  # 動画（spec/content-format/video/index.md）。章末復習レッスンにはない
         │   ├── script.json         # 台本（spec/content-format/video/script-json.md）
         │   ├── index.tsx           # 動画の入口（spec/content-format/video/scenes.md）
+        │   ├── parts/              # 見た目の部品（spec/content-format/video/scenes.md「見た目の部品」）
         │   ├── …                   # シーンとレッスン専用の部品（.tsx / .ts / .css）
         │   ├── voice/              # 音声。1 文 1 ファイル（spec/content-format/video/voice.md）
         │   ├── durations.json      # 音声の長さ（spec/content-format/video/voice.md）
-        │   └── cue-reference.json  # 合図を合わせたときの音声の長さ（spec/content-format/video/timeline-and-cues.md）
+        │   ├── cue-reference.json  # 合図を合わせたときの音声の長さ（spec/content-format/video/timeline-and-cues.md）
+        │   └── timing.json         # 言葉の位置（spec/content-format/video/voice.md）
         ├── assets/                 # このレッスン専用の画像
         └── exercise/               # 演習（spec/content-format/exercise.md）。動画のみのレッスンにはない
             ├── problem.md

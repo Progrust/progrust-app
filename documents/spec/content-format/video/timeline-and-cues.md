@@ -27,6 +27,7 @@ description: "台本と `durations.json` からシーンと文の開始位置を
 - `at` の正の秒は、`cue-reference.json` に記録した長さの音声での位置として書く。アプリは、その秒に、いまの音声の長さとの比（`durations.json` の `seconds` ÷ `cue-reference.json` の長さ）を掛けて位置を決める。
 - `at` の負の秒と `endOf` の秒には、比を掛けない。
 - `cue-reference.json` にない文では、比を 1 とする。
+- 合図を言葉の位置に合わせるときは、音声を作るツールの、言葉の位置を聞く指定（[動画の音声](voice.md)「言葉の位置を聞く指定」）で秒を調べられる。出す秒は、`at` の正の秒にそのまま書ける値（`cue-reference.json` の長さの音声での位置）である。
 
 **合図を合わせたときの音声の長さ（`cue-reference.json`）**
 
