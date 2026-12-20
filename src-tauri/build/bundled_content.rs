@@ -31,6 +31,41 @@ pub const TEMPLATES_STAGING_DIR: &str = "gen/bundled/templates/";
 /// `bundle.resources` のキーと同じ。
 pub const GENERATION_RULES_STAGING_DIR: &str = "gen/bundled/generation-rules/";
 
+/// Tauri のビルドの処理（`tauri_build::build()`）が、開発時の起動のために、写したディレクトリを
+/// 実行ファイルの隣に写すときの、ディレクトリの名前。`tauri.conf.json` の `bundle.resources` の値と同じ。
+pub const COPIED_RESOURCE_DIRS: [&str; 5] = [
+    "content",
+    "runner",
+    "prompts",
+    "templates",
+    "generation-rules",
+];
+
+/// ビルドスクリプトの `OUT_DIR` から、実行ファイルを置くディレクトリ（`target/debug` など）を求める。
+/// Tauri のビルドの処理と同じく、`OUT_DIR`（`{実行ファイルを置くディレクトリ}/build/…/out`）を上にたどり、
+/// `build` という名前のディレクトリの親を返す。
+pub fn profile_dir_from_out_dir(out_dir: &Path) -> Option<&Path> {
+    out_dir
+        .ancestors()
+        .find(|path| path.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
+}
+
+/// 前のビルドで、Tauri のビルドの処理が実行ファイルの隣（`profile_dir`）に写したもの（[`COPIED_RESOURCE_DIRS`]）を消す。
+///
+/// Tauri のビルドの処理は、写したディレクトリのファイルを上書きして写すだけで、写したディレクトリから消えたファイルを
+/// 実行ファイルの隣から消さない。そのままでは、リポジトリから消したレッスンが、開発時の起動のアプリに残る。
+/// そこで、Tauri のビルドの処理の前に消し、写し直させる。無いディレクトリは飛ばす。
+pub fn remove_copied_resources(profile_dir: &Path) -> io::Result<()> {
+    for name in COPIED_RESOURCE_DIRS {
+        match fs::remove_dir_all(profile_dir.join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// `runner/` から同梱するファイル。
 pub const RUNNER_FILES: [&str; 2] = ["allowed-crates.toml", "Cargo.lock"];
 

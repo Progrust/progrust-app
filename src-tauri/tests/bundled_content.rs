@@ -186,6 +186,78 @@ fn bundle_resources_point_to_staging_dir() {
     );
 }
 
+/// 実行ファイルの隣に写されるディレクトリの名前（[`bundled_content::COPIED_RESOURCE_DIRS`]）は、
+/// `bundle.resources` の値と同じである。
+#[test]
+fn copied_resource_dirs_match_bundle_resources() {
+    let conf = tauri_conf();
+    let values: BTreeSet<String> = conf["bundle"]["resources"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|value| value.as_str().unwrap().trim_end_matches('/').to_string())
+        .collect();
+    assert_eq!(values, strings(&bundled_content::COPIED_RESOURCE_DIRS));
+}
+
+/// `OUT_DIR` から、実行ファイルを置くディレクトリを求める（stable の cargo の形と、新しい nightly の cargo の形）。
+#[test]
+fn profile_dir_is_found_from_out_dir() {
+    for out_dir in [
+        "/app/src-tauri/target/debug/build/progrust-63ba68eead531e35/out",
+        "/app/src-tauri/target/debug/build/progrust/63ba68eead531e35/out",
+    ] {
+        assert_eq!(
+            bundled_content::profile_dir_from_out_dir(Path::new(out_dir)),
+            Some(Path::new("/app/src-tauri/target/debug")),
+            "{out_dir}"
+        );
+    }
+    assert_eq!(
+        bundled_content::profile_dir_from_out_dir(Path::new("/app/out")),
+        None
+    );
+}
+
+/// 前のビルドで実行ファイルの隣に写したディレクトリを消し、実行ファイルなど、ほかのものは残す。
+/// 無いディレクトリがあっても失敗しない。
+#[test]
+fn removes_resources_copied_by_previous_build() {
+    let temp = tempfile::tempdir().unwrap();
+    let profile_dir = temp.path();
+    write_files(
+        profile_dir,
+        &[
+            "progrust",
+            "build/progrust-1234/out/file",
+            "content/chapters.json",
+            "content/lessons/old-lesson/lesson.json",
+            "runner/Cargo.lock",
+            "prompts/record.md",
+            "templates/record.md",
+        ],
+    );
+
+    bundled_content::remove_copied_resources(profile_dir).unwrap();
+
+    assert_eq!(
+        list_files(profile_dir),
+        strings(&["progrust", "build/progrust-1234/out/file"])
+    );
+}
+
+/// 開発時の起動で実行ファイルの隣に写された教材は、写したディレクトリの中身と同じである
+/// （リポジトリから消したレッスンが残らない）。
+#[test]
+fn content_copied_next_to_executable_matches_staging_dir() {
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let profile_dir = Path::new(env!("CARGO_BIN_EXE_progrust")).parent().unwrap();
+    assert_eq!(
+        list_files(&profile_dir.join("content")),
+        list_files(&manifest_dir.join(bundled_content::STAGING_DIR))
+    );
+}
+
 /// ビルドスクリプトが、リポジトリの `content/` から写したものと、写したディレクトリの中身が同じである。
 #[test]
 fn staging_dir_matches_repository_content() {
