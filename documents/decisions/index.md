@@ -131,10 +131,12 @@
 * [ADR 0344](0344-keep-lesson-design-notes.md) - レッスンごとに、台本や動画のコード・JSON に入らない意図を短い設計メモ（`content/lessons/{lesson_id}/design.md`）に残してレッスンの完成後も保ち、動画の計画（プラン）は全部は残さない
 * [ADR 0347](0347-how-to-choose-lesson-search-tags.md) - レッスンの検索ワード（`tags`）には、主に扱う語・コードに出る名前・英語の呼び名・初めて説明するエラーのコードを、3〜8 語を目安に大事な順に書き、タイトルにある語・多くのレッスンに当てはまる語・予告するだけの語・1 文字の記号・表記の違いだけの語を書かない
 * [ADR 0348](0348-use-actual-program-output-in-rust-videos.md) - Rust のレッスンの動画に載せるプログラムの実行結果も、コンパイラの出力と同じく、実際に実行して得た出力を使い、行を省くことだけを認める
-* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする
+* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする（ADR 0359 でシーンの最後の文の終わりとして撮るフレームを変えた）
 * [ADR 0353](0353-run-content-code-with-app-runner.md) - 教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける
 * [ADR 0354](0354-print-lesson-context-with-separate-command.md) - 教材を作る AI のために、作るレッスンの前提（学習順での位置、使ってよい範囲、後で学ぶこと、前のレッスンの設計メモ、ディレクトリの状態）を、文書から手で組み立てさせず、教材チェックツールに入れない別のコマンド `npm run content:context` で Markdown にして出す
 * [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
+* [ADR 0358](0358-lock-content-check-judge-workspace.md) - 教材チェックツールの判定だけを行うプログラム `progrust-judge` が、判定の作業領域（`src-tauri/target/content-check/`）のロックのファイル `content-check.lock` を取ってから判定し、ほかが持っているときは外れるまで待つようにして、教材チェックツールを並べて実行しても判定の作業領域を取り合わないようにする
+* [ADR 0359](0359-take-scene-last-still-before-scene-fade.md) - 教材の動画の静止画を保存するツールが撮る、シーンの最後の文の終わりを、シーンの最後のフレームから、シーンの出入りのフェードが始まる 1 つ前のフレームに変え、各シーンの最後の画像とダークの画像が白紙にならないようにする
 
 # コード実行・判定
 

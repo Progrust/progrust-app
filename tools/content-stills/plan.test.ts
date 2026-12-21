@@ -156,9 +156,9 @@ const cueReference: CueReference = { c2: 1 };
 const timeline = computeTimeline(script, durations, cueReference);
 
 describe("撮るフレーム", () => {
-  it("文の終わりは、次の文の開始の 1 つ前。シーンの最後の文は、シーンの最後のフレーム", () => {
-    expect(sentenceEndFrames(timeline.scenes[0])).toEqual([77]);
-    expect(sentenceEndFrames(timeline.scenes[1])).toEqual([70, 151]);
+  it("文の終わりは、次の文の開始の 1 つ前。シーンの最後の文は、シーンの出入りのフェード（10 フレーム）が始まる 1 つ前", () => {
+    expect(sentenceEndFrames(timeline.scenes[0])).toEqual([67]);
+    expect(sentenceEndFrames(timeline.scenes[1])).toEqual([70, 141]);
   });
 
   it("音声も間も 0 の文の終わりは、その文の開始より前にしない", () => {
@@ -173,7 +173,7 @@ describe("撮るフレーム", () => {
       { a: { seconds: 0, say: "", voice }, b: { seconds: 1, say: "", voice } },
       {},
     );
-    expect(sentenceEndFrames(zero.scenes[0])).toEqual([0, 29]);
+    expect(sentenceEndFrames(zero.scenes[0])).toEqual([0, 19]);
   });
 });
 
@@ -182,11 +182,11 @@ describe("レッスンの全シーン", () => {
     expect(
       lessonShots(timeline).map((s) => [s.file, s.sceneId, s.frame, s.theme]),
     ).toEqual([
-      ["01-title-t1-light.png", "title", 77, "light"],
-      ["01-title-t1-dark.png", "title", 77, "dark"],
+      ["01-title-t1-light.png", "title", 67, "light"],
+      ["01-title-t1-dark.png", "title", 67, "dark"],
       ["02-code-c1-light.png", "code", 70, "light"],
-      ["02-code-c2-light.png", "code", 151, "light"],
-      ["02-code-c2-dark.png", "code", 151, "dark"],
+      ["02-code-c2-light.png", "code", 141, "light"],
+      ["02-code-c2-dark.png", "code", 141, "dark"],
     ]);
   });
 

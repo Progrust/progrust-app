@@ -409,22 +409,32 @@ fn language_name(language: Language) -> &'static str {
     }
 }
 
-/// 作業領域のロック。持っている間、ほかの `progrust-run` は同じ作業領域を使わずに待つ。落とすと外れる。
+/// 作業領域のロック。持っている間、同じロックのファイルを取るほかのプログラム（`progrust-run` どうし、
+/// `progrust-judge` どうし）は、同じ作業領域を使わずに待つ。落とすと外れる。
 pub struct WorkspaceLock {
     _file: File,
 }
 
-/// 作業領域 `root` を作り、ロックのファイルを取る。ほかが持っているときは、標準エラー出力に知らせてから、外れるまで待つ。
+/// 作業領域 `root` を作り、`progrust-run` のロックのファイル（[`LOCK_FILE`]）を取る。ほかが持っているときは、
+/// 標準エラー出力に知らせてから、外れるまで待つ。
 pub fn lock_workspace(root: &Path) -> Result<WorkspaceLock, ContentRunError> {
-    let tool = |what: &str, error: std::io::Error| {
-        ContentRunError::Tool(format!("{what}: {}: {error}", root.display()))
-    };
+    lock_workspace_file(root, LOCK_FILE, "content:run").map_err(ContentRunError::Tool)
+}
+
+/// 作業領域 `root` を作り、その中のロックのファイル `file_name` を取る。ほかが持っているときは、標準エラー出力に
+/// 「ほかの {holder} が作業領域を使っている」ことを知らせてから、外れるまで待つ。失敗したときは、その説明を返す。
+pub fn lock_workspace_file(
+    root: &Path,
+    file_name: &str,
+    holder: &str,
+) -> Result<WorkspaceLock, String> {
+    let tool = |what: &str, error: std::io::Error| format!("{what}: {}: {error}", root.display());
     std::fs::create_dir_all(root).map_err(|error| tool("作業領域を作れません", error))?;
     let file = File::options()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(root.join(LOCK_FILE))
+        .open(root.join(file_name))
         .map_err(|error| tool("作業領域のロックのファイルを開けません", error))?;
     let fd = file.as_raw_fd();
     // SAFETY: `fd` は、この関数が持つ開いたファイルのもの。flock はファイル記述子を読むだけで、メモリに触れない。
@@ -433,7 +443,7 @@ pub fn lock_workspace(root: &Path) -> Result<WorkspaceLock, ContentRunError> {
         if error.raw_os_error() != Some(libc::EWOULDBLOCK) {
             return Err(tool("作業領域のロックを取れません", error));
         }
-        eprintln!("ほかの content:run が作業領域を使っているので、終わるのを待ちます。");
+        eprintln!("ほかの {holder} が作業領域を使っているので、終わるのを待ちます。");
         // SAFETY: 上と同じ。
         if unsafe { libc::flock(fd, libc::LOCK_EX) } != 0 {
             return Err(tool(

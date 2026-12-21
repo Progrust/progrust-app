@@ -38,6 +38,7 @@ description: "`tools/` の教材チェックツールで検証するチェック
 - `progrust-judge` は、レッスンの言語を、`--lesson` のディレクトリの 2 つ上を教材のディレクトリとして、その `chapters.json` の、レッスンが属する章の `language` から決める（[章とレッスンの並びの形式（chapters.json）](../content-format/chapters-json.md)）。
 - `progrust-judge` は、C のレッスンを判定するときだけ、`clang` を探す。探す順は、アプリの検出（[C のツール（clang）への依存](../architecture/c-toolchain.md)「検出」）から、設定で指定したパスを除いたもの（`PATH` の各ディレクトリ → `/usr/bin`）とする。アプリの設定（`settings.json`）は読まない。
 - 判定の作業領域は、アプリの学習者データ（`{app_data_dir}`）ではなく、`src-tauri/target/` の下の教材チェックツール専用のディレクトリ（`src-tauri/target/content-check/`）にする。ビルド先の分け方（`target/`・`target-std/`）は、アプリの作業領域（[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md)「作業領域」）と同じにする。
+- 同じ判定の作業領域で、判定を同時に 2 つ動かさない。`progrust-judge` は、作業領域の直下の `content-check.lock` のロックを取ってから判定し、ほかが持っているときは、標準エラー出力にその旨を書き、外れるまで待つ。作業領域を作れないときは、ロックを取らずに判定に進み、その検査のエラーにする。
 - 判定は、学習者の提出（[コードの提出（submit）](../exercise-runner/submit.md)）と同じ手順・制限値で行う。判定結果の `status` が `passed` なら「模範解答」は通り、「初期コード」はエラーになる。
 - C のレッスンの判定結果の JSON は、同じ形に加えて、`memory_error` のテストケースの `detail`（`kind`・`location`・`report`）を含む。「模範解答」のエラーには、`memory_error` のテストケースの `kind` と `location` を入れる。
 - 判定結果の JSON は、提出の判定結果（[コードの提出（submit）](../exercise-runner/submit.md)「判定結果」）の `status`・`passed`・`total`・`cases` に、ビルドの出力（ANSI エスケープを除いたもの）の `build_output` を足したものとする。「模範解答」のエラーには、判定結果の要約（`status`、通過数、失敗したテストケース、最初に失敗したテストケースの `detail`）と、`compile_error` ではビルドの出力の先頭を入れる。

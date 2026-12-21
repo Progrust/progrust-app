@@ -388,3 +388,27 @@ fn the_workspace_lock_waits_for_the_other_holder() {
     receiver.recv_timeout(Duration::from_secs(10)).unwrap();
     waiter.join().unwrap().unwrap();
 }
+
+/// ロックのファイルの名前が違えば、同じ作業領域でも待たない。同じ名前なら、外れるまで待つ。
+#[test]
+fn workspace_locks_with_other_file_names_do_not_wait() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("w");
+    let held = lock_workspace_file(&root, "a.lock", "a").unwrap();
+    let other = lock_workspace_file(&root, "b.lock", "b").unwrap();
+    assert!(root.join("a.lock").is_file() && root.join("b.lock").is_file());
+    let (sender, receiver) = mpsc::channel();
+    let waiter = {
+        let root = root.clone();
+        std::thread::spawn(move || {
+            let lock = lock_workspace_file(&root, "a.lock", "a");
+            sender.send(()).unwrap();
+            lock.map(drop)
+        })
+    };
+    assert!(receiver.recv_timeout(Duration::from_millis(300)).is_err());
+    drop(held);
+    receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+    waiter.join().unwrap().unwrap();
+    drop(other);
+}
