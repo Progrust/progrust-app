@@ -1,0 +1,31 @@
+{
+  "id": "c01-03",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "変数と整数型",
+  "summary": "C の変数を型を付けて宣言し、整数型の大きさと表せる値の範囲、初期化しないと値が決まらないこと、const で書き換えを防ぐことを学ぶ",
+  "tags": [
+    "int",
+    "sizeof",
+    "型の大きさ",
+    "const",
+    "初期化",
+    "符号なし整数",
+    "unsigned",
+    "long",
+    "char"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 20,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

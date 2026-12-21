@@ -1,0 +1,95 @@
+/* c01-03 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードと、その右・下のブロックを、決めた位置に置く（後から出るものがあっても、ほかが動かないように）。
+   左端 72、内容の上端 149（見出し 1 行）。コードの列は幅 480、右の列は間 32 を空けて幅 500。 */
+.pos-code {
+  position: absolute;
+  left: 72px;
+  top: 149px;
+  width: 480px;
+}
+
+.pos-right {
+  position: absolute;
+  left: 584px;
+  top: 149px;
+  width: 500px;
+}
+
+/* 1.12 倍に寄せる画面の右の列（右端を、下の段の幅 1063 の右端 1135 にそろえる）。 */
+.pos-right.wide {
+  width: 551px;
+}
+
+/* size: 7〜9 行目（35 字）が入るように、コードの列を幅 516（1 行 35 字）に広げ、右の列をその分右へずらす。 */
+.pos-code.size-code {
+  width: 516px;
+}
+
+.pos-right.size-right {
+  left: 620px;
+}
+
+/* 右の列の中で、上から積む（間 24）。 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* コード 7 行（ラベルあり。高さ 295）の下 */
+.pos-below7 {
+  position: absolute;
+  left: 72px;
+  top: 468px;
+}
+
+/* コード 8 行（ラベルあり。高さ 327）の下 */
+.pos-below8 {
+  position: absolute;
+  left: 72px;
+  top: 500px;
+}
+
+/* 1.12 倍に寄せた画面の内容の幅 */
+.w-wide {
+  width: 1063px;
+}
+
+/* range: 表の行や列を後から出しても列の幅が変わらないように、見出しのセルに列の幅を決めておく。 */
+.range-table {
+  table-layout: fixed;
+}
+
+.range-table .col-type {
+  box-sizing: border-box;
+  width: 160px;
+}
+
+.range-table .col-size {
+  box-sizing: border-box;
+  width: 120px;
+}
+
+/* long の範囲（42 字）が 1 行に入る幅 */
+.range-table .col-range {
+  box-sizing: border-box;
+  width: 600px;
+}
+
+/* 「（この環境）」（6 字）が 1 行に入る幅 */
+.range-table .col-sign {
+  box-sizing: border-box;
+  width: 140px;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
+
+/* 同じ位置で入れ替える callout（SwapCallout）: どれも列の幅いっぱいにして、入れ替えても箱の右端が動かないようにする */
+.video-stage .swap-callout > .callout {
+  width: 100%;
+}
