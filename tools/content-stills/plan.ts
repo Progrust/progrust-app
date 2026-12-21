@@ -1,6 +1,7 @@
 // 教材の動画の静止画を保存するツール（documents/spec/content-guidelines/stills-tool.md）の、描画しない部分。
 // 引数の解析、撮るフレームの選び方、ファイル名を決める。
 import { basename, extname } from "node:path";
+import { FRAMES } from "../../src/video/motion.ts";
 import {
   createCues,
   type SceneTiming,
@@ -149,19 +150,23 @@ function sceneNumber(index: number): string {
   return String(index + 1).padStart(2, "0");
 }
 
-// 文の終わりのフレーム。次の文の開始の 1 つ前。シーンの最後の文は、シーンの最後のフレーム。
+// 文の終わりのフレーム。次の文の開始の 1 つ前。シーンの最後の文は、シーンの出入りのフェード
+// （FRAMES.sceneFade）が始まる 1 つ前。シーンの最後のフレームは、フェードでほぼ透明になるため。
 // 音声の終わりちょうどでは、文で出てくる動きが途中のことがあるため。
 // 文の開始より前にはしない（音声も間も 0 の文）。
 export function sentenceEndFrames(scene: SceneTiming): number[] {
   return scene.sentences.map((sentence, i) => {
     const next = scene.sentences[i + 1];
-    const end = next === undefined ? scene.durationInFrames - 1 : next.from - 1;
+    const end =
+      next === undefined
+        ? scene.durationInFrames - FRAMES.sceneFade - 1
+        : next.from - 1;
     return Math.max(end, sentence.from, 0);
   });
 }
 
-// レッスンの全シーンの撮り方。themes を省くと、各文の終わりをライトで撮り、各シーンの最後
-// （最後の文の終わり）をダークでも撮る。themes を指定すると、各文の終わりをそのテーマで撮る。
+// レッスンの全シーンの撮り方。themes を省くと、各文の終わりをライトで撮り、各シーンの最後の文の
+// 終わりをダークでも撮る。themes を指定すると、各文の終わりをそのテーマで撮る。
 export function lessonShots(timeline: Timeline, themes?: Theme[]): SceneShot[] {
   return timeline.scenes.flatMap((scene, index) => {
     const ends = sentenceEndFrames(scene);

@@ -139,11 +139,11 @@ describe("シーンの描画のエラー", () => {
       );
       expect(result.errors).toHaveLength(8);
       expect(result.errors).toContain(
-        "レッスン broken のシーン unknown のフレーム 77（文 u1 の終わり、light）: 描画に失敗した: シーン unknown の合図が、台本にない文 zz を指している",
+        "レッスン broken のシーン unknown のフレーム 67（文 u1 の終わり、light）: 描画に失敗した: シーン unknown の合図が、台本にない文 zz を指している",
       );
       expect(result.errors).toContainEqual(
         expect.stringMatching(
-          /^レッスン broken のシーン image のフレーム 77（文 i1 の終わり、dark）: ブラウザの console のエラー: .*404/,
+          /^レッスン broken のシーン image のフレーム 67（文 i1 の終わり、dark）: ブラウザの console のエラー: .*404/,
         ),
       );
     },

@@ -6,6 +6,8 @@
 //!   判定結果を JSON で標準出力に書く。Tauri の実行時を使わない。
 //! - 作業領域は、既定では `src-tauri/target/content-check/`（[`DEFAULT_WORKSPACE`]）にする。アプリの学習者データは
 //!   読み書きしない。同梱の許可クレートの定義は、リポジトリの `runner/` を使う。
+//! - 同じ作業領域で、判定を同時に 2 つ動かさない。判定の前に、作業領域のロックのファイル（[`LOCK_FILE`]）を取り、
+//!   ほかが持っているときは、標準エラー出力に知らせてから、外れるまで待つ（[`lock_for_judging`]）。
 //! - 許可クレートを使う演習（`dependencies` が空でない演習）は、判定の前に、作業領域で初回準備の「実行する条件」を
 //!   判定し、当てはまれば初回準備をする（[`prepare_crates`]。ADR 0242）。初回準備では、`target-validate/` への複製
 //!   （手順の 4）をしない。初回準備に失敗したら、判定せずに失敗する。
@@ -43,6 +45,7 @@ use serde::Serialize;
 use super::RunnerDir;
 use super::build::BUILD_TIME_LIMIT;
 use super::c_judge::{CJudgeRequest, CJudged, judge_c_submission};
+use super::content_run::{WorkspaceLock, lock_workspace_file};
 use super::judge::CaseLimits;
 use super::preparation::{PreparationOutcome, PreparationSpec, prepare};
 use super::prepared::{LOST_CRATES_ERROR, PreparedStatus, mark_prepared_failed};
@@ -60,6 +63,9 @@ use crate::content::{
 };
 use crate::environment::ClangSearch;
 use crate::environment::preparation::{Judgment, judge};
+
+/// 判定の作業領域のロックのファイルの名前（作業領域の直下）。
+pub const LOCK_FILE: &str = "content-check.lock";
 
 /// 既定の作業領域。`src-tauri/target/` の下の、教材チェックツール専用のディレクトリ。
 pub const DEFAULT_WORKSPACE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/target/content-check");
@@ -137,6 +143,8 @@ pub enum LessonJudgeError {
     Content(ContentError),
     /// 判定の途中で、アプリの側の失敗が起きた。
     Judge(CommandError),
+    /// 判定の作業領域のロックを取れなかった。値は失敗の内容。
+    Lock(String),
 }
 
 impl fmt::Display for LessonJudgeError {
@@ -173,11 +181,26 @@ impl fmt::Display for LessonJudgeError {
                 }
                 Ok(())
             }
+            Self::Lock(error) => write!(f, "判定の作業領域のロックを取れない: {error}"),
         }
     }
 }
 
 impl std::error::Error for LessonJudgeError {}
+
+/// 判定の作業領域のロックを取る。判定が作業領域を使い始める直前に呼ぶ（判定しないレッスンでは、作業領域を作らない）。
+/// 作業領域を作れないときは、ロックを取らずに進む。ほかの判定も同じ作業領域を使えないので取り合いにならず、判定の側が、
+/// 何ができなかったか（初回準備の失敗など）をエラーにする。
+fn lock_for_judging(
+    options: &LessonJudgeOptions,
+) -> Result<Option<WorkspaceLock>, LessonJudgeError> {
+    let root = options.workspace.root();
+    match lock_workspace_file(root, LOCK_FILE, "content:check の判定") {
+        Ok(lock) => Ok(Some(lock)),
+        Err(_) if !root.is_dir() => Ok(None),
+        Err(error) => Err(LessonJudgeError::Lock(error)),
+    }
+}
 
 impl From<ContentError> for LessonJudgeError {
     fn from(error: ContentError) -> Self {
@@ -235,6 +258,7 @@ fn judge_c_lesson(options: &LessonJudgeOptions) -> Result<LessonJudgement, Lesso
         .clang
         .detect()
         .ok_or(LessonJudgeError::ClangUnavailable)?;
+    let _lock = lock_for_judging(options)?;
     let request = CJudgeRequest {
         workspace: &options.workspace,
         clang: &clang.path,
@@ -285,6 +309,7 @@ fn judge_rust_lesson(options: &LessonJudgeOptions) -> Result<LessonJudgement, Le
         build_time: BUILD_TIME_LIMIT,
         case_limits: CaseLimits::default(),
     };
+    let _lock = lock_for_judging(options)?;
     if !dependencies.is_empty() {
         prepare_crates(options)?;
     }
@@ -343,7 +368,8 @@ fn prepare_crates(options: &LessonJudgeOptions) -> Result<(), LessonJudgeError> 
         cargo: options.cargo.clone(),
         rustc: options.rustc.clone(),
         copy_validate_target: false,
-        // 判定のプログラムは 1 つずつ動き、作業領域でほかのビルドが動いていないので、古いビルド結果を消してよい。
+        // 判定のプログラムは作業領域のロックを持って 1 つずつ動き、作業領域でほかのビルドが動いていないので、古いビルド結果を
+        // 消してよい。
         remove_stale_target: true,
     };
     // 止める操作は無い（判定のプログラムは、初回準備が終わるまで待つ）。

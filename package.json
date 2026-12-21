@@ -28,6 +28,8 @@
     "content:run": "node tools/content-run/main.ts",
     "content:context": "node tools/content-context/main.ts",
     "content:new": "node tools/content-new/main.ts",
+    "content:make": "node tools/content-make/main.ts",
+    "content:make:verify": "node tools/content-make/verify.ts",
     "runner:lock": "node tools/runner-lock/main.ts"
   },
   "dependencies": {
