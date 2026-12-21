@@ -1,0 +1,30 @@
+{
+  "id": "c01-02",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "はじめての C",
+  "summary": "C のプログラムの形と printf での出力を知り、コンパイルしてから実行する流れと、コンパイルエラー・警告・実行時エラーの違いを学ぶ",
+  "tags": [
+    "printf",
+    "main",
+    "コンパイルエラー",
+    "警告",
+    "実行時エラー",
+    "終了コード",
+    "#include",
+    "stdio.h"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 20,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

@@ -1,0 +1,121 @@
+/* c01-02 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードと、その右・下のブロックを、決めた位置に置く（後から出るものがあっても、ほかが動かないように）。
+   左端 72、内容の上端 149（見出し 1 行）。コードの列は幅 480、右の列は間 32 を空けて幅 500。
+   下の段は、コードの下に 24 を空ける。 */
+.pos-code {
+  position: absolute;
+  left: 72px;
+  top: 149px;
+  width: 480px;
+}
+
+.pos-right {
+  position: absolute;
+  left: 584px;
+  top: 149px;
+  width: 500px;
+}
+
+/* 右の列の中で、上から積む（間 24）。 */
+.pos-right.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+/* コード 6 行（ラベルあり。高さ 263）の下 */
+.pos-below6 {
+  position: absolute;
+  left: 72px;
+  top: 436px;
+}
+
+/* コード 4 行（ラベルあり。高さ 199）の下 */
+.pos-below4 {
+  position: absolute;
+  left: 72px;
+  top: 372px;
+}
+
+.w-code {
+  width: 480px;
+}
+
+.w-full {
+  width: 1012px;
+}
+
+.w-right {
+  width: 500px;
+}
+
+/* newline: 寄せるために 2 列を詰める（README「寄せるために配置を詰める」の列 500・間 40） */
+.newline-stage[data-layout="two-column"] {
+  grid-template-columns: 500px 500px;
+  grid-template-rows: auto 1fr;
+  column-gap: 40px;
+  justify-content: start;
+}
+
+/* 表: 行やセルを後から出しても列の幅が変わらないように、見出しのセルに列の幅を決めておく。 */
+.parts-table .col-what {
+  box-sizing: border-box;
+  width: 230px;
+}
+
+.parts-table .col-role {
+  box-sizing: border-box;
+  width: 240px;
+}
+
+.statement-table .col-kind {
+  box-sizing: border-box;
+  width: 100px;
+}
+
+.statement-table .col-how {
+  box-sizing: border-box;
+  width: 158px;
+}
+
+.statement-table .col-meaning {
+  box-sizing: border-box;
+  width: 242px;
+}
+
+.compare-table .col-kind {
+  box-sizing: border-box;
+  width: 200px;
+}
+
+.compare-table .col-when {
+  box-sizing: border-box;
+  width: 200px;
+}
+
+.compare-table .col-exe {
+  box-sizing: border-box;
+  width: 160px;
+}
+
+.compare-table .col-run {
+  box-sizing: border-box;
+  width: 140px;
+}
+
+/* compile: 流れの図を、見出しの下に左寄せで置く */
+.flow-figure {
+  align-self: flex-start;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
+
+/* 同じ位置で入れ替える callout（SwapCallout）: どれも列の幅いっぱいにして、入れ替えても箱の右端が動かないようにする */
+.video-stage .swap-callout > .callout {
+  width: 100%;
+}
