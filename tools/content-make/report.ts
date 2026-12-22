@@ -1,25 +1,26 @@
 // レッスンを作るスクリプトの報告（report.md）。
 import {
   addUsage,
+  modelsOf,
   NO_USAGE,
   totalTokens,
   type Role,
   type Usage,
 } from "./claude.ts";
-import type { RunState } from "./make.ts";
-import type { Finding } from "./review.ts";
+import type { CallRecord, RunState } from "./make.ts";
+import type { Finding, PlanTarget, Target } from "./review.ts";
 
 // Issue #488 で測った、前の仕組み（ディレクターと 5 つの役割）で c01-01 を作ったときの値。
 export const BASELINE = { minutes: 224, tokens: 132_500_000 };
 
 const ROLE_NAMES: Record<Role, string> = {
   planner: "計画",
+  "plan-reviewer": "計画のレビュー",
   video: "動画作成",
   exercise: "演習問題作成",
-  reviewer: "レビュー",
 };
 
-const TARGET_NAMES: Record<Finding["target"], string> = {
+const TARGET_NAMES: Record<Target | PlanTarget, string> = {
   planner: "計画",
   video: "動画",
   exercise: "演習",
@@ -53,7 +54,18 @@ export function usageByRole(
   return byRole;
 }
 
-function findingLines(findings: Finding[]): string[] {
+// 呼び出しごとの行。計画と、できたレッスンのレビューは同じエージェントが行うので、作業ごとに分けて見られるようにする。
+function callLines(calls: CallRecord[]): string[] {
+  return calls.flatMap((call) =>
+    call.result
+      ? [
+          `| ${ROLE_NAMES[call.role]} | ${call.task} | ${minutes(call.result.durationMs)} | ${million(totalTokens(call.result.usage))} | ${million(call.result.usage.output)} | ${modelsOf(call.result.raw).join("、")} |`,
+        ]
+      : [],
+  );
+}
+
+function findingLines(findings: Finding<Target | PlanTarget>[]): string[] {
   if (findings.length === 0) return ["なし", ""];
   return [
     "| ID | 重さ | 宛先 | 場所 | 問題 |",
@@ -108,7 +120,17 @@ export function renderReport(state: RunState): string {
     "",
     "動画作成と演習問題作成は並列に動くので、動いた時間の合計は、かかった時間より長くなります。",
     "",
-    "## レビューの指摘",
+    "| 役割 | 作業 | 動いた時間（分） | トークン | うち出力 | 動いたモデル |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...callLines(state.calls),
+    "",
+    "## 計画のレビューの指摘",
+    "",
+    ...findingLines(state.planReview.findings),
+    "### 再レビューの上限を超えたので、直した結果を確かめていない重い指摘",
+    "",
+    ...findingLines(state.planReview.unconfirmed),
+    "## できたレッスンのレビューの指摘",
     "",
     ...findingLines(state.findings),
     "### 再レビューの上限を超えて残った重い指摘",
@@ -116,7 +138,11 @@ export function renderReport(state: RunState): string {
     ...findingLines(state.remaining),
     "### レッスンの外の指摘（Issue にするか直すかを決める）",
     "",
-    ...findingLines(state.findings.filter((f) => f.target === "outside")),
+    ...findingLines(
+      [...state.planReview.findings, ...state.findings].filter(
+        (f) => f.target === "outside",
+      ),
+    ),
     "## 各役割から返ったこと",
     "",
     ...state.works.flatMap((w) => [
@@ -131,11 +157,23 @@ export function renderReport(state: RunState): string {
       "",
       ...bullets(w.output.outside),
     ]),
-    ...state.reviews.flatMap((r) => [
-      `### レビュー（${r.task}）`,
+    ...state.planReview.reviews.flatMap((r) => [
+      `### 計画のレビュー（${r.task}）`,
       "",
       r.output.checked,
       "",
+      "確かめきれなかったこと:",
+      "",
+      ...bullets(r.output.unverified),
+    ]),
+    ...state.reviews.flatMap((r) => [
+      `### できたレッスンのレビュー（${r.task}）`,
+      "",
+      r.output.checked,
+      "",
+      "計画のエージェントが自分で直したこと:",
+      "",
+      ...bullets(r.output.edited),
       "確かめきれなかったこと:",
       "",
       ...bullets(r.output.unverified),

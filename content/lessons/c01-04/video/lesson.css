@@ -1,0 +1,125 @@
+/* c01-04 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72、内容の上端 149（見出し 1 行）。右の列は、右端を内容の右端 1135 にそろえる。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right {
+  position: absolute;
+  top: 149px;
+}
+
+.pos-code {
+  left: 72px;
+  width: 480px;
+}
+
+.pos-right {
+  left: 584px;
+  width: 551px;
+}
+
+/* divide: 7 行目が 1 行に入る幅 */
+.pos-code.divide-code {
+  width: 552px;
+}
+
+.pos-right.divide-right {
+  left: 656px;
+  width: 479px;
+}
+
+/* average: 7 行目の 41 字が入る幅 */
+.pos-code.average-code {
+  width: 588px;
+}
+
+.pos-right.average-right {
+  left: 692px;
+  width: 443px;
+}
+
+/* format: 7 行目の 35 字が入る幅 */
+.pos-code.format-code {
+  width: 516px;
+}
+
+.pos-right.format-right {
+  left: 620px;
+  width: 515px;
+}
+
+/* 右の列の中で、上から積む（間 24）。 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* コードの下に置く、内容の幅いっぱいの出力。mismatch はコード 5 行、overflow はコード 8 行の下。 */
+.pos-below5,
+.pos-below8 {
+  position: absolute;
+  left: 72px;
+  width: 1063px;
+}
+
+.pos-below5 {
+  top: 404px;
+}
+
+.pos-below8 {
+  top: 500px;
+}
+
+/* convert: 表の行や列を後から出しても列の幅が変わらないように、見出しのセルに列の幅を決めておく。
+   int の列は、太字の -1294967296 と右の列の値が詰まらないように、ほかより広くする（表は右の列の幅いっぱい）。 */
+.convert-table {
+  table-layout: fixed;
+  width: 551px;
+}
+
+.convert-table th {
+  box-sizing: border-box;
+  width: 170px;
+}
+
+.convert-table th:first-child {
+  width: 190px;
+}
+
+.convert-table th:nth-child(2) {
+  width: 191px;
+}
+
+/* format: 列の幅を固定する。 */
+.format-table {
+  table-layout: fixed;
+  width: 515px;
+}
+
+.format-table th {
+  box-sizing: border-box;
+}
+
+.format-table .col-spec {
+  width: 110px;
+}
+
+.format-table .col-value {
+  width: 225px;
+}
+
+.format-table .col-example {
+  width: 180px;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
+
+/* 右の列の callout は列の幅いっぱいにして、右端を上の出力や表にそろえる（入れ替えても箱の右端が動かない） */
+.video-stage .stack .callout {
+  width: 100%;
+}

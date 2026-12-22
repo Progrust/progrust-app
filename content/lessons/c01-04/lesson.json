@@ -1,0 +1,30 @@
+{
+  "id": "c01-04",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "演算と printf の書式",
+  "summary": "整数の除算と剰余、double、暗黙の型変換とキャストを学び、printf の書式を値の型に合わせることと、符号付き整数の計算があふれることを知る",
+  "tags": [
+    "除算",
+    "剰余",
+    "double",
+    "キャスト",
+    "暗黙の型変換",
+    "オーバーフロー",
+    "cast",
+    "%ld"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 25,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
