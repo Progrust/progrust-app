@@ -2,24 +2,41 @@
 
 // 作成のエージェント（計画・動画・演習）。
 export type Maker = "planner" | "video" | "exercise";
+// 指摘を直させるエージェント。計画のファイルは、レビューをする計画のエージェントが、レビューの中で自分で直す。
+export type Fixer = Exclude<Maker, "planner">;
 // 指摘の宛先。outside は、レッスンの外のファイル（documents/・tools/・ほかのレッスンなど）で、エージェントには直させない。
-export type Target = Maker | "outside";
+export type Target = Fixer | "outside";
 export type Severity = "high" | "low";
 
-export interface Finding {
+// 計画のレビューの指摘の宛先。動画と演習はまだ無いので、計画か、レッスンの外だけになる。
+export type PlanTarget = "planner" | "outside";
+
+export interface Finding<T = Target> {
   id: string;
   severity: Severity;
-  target: Target;
+  target: T;
   location: string;
   problem: string;
   evidence: string;
   suggestion: string;
 }
 
-export interface ReviewOutput {
-  findings: Finding[];
+interface Findings<T> {
+  findings: Finding<T>[];
   // 再レビューで、渡された指摘ごとの判定。最初のレビューでは空。
   resolved: { id: string; ok: boolean; note: string }[];
+}
+
+// 計画のレビューの結果。
+export interface PlanReviewOutput extends Findings<PlanTarget> {
+  checked: string;
+  unverified: string[];
+}
+
+// できたレッスンのレビューの結果。
+export interface ReviewOutput extends Findings<Target> {
+  // レビューの中で、計画のエージェントが自分で直した計画のファイルと、直した内容。
+  edited: string[];
   checked: string;
   unverified: string[];
 }
@@ -71,55 +88,70 @@ export const WORK_SCHEMA = {
   required: ["summary", "fixes", "unverified", "outside", "terms"],
 };
 
-export const REVIEW_SCHEMA = {
+function findingsSchema(targets: string[]): object {
+  return {
+    type: "array",
+    items: {
+      type: "object",
+      properties: {
+        id: text,
+        severity: { type: "string", enum: ["high", "low"] },
+        target: { type: "string", enum: targets },
+        location: text,
+        problem: text,
+        evidence: text,
+        suggestion: text,
+      },
+      required: [
+        "id",
+        "severity",
+        "target",
+        "location",
+        "problem",
+        "evidence",
+        "suggestion",
+      ],
+    },
+  };
+}
+
+const RESOLVED_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: { id: text, ok: { type: "boolean" }, note: text },
+    required: ["id", "ok", "note"],
+  },
+};
+
+export const PLAN_REVIEW_SCHEMA = {
   type: "object",
   properties: {
-    findings: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          id: text,
-          severity: { type: "string", enum: ["high", "low"] },
-          target: {
-            type: "string",
-            enum: ["planner", "video", "exercise", "outside"],
-          },
-          location: text,
-          problem: text,
-          evidence: text,
-          suggestion: text,
-        },
-        required: [
-          "id",
-          "severity",
-          "target",
-          "location",
-          "problem",
-          "evidence",
-          "suggestion",
-        ],
-      },
-    },
-    resolved: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { id: text, ok: { type: "boolean" }, note: text },
-        required: ["id", "ok", "note"],
-      },
-    },
+    findings: findingsSchema(["planner", "outside"]),
+    resolved: RESOLVED_SCHEMA,
     checked: text,
     unverified: texts,
   },
   required: ["findings", "resolved", "checked", "unverified"],
 };
 
+export const REVIEW_SCHEMA = {
+  type: "object",
+  properties: {
+    findings: findingsSchema(["video", "exercise", "outside"]),
+    resolved: RESOLVED_SCHEMA,
+    edited: texts,
+    checked: text,
+    unverified: texts,
+  },
+  required: ["findings", "resolved", "edited", "checked", "unverified"],
+};
+
 export type Routed = Record<Target, Finding[]>;
 
 // 指摘を宛先ごとに分ける。そのレッスンで動かしていないエージェント宛ての指摘は、直せないので outside に回す。
 export function route(findings: Finding[], active: Maker[]): Routed {
-  const routed: Routed = { planner: [], video: [], exercise: [], outside: [] };
+  const routed: Routed = { video: [], exercise: [], outside: [] };
   for (const finding of findings) {
     const target =
       finding.target !== "outside" && active.includes(finding.target)
@@ -132,14 +164,17 @@ export function route(findings: Finding[], active: Maker[]): Routed {
 
 // 再レビューに回す指摘: 重い指摘のうち、エージェントに直させたもの。
 export function forRereview(routed: Routed): Finding[] {
-  return (["planner", "video", "exercise"] as const)
-    .flatMap((maker) => routed[maker])
-    .filter((finding) => finding.severity === "high");
+  return [...routed.video, ...routed.exercise].filter(
+    (finding) => finding.severity === "high",
+  );
 }
 
 // 再レビューの結果から、まだ直っていない重い指摘を出す。直っていないと判定されたもの（判定の無いものを含む）と、
 // 新しく見つかった重い指摘。
-export function stillOpen(asked: Finding[], review: ReviewOutput): Finding[] {
+export function stillOpen<T>(
+  asked: Finding<T>[],
+  review: Findings<T>,
+): Finding<T>[] {
   const ok = new Set(review.resolved.filter((r) => r.ok).map((r) => r.id));
   const notes = new Map(review.resolved.map((r) => [r.id, r.note]));
   const remaining = asked

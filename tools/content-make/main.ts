@@ -1,5 +1,5 @@
 // `npm run content:make -- --lesson <レッスン ID>` の入口。
-// レッスンを、計画・動画作成・演習問題作成・レビューの 4 つのエージェントで作る（make.ts）。
+// レッスンを、計画（できたレッスンのレビューも行う）・計画のレビュー・動画作成・演習問題作成の 4 つのエージェントで作る（make.ts）。
 // 記録は src-tauri/target/lesson-plan/{ID}/run/ に書く（run.json・report.md・calls/）。
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -169,7 +169,7 @@ async function main(): Promise<void> {
   }
   console.log(`報告: ${join(runDir, "report.md")}`);
   if (state)
-    console.log(renderReport(state).split("## レビューの指摘")[0].trim());
+    console.log(renderReport(state).split("## 計画のレビューの指摘")[0].trim());
 }
 
 await main();

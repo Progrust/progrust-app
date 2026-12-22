@@ -2,12 +2,12 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-export type Role = "planner" | "video" | "exercise" | "reviewer";
+export type Role = "planner" | "plan-reviewer" | "video" | "exercise";
 
 interface RoleConfig {
   model: string;
   effort: string;
-  // ファイルを書き換えるか。書き換えない役割（レビュアー）は、作業用の場所にだけ書ける。
+  // ファイルを書き換えるか。書き換えない役割（計画のレビュー）は、確かめるコードを置く作業用の場所にだけ書ける。
   writes: boolean;
   tools: string[];
 }
@@ -28,11 +28,26 @@ const COMMON_TOOLS = [
   "Bash(git diff *)",
 ];
 
-// 役割ごとのモデル・エフォート・道具。計画・動画・演習は Opus、レビューは Fable で、エフォートはどれも high。
+// 役割ごとのモデル・エフォート・道具。計画（できたレッスンのレビューも行う）と計画のレビューは Opus 5.6、動画と演習は Sonnet 5.6 で、エフォートはどれも high。
+// 別名（opus・sonnet）は、Claude Code の版によって前のモデルを指すので、モデルの ID で書く。
 export const ROLES: Record<Role, RoleConfig> = {
-  planner: { model: "opus", effort: "high", writes: true, tools: [] },
+  planner: {
+    model: "claude-opus-5-6",
+    effort: "high",
+    writes: true,
+    tools: ["Bash(npm run content:stills *)", "Bash(npm run lint)"],
+  },
+  "plan-reviewer": {
+    model: "claude-opus-5-6",
+    effort: "high",
+    writes: false,
+    tools: [
+      "Write(src-tauri/target/lesson-plan/*/plan-review/**)",
+      "Edit(src-tauri/target/lesson-plan/*/plan-review/**)",
+    ],
+  },
   video: {
-    model: "opus",
+    model: "claude-sonnet-5-6",
     effort: "high",
     writes: true,
     tools: [
@@ -44,16 +59,11 @@ export const ROLES: Record<Role, RoleConfig> = {
       "Bash(npm run lint:css)",
     ],
   },
-  exercise: { model: "opus", effort: "high", writes: true, tools: [] },
-  reviewer: {
-    model: "fable",
+  exercise: {
+    model: "claude-sonnet-5-6",
     effort: "high",
-    writes: false,
-    tools: [
-      "Bash(npm run content:stills *)",
-      "Write(src-tauri/target/lesson-plan/**)",
-      "Edit(src-tauri/target/lesson-plan/**)",
-    ],
+    writes: true,
+    tools: [],
   },
 };
 
@@ -145,6 +155,13 @@ function numberAt(value: unknown, key: string): number {
   if (typeof value !== "object" || value === null) return 0;
   const found = (value as Record<string, unknown>)[key];
   return typeof found === "number" ? found : 0;
+}
+
+// 実際に動いたモデルの ID。続きの会話では、前の回に動いたモデルも含む。
+export function modelsOf(raw: unknown): string[] {
+  if (typeof raw !== "object" || raw === null) return [];
+  const usage = (raw as Record<string, unknown>).modelUsage;
+  return typeof usage === "object" && usage !== null ? Object.keys(usage) : [];
 }
 
 // `--output-format json` の結果を読む。

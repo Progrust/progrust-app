@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   claudeArgs,
+  modelsOf,
   parseResult,
   type AgentCall,
   type AgentResult,
@@ -20,19 +21,24 @@ import { renderReport } from "./report.ts";
 import {
   forRereview,
   mergeTerms,
+  PLAN_REVIEW_SCHEMA,
+  REVIEW_SCHEMA,
   route,
   stillOpen,
   type Finding,
+  type PlanReviewOutput,
+  type PlanTarget,
   type ReviewOutput,
+  type Target,
   type TermEntry,
   type WorkOutput,
 } from "./review.ts";
 
-function finding(
+function finding<T extends Target | PlanTarget>(
   id: string,
   severity: "high" | "low",
-  target: Finding["target"],
-): Finding {
+  target: T,
+): Finding<T> {
   return {
     id,
     severity,
@@ -59,14 +65,31 @@ function review(overrides: Partial<ReviewOutput> = {}): ReviewOutput {
   return {
     findings: [],
     resolved: [],
+    edited: [],
     checked: "",
     unverified: [],
     ...overrides,
   };
 }
 
-// エージェントの返事を、呼んだ順に決めておく環境。
-function fakeEnvironment(answers: Partial<Record<Role, unknown[]>>) {
+function planReview(
+  overrides: Partial<PlanReviewOutput> = {},
+): PlanReviewOutput {
+  return {
+    findings: [],
+    resolved: [],
+    checked: "",
+    unverified: [],
+    ...overrides,
+  };
+}
+
+// エージェントの返事を、呼んだ順に決めておく環境。計画のレビューは、決めなければ、指摘なしを 1 回返す。
+function fakeEnvironment(given: Partial<Record<Role, unknown[]>>) {
+  const answers: Partial<Record<Role, unknown[]>> = {
+    "plan-reviewer": [planReview()],
+    ...given,
+  };
   const calls: AgentCall[] = [];
   const terms: TermEntry[][] = [];
   let clock = 0;
@@ -156,10 +179,11 @@ describe("route", () => {
         finding("R1", "high", "video"),
         finding("R2", "low", "video"),
         finding("R3", "high", "outside"),
+        finding("R4", "high", "exercise"),
       ],
       ["planner", "video", "exercise"],
     );
-    expect(forRereview(routed).map((f) => f.id)).toEqual(["R1"]);
+    expect(forRereview(routed).map((f) => f.id)).toEqual(["R1", "R4"]);
   });
 });
 
@@ -204,12 +228,12 @@ describe("mergeTerms", () => {
 });
 
 describe("makeLesson", () => {
-  it("計画の後に動画と演習を作り、レビューの指摘を宛先に直させ、重い指摘だけを同じレビュアーが再レビューする", async () => {
+  it("計画の後に動画と演習を作り、レビューの指摘を宛先に直させ、重い指摘だけを再レビューする。レビューは計画のエージェントが、計画の会話の続きで行う", async () => {
     const { env, calls, terms } = fakeEnvironment({
-      planner: [work()],
       video: [work(), work({ fixes: [{ id: "R1", done: true, note: "" }] })],
       exercise: [work({ terms: [{ term: "標準出力", avoid: [] }] }), work()],
-      reviewer: [
+      planner: [
+        work(),
         review({
           findings: [
             finding("R1", "high", "video"),
@@ -223,22 +247,27 @@ describe("makeLesson", () => {
     const state = await makeLesson("c01-02", "lesson", env);
     expect(tasks(calls)).toEqual([
       "planner:作る",
+      "plan-reviewer:レビュー",
       "video:作る",
       "exercise:作る",
-      "reviewer:レビュー",
+      "planner:レビュー",
       "video:直す 1",
       "exercise:直す 1",
-      "reviewer:再レビュー 1",
+      "planner:再レビュー 1",
     ]);
-    // 再レビューは、同じレビュアーの会話の続きで、重い指摘だけを渡す。
-    const rereview = calls[6];
+    // レビューは、計画を作った会話の続きで、レビューの形の結果を返させる。
+    expect(calls[4].resume).toBe(true);
+    expect(calls[4].sessionId).toBe(calls[0].sessionId);
+    expect(calls[4].schema).toBe(REVIEW_SCHEMA);
+    // 再レビューも同じ会話の続きで、重い指摘だけを渡す。
+    const rereview = calls[7];
     expect(rereview.resume).toBe(true);
-    expect(rereview.sessionId).toBe(calls[3].sessionId);
+    expect(rereview.sessionId).toBe(calls[0].sessionId);
     expect(rereview.prompt).toContain("R1");
     expect(rereview.prompt).not.toContain('"R2"');
     // 直しは、作ったエージェントの会話の続きで頼む。
-    expect(calls[4].resume).toBe(true);
-    expect(calls[4].sessionId).toBe(calls[1].sessionId);
+    expect(calls[5].resume).toBe(true);
+    expect(calls[5].sessionId).toBe(calls[2].sessionId);
     expect(terms).toEqual([[{ term: "標準出力", avoid: [] }]]);
     expect(state.remaining).toEqual([]);
     expect(state.findings.map((f) => f.id).sort()).toEqual(["R1", "R2", "R3"]);
@@ -247,34 +276,50 @@ describe("makeLesson", () => {
 
   it("軽い指摘だけなら、直して、再レビューしない", async () => {
     const { env, calls } = fakeEnvironment({
-      planner: [work()],
+      planner: [work(), review({ findings: [finding("R1", "low", "video")] })],
       video: [work(), work()],
-      reviewer: [review({ findings: [finding("R1", "low", "video")] })],
     });
     await makeLesson("c01-01", "video_only", env);
     expect(tasks(calls)).toEqual([
       "planner:作る",
+      "plan-reviewer:レビュー",
       "video:作る",
-      "reviewer:レビュー",
+      "planner:レビュー",
       "video:直す 1",
     ]);
   });
 
-  it("計画を直したら、その内容を動画と演習のエージェントに伝える", async () => {
+  it("計画のエージェントがレビューの中で直したことを、指摘を直すエージェントに伝え、チェックをする", async () => {
     const { env, calls } = fakeEnvironment({
-      planner: [work(), work({ summary: "ねらいを変えた" })],
+      planner: [
+        work(),
+        review({
+          edited: ["script.json の m2 の text"],
+          findings: [finding("R1", "low", "video")],
+        }),
+      ],
       video: [work(), work()],
-      exercise: [work(), work()],
-      reviewer: [review({ findings: [finding("R1", "low", "planner")] })],
+      exercise: [work()],
     });
     await makeLesson("c01-02", "lesson", env);
-    expect(tasks(calls).slice(4)).toEqual([
-      "planner:直す 1",
-      "video:直す 1",
-      "exercise:直す 1",
+    expect(tasks(calls).slice(4)).toEqual(["planner:レビュー", "video:直す 1"]);
+    expect(calls[5].prompt).toContain("script.json の m2 の text");
+  });
+
+  it("指摘が無くても、計画のエージェントが自分で直したら、チェックをする", async () => {
+    const run = async (edited: string[]) => {
+      const { env } = fakeEnvironment({
+        planner: [work(), review({ edited })],
+        video: [work()],
+      });
+      const state = await makeLesson("c01-01", "video_only", env);
+      return [...new Set(state.checks.map((c) => c.when))];
+    };
+    expect(await run([])).toEqual(["作った後"]);
+    expect(await run(["design.md"])).toEqual([
+      "作った後",
+      "直した後（1 回目）",
     ]);
-    expect(calls[5].prompt).toContain("ねらいを変えた");
-    expect(calls[6].prompt).toContain("ねらいを変えた");
   });
 
   it("再レビューは 2 回までにし、残った重い指摘を報告に残す", async () => {
@@ -282,23 +327,26 @@ describe("makeLesson", () => {
       resolved: [{ id: "R1", ok: false, note: "まだ" }],
     });
     const { env, calls } = fakeEnvironment({
-      planner: [work()],
       video: [work(), work(), work()],
       exercise: [work()],
-      reviewer: [
+      planner: [
+        work(),
         review({ findings: [finding("R1", "high", "video")] }),
         stillWrong,
         stillWrong,
       ],
     });
     const state = await makeLesson("c01-02", "lesson", env);
-    expect(tasks(calls).slice(3)).toEqual([
-      "reviewer:レビュー",
+    expect(tasks(calls).slice(4)).toEqual([
+      "planner:レビュー",
       "video:直す 1",
-      "reviewer:再レビュー 1",
+      "planner:再レビュー 1",
       "video:直す 2",
-      "reviewer:再レビュー 2",
+      "planner:再レビュー 2",
     ]);
+    // 後に直す作業が無いことを、最後の再レビューだけに伝える。
+    expect(calls[6].prompt).not.toContain("最後の再レビュー");
+    expect(calls[8].prompt).toContain("最後の再レビュー");
     expect(state.remaining.map((f) => f.id)).toEqual(["R1"]);
     expect(renderReport(state)).toContain("| R1 | 重い | 動画 |");
   });
@@ -320,15 +368,15 @@ describe("makeLesson", () => {
     const restored = resumeState(stopped, stopped.stoppedAt! + 600_000);
     if (typeof restored === "string") throw new Error(restored);
     expect(restored.pausedMs).toBe(600_000);
-    // 一度も終わらなかったレビュアーの会話は、新しく始める。
-    expect(restored.sessions.reviewer).toBeUndefined();
     const second = fakeEnvironment({
       video: [work()],
-      reviewer: [review({ findings: [finding("R1", "low", "video")] })],
+      planner: [review({ findings: [finding("R1", "low", "video")] })],
     });
     const state = await makeLesson("c01-03", "lesson", second.env, restored);
-    expect(tasks(second.calls)).toEqual(["reviewer:レビュー", "video:直す 1"]);
-    expect(second.calls[0].resume).toBe(false);
+    expect(tasks(second.calls)).toEqual(["planner:レビュー", "video:直す 1"]);
+    // レビューは、1 回目に計画を作った会話の続きで行う。
+    expect(second.calls[0].resume).toBe(true);
+    expect(second.calls[0].sessionId).toBe(stopped.sessions.planner);
     // 直しは、1 回目に作った動画作成の会話の続きで頼む。
     expect(second.calls[1].sessionId).toBe(stopped.sessions.video);
     expect(state.finishedAt).toBeDefined();
@@ -343,6 +391,7 @@ describe("makeLesson", () => {
       sessions: {},
       calls: [],
       works: [],
+      planReview: { done: true, reviews: [], findings: [], unconfirmed: [] },
       reviews: [],
       findings: [],
       remaining: [],
@@ -359,6 +408,152 @@ describe("makeLesson", () => {
   });
 });
 
+describe("makeLesson の計画のレビュー", () => {
+  it("動画と演習を作る前に、計画とは別の会話でレビューし、計画のエージェントに直させ、重い指摘だけを再レビューする", async () => {
+    const { env, calls } = fakeEnvironment({
+      planner: [
+        work(),
+        work({
+          fixes: [
+            { id: "P1", done: true, note: "直した" },
+            { id: "P2", done: true, note: "直した" },
+          ],
+        }),
+        review(),
+      ],
+      "plan-reviewer": [
+        planReview({
+          findings: [
+            finding("P1", "high", "planner"),
+            finding("P2", "low", "planner"),
+            finding("P3", "high", "outside"),
+          ],
+        }),
+        planReview({ resolved: [{ id: "P1", ok: true, note: "" }] }),
+      ],
+      video: [work()],
+      exercise: [work()],
+    });
+    const state = await makeLesson("c01-02", "lesson", env);
+    expect(tasks(calls)).toEqual([
+      "planner:作る",
+      "plan-reviewer:レビュー",
+      "planner:計画を直す 1",
+      "plan-reviewer:再レビュー 1",
+      "video:作る",
+      "exercise:作る",
+      "planner:レビュー",
+    ]);
+    // レビューは新しい会話で、計画のレビューの形の結果を返させる。
+    expect(calls[1].resume).toBe(false);
+    expect(calls[1].sessionId).not.toBe(calls[0].sessionId);
+    expect(calls[1].schema).toBe(PLAN_REVIEW_SCHEMA);
+    // 直しは、計画を作った会話の続きで、軽い指摘も渡す。レッスンの外の指摘は渡さない。
+    expect(calls[2].sessionId).toBe(calls[0].sessionId);
+    expect(calls[2].prompt).toContain('"P1"');
+    expect(calls[2].prompt).toContain('"P2"');
+    expect(calls[2].prompt).not.toContain('"P3"');
+    // 再レビューは、レビューの会話の続きで、重い指摘だけを渡す。
+    expect(calls[3].resume).toBe(true);
+    expect(calls[3].sessionId).toBe(calls[1].sessionId);
+    expect(calls[3].prompt).toContain('"P1"');
+    expect(calls[3].prompt).not.toContain('"P2"');
+    expect(state.planReview.done).toBe(true);
+    expect(state.planReview.unconfirmed).toEqual([]);
+    // できたレッスンのレビューの指摘とは分けて記録する。
+    expect(state.findings).toEqual([]);
+    const report = renderReport(state);
+    expect(report).toContain("| P1 | 重い | 計画 |");
+    expect(report.slice(report.indexOf("### レッスンの外の指摘"))).toContain(
+      "| P3 | 重い | レッスンの外 |",
+    );
+  });
+
+  it("軽い指摘だけなら、直して、再レビューせずに作り始める", async () => {
+    const { env, calls } = fakeEnvironment({
+      planner: [work(), work(), review()],
+      "plan-reviewer": [
+        planReview({ findings: [finding("P1", "low", "planner")] }),
+      ],
+      video: [work()],
+    });
+    await makeLesson("c01-01", "video_only", env);
+    expect(tasks(calls)).toEqual([
+      "planner:作る",
+      "plan-reviewer:レビュー",
+      "planner:計画を直す 1",
+      "video:作る",
+      "planner:レビュー",
+    ]);
+  });
+
+  it("再レビューは 2 回までにし、残った重い指摘は、もう 1 回だけ直して、確かめていないことを報告に残す", async () => {
+    const stillWrong = planReview({
+      resolved: [{ id: "P1", ok: false, note: "まだ" }],
+      findings: [finding("P1-1", "low", "planner")],
+    });
+    const { env, calls } = fakeEnvironment({
+      planner: [work(), work(), work(), work(), review()],
+      "plan-reviewer": [
+        planReview({ findings: [finding("P1", "high", "planner")] }),
+        stillWrong,
+        stillWrong,
+      ],
+      video: [work()],
+      exercise: [work()],
+    });
+    const state = await makeLesson("c01-02", "lesson", env);
+    expect(tasks(calls)).toEqual([
+      "planner:作る",
+      "plan-reviewer:レビュー",
+      "planner:計画を直す 1",
+      "plan-reviewer:再レビュー 1",
+      "planner:計画を直す 2",
+      "plan-reviewer:再レビュー 2",
+      "planner:計画を直す 3",
+      "video:作る",
+      "exercise:作る",
+      "planner:レビュー",
+    ]);
+    // 直っていない理由を、次の直しに渡す。
+    expect(calls[4].prompt).toContain("再レビュー: まだ");
+    expect(state.planReview.unconfirmed.map((f) => f.id)).toEqual(["P1"]);
+    expect(state.planReview.findings.map((f) => f.id)).toEqual(["P1"]);
+  });
+
+  it("計画のレビューの途中で止まったら、計画は作り直さず、計画のレビューを新しい会話で最初からやり直す", async () => {
+    // 1 回目: 再レビューの呼び出しが失敗して止まる。
+    const first = fakeEnvironment({
+      planner: [work(), work()],
+      "plan-reviewer": [
+        planReview({ findings: [finding("P1", "high", "planner")] }),
+      ],
+    });
+    const saved: RunState[] = [];
+    first.env.save = (state) => saved.push(structuredClone(state));
+    await expect(makeLesson("c01-03", "lesson", first.env)).rejects.toThrow();
+    const stopped = saved.at(-1)!;
+    expect(stopped.planReview.done).toBe(false);
+
+    const restored = resumeState(stopped, stopped.stoppedAt!);
+    if (typeof restored === "string") throw new Error(restored);
+    const second = fakeEnvironment({
+      planner: [review()],
+      video: [work()],
+      exercise: [work()],
+    });
+    const state = await makeLesson("c01-03", "lesson", second.env, restored);
+    expect(tasks(second.calls)).toEqual([
+      "plan-reviewer:レビュー",
+      "video:作る",
+      "exercise:作る",
+      "planner:レビュー",
+    ]);
+    expect(second.calls[0].resume).toBe(false);
+    expect(state.planReview.findings).toEqual([]);
+  });
+});
+
 describe("claudeArgs", () => {
   const call = (role: Role, resume: boolean): AgentCall => ({
     role,
@@ -369,12 +564,12 @@ describe("claudeArgs", () => {
     resume,
   });
 
-  it("計画・動画・演習は Opus、レビューは Fable で、エフォートはどれも high", () => {
+  it("計画と計画のレビューは Opus 5.6、動画と演習は Sonnet 5.6 で、エフォートはどれも high", () => {
     for (const [role, model] of [
-      ["planner", "opus"],
-      ["video", "opus"],
-      ["exercise", "opus"],
-      ["reviewer", "fable"],
+      ["planner", "claude-opus-5-6"],
+      ["plan-reviewer", "claude-opus-5-6"],
+      ["video", "claude-sonnet-5-6"],
+      ["exercise", "claude-sonnet-5-6"],
     ] as const) {
       const args = claudeArgs(call(role, false));
       expect(args[args.indexOf("--model") + 1]).toBe(model);
@@ -387,9 +582,26 @@ describe("claudeArgs", () => {
     expect(claudeArgs(call("video", true))).toContain("--resume");
   });
 
-  it("レビュアーは書き換えを許さない。音声と静止画は、動画作成だけが使える", () => {
-    const reviewer = claudeArgs(call("reviewer", false));
-    expect(reviewer[reviewer.indexOf("--permission-mode") + 1]).toBe("default");
+  it("計画のレビューは、確かめるコードを置く場所にだけ書ける", () => {
+    const args = claudeArgs(call("plan-reviewer", false));
+    expect(args[args.indexOf("--permission-mode") + 1]).toBe("default");
+    expect(args.filter((arg) => /^(Write|Edit)/.test(arg))).toEqual([
+      "Write(src-tauri/target/lesson-plan/*/plan-review/**)",
+      "Edit(src-tauri/target/lesson-plan/*/plan-review/**)",
+    ]);
+    const planner = claudeArgs(call("planner", false));
+    expect(planner[planner.indexOf("--permission-mode") + 1]).toBe(
+      "acceptEdits",
+    );
+  });
+
+  it("音声は動画作成だけが、静止画は動画作成と、レビューをする計画だけが使える", () => {
+    expect(claudeArgs(call("planner", false)).join(" ")).toContain(
+      "content:stills",
+    );
+    expect(claudeArgs(call("planner", false)).join(" ")).not.toContain(
+      "content:voice",
+    );
     expect(claudeArgs(call("exercise", false)).join(" ")).not.toContain(
       "content:voice",
     );
@@ -399,6 +611,15 @@ describe("claudeArgs", () => {
     expect(claudeArgs(call("video", false)).join(" ")).toContain(
       "content:voice",
     );
+  });
+});
+
+describe("modelsOf", () => {
+  it("動いたモデルの ID を返す", () => {
+    expect(modelsOf({ modelUsage: { "claude-opus-5-6": {} } })).toEqual([
+      "claude-opus-5-6",
+    ]);
+    expect(modelsOf({})).toEqual([]);
   });
 });
 
@@ -454,6 +675,7 @@ describe("renderReport", () => {
       sessions: { planner: "s1" },
       calls: [],
       works: [],
+      planReview: { done: true, reviews: [], findings: [], unconfirmed: [] },
       reviews: [],
       findings: [],
       remaining: [],

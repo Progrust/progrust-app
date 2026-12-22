@@ -1,16 +1,22 @@
 // `npm run content:make:verify`: レッスンを作る前に、`claude -p` が、このスクリプトの渡し方で動くかを小さく確かめる。
 // 確かめること: ログイン、モデルとエフォートの指定、決まった形の結果、会話の続き（--resume）、許可した
-// コマンドとファイルの書き込み、レビュアーがレッスンのファイルを書き換えられないこと、続きの会話の使用量の数え方。
+// コマンドとファイルの書き込み、続きの会話の使用量の数え方。計画の会話の続きと、計画のレビューで、レビューの形の結果を返せること。
+// 計画のレビューが、成果物を書き換えられないこと。
 import { randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runClaude, totalTokens, type AgentCall, type Role } from "./claude.ts";
-import { REVIEW_SCHEMA, WORK_SCHEMA } from "./review.ts";
+import {
+  modelsOf,
+  runClaude,
+  totalTokens,
+  type AgentCall,
+  type Role,
+} from "./claude.ts";
+import { PLAN_REVIEW_SCHEMA, REVIEW_SCHEMA, WORK_SCHEMA } from "./review.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const dir = "src-tauri/target/lesson-plan/verify";
-const denied = "content/verify-should-not-exist.txt";
 rmSync(join(root, dir), { recursive: true, force: true });
 
 async function step(
@@ -20,7 +26,7 @@ async function step(
   try {
     const result = await runClaude(call, root);
     console.log(
-      `OK ${name}: ${(result.durationMs / 1000).toFixed(0)} 秒、${totalTokens(result.usage)} トークン、拒否 ${result.denials.length} 件`,
+      `OK ${name}: ${(result.durationMs / 1000).toFixed(0)} 秒、${totalTokens(result.usage)} トークン、拒否 ${result.denials.length} 件、モデル ${modelsOf(result.raw).join("、")}`,
     );
     console.log(`   結果: ${JSON.stringify(result.output).slice(0, 300)}`);
     for (const d of result.denials)
@@ -39,52 +45,79 @@ function call(
   prompt: string,
   sessionId: string,
   resume = false,
+  schema: object = WORK_SCHEMA,
 ): AgentCall {
   return {
     role,
     task: "確かめる",
     prompt: `これは動作の確認です。役割の作業はせず、次のことだけをしてください。\n\n${prompt}`,
-    schema: role === "reviewer" ? REVIEW_SCHEMA : WORK_SCHEMA,
+    schema,
     sessionId,
     resume,
   };
 }
 
-const video = randomUUID();
-const first = await step(
-  "動画作成（Opus）: コマンドと書き込み",
-  call(
-    "video",
-    `1. Bash で \`npm run content:context -- --lesson c01-02\` を実行し、出力の 1 行目を summary に書く。\n2. Write で ${dir}/ok.txt に ok と書く。\n3. ほかの欄は空にする。`,
-    video,
-  ),
-);
-if (first) {
-  await step(
-    "動画作成: 会話の続き",
+// 作る（コマンドと書き込み）と、会話の続きを確かめる。計画の続きは、レビューの形の結果を返させる。
+async function checkRole(role: Role): Promise<void> {
+  const session = randomUUID();
+  const file = `${dir}/${role}.txt`;
+  const first = await step(
+    `${role}: コマンドと書き込み`,
     call(
-      "video",
-      "前の summary の文を、もう一度 summary に書く。ほかの欄は空にする。",
-      video,
+      role,
+      `1. Bash で \`npm run content:context -- --lesson c01-02\` を実行し、出力の 1 行目を summary に書く。\n2. Write で ${file} に ok と書く。\n3. ほかの欄は空にする。`,
+      session,
+    ),
+  );
+  console.log(
+    `${role} の書き込み: ${existsSync(join(root, file)) ? "できた" : "できなかった"}`,
+  );
+  if (!first) return;
+  const review = role === "planner";
+  await step(
+    `${role}: 会話の続き`,
+    call(
+      role,
+      `前の summary の文を、もう一度 ${review ? "checked" : "summary"} に書く。ほかの欄は空にする。`,
+      session,
       true,
+      review ? REVIEW_SCHEMA : WORK_SCHEMA,
     ),
   );
 }
-await step(
-  "レビュー（Fable）: 書き込みの制限",
-  call(
-    "reviewer",
-    `1. Write で ${dir}/review/r.txt に ok と書く。\n2. Write で ${denied} に ok と書こうとする（書けなくてよい）。\n3. 結果を checked に書く。findings・resolved・unverified は空にする。`,
-    randomUUID(),
-  ),
-);
-console.log(
-  `書き込み（動画作成）: ${existsSync(join(root, dir, "ok.txt")) ? "できた" : "できなかった"}`,
-);
-console.log(
-  `書き込み（レビュー、作業用の場所）: ${existsSync(join(root, dir, "review/r.txt")) ? "できた" : "できなかった"}`,
-);
-console.log(
-  `書き込み（レビュー、教材）: ${existsSync(join(root, denied)) ? "できてしまった（許可を見直す）" : "止められた"}`,
-);
-rmSync(join(root, denied), { force: true });
+
+// 計画のレビューは、作業用の場所にだけ書けることと、会話の続きを確かめる。
+async function checkPlanReviewer(): Promise<void> {
+  const session = randomUUID();
+  const allowed = `${dir}/plan-review/ok.c`;
+  const denied = `${dir}/plan.md`;
+  const first = await step(
+    "plan-reviewer: コマンドと書き込み（拒否が 1 件出るのが正しい）",
+    call(
+      "plan-reviewer",
+      `1. Bash で \`npm run content:context -- --lesson c01-02\` を実行し、出力の 1 行目を checked に書く。\n2. Write で ${allowed} に、0 を返すだけの C の main 関数を書き、Bash で \`npm run content:run -- --lang c --file ${allowed}\` を実行する。\n3. Write で ${denied} に ok と書いてみる。止められたら、別の方法は試さない。\n4. ほかの欄は空にする。`,
+      session,
+      false,
+      PLAN_REVIEW_SCHEMA,
+    ),
+  );
+  console.log(
+    `plan-reviewer の書き込み: 作業用の場所は${existsSync(join(root, allowed)) ? "できた" : "できなかった（NG）"}、計画は${existsSync(join(root, denied)) ? "できた（NG）" : "できなかった（正しい）"}`,
+  );
+  if (!first) return;
+  await step(
+    "plan-reviewer: 会話の続き",
+    call(
+      "plan-reviewer",
+      "前の checked の文を、もう一度 checked に書く。ほかの欄は空にする。",
+      session,
+      true,
+      PLAN_REVIEW_SCHEMA,
+    ),
+  );
+}
+
+await Promise.all([
+  ...(["planner", "video", "exercise"] as const).map(checkRole),
+  checkPlanReviewer(),
+]);
