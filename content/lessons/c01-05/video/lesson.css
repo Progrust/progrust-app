@@ -1,0 +1,98 @@
+/* c01-05 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72・幅 600、内容の上端 149（見出し 1 行）。右の列は x 704・幅 431（右端 1135）。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right,
+.pos-end-left,
+.pos-end-right {
+  position: absolute;
+  top: 149px;
+}
+
+.pos-code {
+  left: 72px;
+  width: 600px;
+}
+
+.pos-right {
+  left: 704px;
+  width: 431px;
+}
+
+/* end: このシーンだけ、左の列と右の表の幅を変える。 */
+.pos-end-left {
+  left: 72px;
+  width: 443px;
+}
+
+.pos-end-right {
+  left: 547px;
+  width: 588px;
+}
+
+/* 列の中で、上から積む（間 24）。 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* two の入力: 2 行の入力の高さ（127px）を空けておき、下の出力の位置を動かさない。 */
+.two-input {
+  height: 127px;
+}
+
+/* forget: コードの下に置く、内容の幅いっぱいの警告。 */
+.pos-build {
+  position: absolute;
+  top: 436px;
+  left: 72px;
+  width: 1063px;
+}
+
+/* 右の列の callout は列の幅いっぱいにして、右端を上のブロックにそろえる（入れ替えても箱の右端が動かない） */
+.video-stage .stack .callout,
+.video-stage .pos-right > .callout {
+  width: 100%;
+}
+
+/* end: 行を後から出しても列の幅が変わらないように、見出しのセルに列の幅を決めておく。 */
+.end-table {
+  table-layout: fixed;
+  width: 588px;
+}
+
+.end-table th {
+  box-sizing: border-box;
+}
+
+.end-table .col-input {
+  width: 248px;
+}
+
+.end-table .col-return {
+  width: 150px;
+}
+
+.end-table .col-read {
+  width: 190px;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}

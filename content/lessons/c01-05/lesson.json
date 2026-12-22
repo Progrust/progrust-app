@@ -1,0 +1,27 @@
+{
+  "id": "c01-05",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "標準入力を読む",
+  "summary": "scanf で標準入力から整数を読む方法を学び、変数に & を付けて場所を渡すこと、戻り値で読めた個数と入力の終わりを確かめることを知る",
+  "tags": [
+    "scanf",
+    "入力の終わり",
+    "EOF",
+    "戻り値",
+    "stdin"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 25,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
