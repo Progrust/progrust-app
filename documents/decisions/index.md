@@ -346,7 +346,8 @@
 * [ADR 0333](0333-log-file-name-line-format-and-exclusions.md) - ログを現地時刻の日付ごとの progrust-{YYYY-MM-DD}.log に、日時・レベル・領域・本文の 1 行ずつ書き足し、起動時と日付が変わったときに 7 日より古いファイルを消し、学習者のコード・質問・AI の入力と出力の本文と、コードを含みうる出力を記録しない
 * [ADR 0335](0335-log-csp-violations.md) - ページで起きた CSP の違反を、フロントエンドがコマンド log_csp_violation でバックエンドに渡し、違反した指令と拒否された読み込み先をログに記録する。違反の受け取りを始めたことも log_csp_listening で記録する
 * [ADR 0337](0337-log-only-first-line-of-invalid-output-reason.md) - ジョブの出力不正をログに書くときは、検証に通らなかった理由の 1 行目だけを書き、2 行目からに添えた検証の結果（ビルドの出力、判定の詳細、AI の出力の値）を書かない。理由の 1 行目には、AI の出力の値を入れない
-* [ADR 0360](0360-run-only-quick-checks-in-ci.md) - CI で実行するものを、秘密の情報の検査、TypeScript と CSS の lint・型検査・整形の確認、すぐ終わる検査、短い時間で終わる Vitest のテストに絞って 3 つのジョブで並行に実行し、Rust の lint とテスト、教材チェックツール、時間のかかる開発用ツールのテストは作者の Mac のコミット前の確認だけで確かめ、CI は pull request と main への push のときだけ走らせる
+* [ADR 0360](0360-run-only-quick-checks-in-ci.md) - CI で実行するものを、秘密の情報の検査、TypeScript と CSS の lint・型検査・整形の確認、すぐ終わる検査、短い時間で終わる Vitest のテストに絞って 3 つのジョブで並行に実行し、Rust の lint とテスト、教材チェックツール、時間のかかる開発用ツールのテストは作者の Mac のコミット前の確認だけで確かめ、CI は pull request と main への push のときだけ走らせる（ADR 0361 でテストのジョブの分け方を変えた）
+* [ADR 0361](0361-split-ci-test-job-in-two.md) - CI の短い時間で終わる Vitest のテストのジョブ `test` を、Vitest の `--shard` で `test (1)` と `test (2)` の 2 つに分け、どちらもマージの条件にする
 
 # ドキュメントの運用ルール
 
