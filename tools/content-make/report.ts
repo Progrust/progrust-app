@@ -44,11 +44,12 @@ export function usageByRole(
 ): Map<Role, { usage: Usage; ms: number }> {
   const byRole = new Map<Role, { usage: Usage; ms: number }>();
   for (const call of state.calls) {
-    if (!call.result) continue;
+    const spent = call.result ?? call.spent;
+    if (!spent) continue;
     const sum = byRole.get(call.role) ?? { usage: NO_USAGE, ms: 0 };
     byRole.set(call.role, {
-      usage: addUsage(sum.usage, call.result.usage),
-      ms: sum.ms + call.result.durationMs,
+      usage: addUsage(sum.usage, spent.usage),
+      ms: sum.ms + spent.durationMs,
     });
   }
   return byRole;
@@ -56,13 +57,14 @@ export function usageByRole(
 
 // 呼び出しごとの行。計画と、できたレッスンのレビューは同じエージェントが行うので、作業ごとに分けて見られるようにする。
 function callLines(calls: CallRecord[]): string[] {
-  return calls.flatMap((call) =>
-    call.result
-      ? [
-          `| ${ROLE_NAMES[call.role]} | ${call.task} | ${minutes(call.result.durationMs)} | ${million(totalTokens(call.result.usage))} | ${million(call.result.usage.output)} | ${modelsOf(call.result.raw).join("、")} |`,
-        ]
-      : [],
-  );
+  return calls.flatMap((call) => {
+    const spent = call.result ?? call.spent;
+    if (!spent) return [];
+    const task = call.result ? call.task : `${call.task}（利用の制限で中断）`;
+    return [
+      `| ${ROLE_NAMES[call.role]} | ${task} | ${minutes(spent.durationMs)} | ${million(totalTokens(spent.usage))} | ${million(spent.usage.output)} | ${modelsOf(call.result?.raw).join("、")} |`,
+    ];
+  });
 }
 
 function findingLines(findings: Finding<Target | PlanTarget>[]): string[] {
@@ -102,7 +104,13 @@ export function renderReport(state: RunState): string {
     "",
     ...(state.pausedMs
       ? [
-          `途中で止まり、続きから動かしました。止まっていた ${minutes(state.pausedMs)} 分は、かかった時間に含めていません。`,
+          `途中で止まり、続きから動かしました。止まっていた ${minutes(state.pausedMs)} 分（利用の制限の解除を待った時間を含む）は、かかった時間に含めていません。`,
+          "",
+        ]
+      : []),
+    ...(state.pullRequest
+      ? [
+          `pull request: #${state.pullRequest}（${state.mergedAt ? "マージ済み" : "まだマージされていない"}）`,
           "",
         ]
       : []),

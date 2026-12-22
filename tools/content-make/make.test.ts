@@ -4,11 +4,14 @@ import {
   claudeArgs,
   modelsOf,
   parseResult,
+  SessionNotFoundError,
+  UsageLimitError,
   type AgentCall,
   type AgentResult,
   type Role,
 } from "./claude.ts";
 import {
+  makeInOrder,
   makeLesson,
   makersFor,
   parseArgs,
@@ -85,6 +88,7 @@ function planReview(
 }
 
 // エージェントの返事を、呼んだ順に決めておく環境。計画のレビューは、決めなければ、指摘なしを 1 回返す。
+// 返事が Error なら、その呼び出しを失敗させる。
 function fakeEnvironment(given: Partial<Record<Role, unknown[]>>) {
   const answers: Partial<Record<Role, unknown[]>> = {
     "plan-reviewer": [planReview()],
@@ -92,6 +96,7 @@ function fakeEnvironment(given: Partial<Record<Role, unknown[]>>) {
   };
   const calls: AgentCall[] = [];
   const terms: TermEntry[][] = [];
+  const waits: number[] = [];
   let clock = 0;
   let session = 0;
   const env: Environment = {
@@ -101,6 +106,7 @@ function fakeEnvironment(given: Partial<Record<Role, unknown[]>>) {
       const output = queue.shift();
       if (output === undefined)
         return Promise.reject(new Error(`${call.role} の返事が無い`));
+      if (output instanceof Error) return Promise.reject(output);
       clock += 60_000;
       const result: AgentResult = {
         sessionId: call.sessionId,
@@ -120,10 +126,16 @@ function fakeEnvironment(given: Partial<Record<Role, unknown[]>>) {
     },
     newSessionId: () => `s${++session}`,
     now: () => clock,
+    sleepUntil: async (time) => {
+      waits.push(time);
+      // 並列に動く役割が、どちらも待ち始めてから時計を進める。
+      await new Promise((resolve) => setImmediate(resolve));
+      clock = Math.max(clock, time);
+    },
     log: () => {},
     save: () => {},
   };
-  return { env, calls, terms };
+  return { env, calls, terms, waits };
 }
 
 function tasks(calls: AgentCall[]): string[] {
@@ -131,20 +143,64 @@ function tasks(calls: AgentCall[]): string[] {
 }
 
 describe("parseArgs", () => {
-  it("--lesson とレッスン ID を読む", () => {
+  it("--lesson と、1 つ以上のレッスン ID を、並べた順に読む", () => {
     expect(parseArgs(["--lesson", "c01-02"])).toEqual({
-      lesson: "c01-02",
+      lessons: ["c01-02"],
+      resume: false,
+    });
+    expect(parseArgs(["--lesson", "c01-06", "c01-05"])).toEqual({
+      lessons: ["c01-06", "c01-05"],
       resume: false,
     });
     expect(parseArgs(["--lesson", "ch03-review", "--resume"])).toEqual({
-      lesson: "ch03-review",
+      lessons: ["ch03-review"],
       resume: true,
     });
   });
 
   it("引数が違うときは、エラーの文を返す", () => {
     expect(typeof parseArgs([])).toBe("string");
+    expect(typeof parseArgs(["--lesson"])).toBe("string");
     expect(typeof parseArgs(["--lesson", "x01"])).toBe("string");
+    expect(parseArgs(["--lesson", "c01-05", "x01"])).toContain("x01");
+    expect(parseArgs(["--lesson", "c01-05", "c01-05"])).toContain("同じ");
+  });
+});
+
+describe("makeInOrder", () => {
+  it("前のレッスンが終わってから次を始め、続きから動かすのは最初のレッスンだけにする", async () => {
+    const events: string[] = [];
+    const result = await makeInOrder(
+      ["c01-05", "c01-06"],
+      true,
+      async (lesson, resume) => {
+        events.push(`${lesson} 始め ${resume}`);
+        await new Promise((resolve) => setImmediate(resolve));
+        events.push(`${lesson} 終わり`);
+      },
+    );
+    expect(events).toEqual([
+      "c01-05 始め true",
+      "c01-05 終わり",
+      "c01-06 始め false",
+      "c01-06 終わり",
+    ]);
+    expect(result).toEqual({ remaining: [] });
+  });
+
+  it("失敗したら次へ進まず、失敗したものから後のレッスンを返す", async () => {
+    const made: string[] = [];
+    const error = new Error("失敗");
+    const result = await makeInOrder(
+      ["c01-05", "c01-06", "c01-07"],
+      false,
+      (lesson) => {
+        made.push(lesson);
+        return lesson === "c01-06" ? Promise.reject(error) : Promise.resolve();
+      },
+    );
+    expect(made).toEqual(["c01-05", "c01-06"]);
+    expect(result).toEqual({ remaining: ["c01-06", "c01-07"], error });
   });
 });
 
@@ -554,6 +610,71 @@ describe("makeLesson の計画のレビュー", () => {
   });
 });
 
+describe("makeLesson の利用の制限", () => {
+  // 1970-01-01 00:00 UTC（日本時間の 9 時）から始まる時計で、日本時間の 10 時 30 分に解除される。
+  const message = "You've hit your 5-hour limit · resets 10:30am (Asia/Tokyo)";
+  const reset = 91 * 60_000;
+  const limit = () =>
+    new UsageLimitError(
+      message,
+      { input: 0, output: 5, cacheRead: 0, cacheWrite: 0 },
+      30_000,
+    );
+
+  it("解除されるまで待ち、同じ会話の続きから動かす。待った時間は、かかった時間から除く", async () => {
+    const { env, calls, waits } = fakeEnvironment({
+      planner: [limit(), work(), review()],
+      video: [work()],
+    });
+    const state = await makeLesson("c01-01", "video_only", env);
+
+    expect(waits).toEqual([reset]);
+    expect(tasks(calls).slice(0, 2)).toEqual(["planner:作る", "planner:作る"]);
+    expect(calls[1].sessionId).toBe(calls[0].sessionId);
+    expect(calls.slice(0, 2).map((c) => c.resume)).toEqual([false, true]);
+    expect(calls[1].prompt).toContain("制限が解除された");
+    expect(calls[1].prompt).toContain(calls[0].prompt);
+    expect(state.pausedMs).toBe(reset);
+    expect(state.stoppedAt).toBeUndefined();
+    expect(state.finishedAt).toBeDefined();
+    const report = renderReport(state);
+    expect(report).toContain("作る（利用の制限で中断）");
+    expect(report).toContain("- かかった時間: 4.0 分");
+  });
+
+  it("並列に動く動画と演習が両方止まっても、待った時間を二重に数えない", async () => {
+    const { env, waits } = fakeEnvironment({
+      planner: [work(), review()],
+      video: [limit(), work()],
+      exercise: [limit(), work()],
+    });
+    const state = await makeLesson("c01-02", "lesson", env);
+    expect(waits).toEqual([reset, reset]);
+    // 二重に数えると、約 2 倍になる。この環境の時計は、並列の作業の時間を順に足すので、ぴったりにはならない。
+    expect(state.pausedMs).toBeGreaterThanOrEqual(reset - 2 * 60_000);
+    expect(state.pausedMs).toBeLessThan(reset);
+  });
+
+  it("始めてすぐに止まって会話が残っていないときは、新しい会話で始める", async () => {
+    const { env, calls } = fakeEnvironment({
+      planner: [limit(), new SessionNotFoundError("無い"), work(), review()],
+      video: [work()],
+    });
+    await makeLesson("c01-01", "video_only", env);
+    expect(calls[2].resume).toBe(false);
+    expect(calls[2].sessionId).not.toBe(calls[0].sessionId);
+    expect(calls[2].prompt).toBe(calls[0].prompt);
+  });
+
+  it("ほかの失敗では、待たずに止まる", async () => {
+    const { env, waits } = fakeEnvironment({ planner: [new Error("失敗")] });
+    await expect(makeLesson("c01-01", "video_only", env)).rejects.toThrow(
+      "失敗",
+    );
+    expect(waits).toEqual([]);
+  });
+});
+
 describe("claudeArgs", () => {
   const call = (role: Role, resume: boolean): AgentCall => ({
     role,
@@ -656,6 +777,31 @@ describe("parseResult", () => {
       cacheRead: 32849,
       cacheWrite: 323,
     });
+  });
+
+  it("5 時間の利用の制限は、使った分とともに、ほかの失敗と分ける", () => {
+    const parse = (result: string) => () =>
+      parseResult(
+        JSON.stringify({
+          is_error: true,
+          result,
+          duration_ms: 1000,
+          usage: { input_tokens: 1, output_tokens: 2 },
+        }),
+      );
+    const limited = parse(
+      "You've hit your 5-hour limit · resets 12:10am (Asia/Tokyo)",
+    );
+    expect(limited).toThrow(UsageLimitError);
+    try {
+      limited();
+    } catch (error) {
+      expect((error as UsageLimitError).usage.output).toBe(2);
+      expect((error as UsageLimitError).durationMs).toBe(1000);
+    }
+    const weekly = parse("You've hit your weekly limit · resets Dec 25, 3pm");
+    expect(weekly).toThrow("weekly limit");
+    expect(weekly).not.toThrow(UsageLimitError);
   });
 
   it("失敗した結果は、エラーにする", () => {

@@ -1,64 +1,72 @@
-// `npm run content:make -- --lesson <レッスン ID>` の入口。
+// `npm run content:make -- --lesson <レッスン ID> [<次のレッスン ID> ...]` の入口。
 // レッスンを、計画（できたレッスンのレビューも行う）・計画のレビュー・動画作成・演習問題作成の 4 つのエージェントで作る（make.ts）。
-// 記録は src-tauri/target/lesson-plan/{ID}/run/ に書く（run.json・report.md・calls/）。
-import { spawn, spawnSync } from "node:child_process";
+// 専用の git worktree（worktree.ts）で作り、できたらコミットしてマージし（publish.ts）、worktree を消す。
+// レッスンをいくつか並べると、前のレッスンがマージされてから、次のレッスンを始める。
+// 記録は、もとのリポジトリの src-tauri/target/lesson-plan/{ID}/run/ に書く（run.json・report.md・calls/）。
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { format } from "prettier";
-import { runClaude } from "./claude.ts";
+import { ROLES_DIR, runClaude } from "./claude.ts";
+import { must, run } from "./command.ts";
 import {
+  makeInOrder,
   makeLesson,
   parseArgs,
   resumeState,
   type LessonKind,
   type RunState,
 } from "./make.ts";
+import { heldFindings, publish } from "./publish.ts";
 import { renderReport } from "./report.ts";
 import { mergeTerms, type TermEntry } from "./review.ts";
+import {
+  checkBeforeStart,
+  createWorktree,
+  hasRemotionSkill,
+  placesFor,
+  removeWorktree,
+} from "./worktree.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-function git(args: string[]): string {
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (result.status !== 0)
-    throw new Error(`git ${args.join(" ")}: ${result.stderr.trim()}`);
-  return result.stdout.trim();
+// 役割の定義。動かしている間に、もとの作業ツリーで変わっても影響が無いように、始めに読んでおく。
+const roles = readdirSync(ROLES_DIR).map((name) => ({
+  name,
+  text: readFileSync(join(ROLES_DIR, name), "utf8"),
+}));
+
+function log(message: string): void {
+  const clock = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+  console.log(`[${clock}] ${message}`);
 }
 
-function fail(message: string): never {
-  console.error(`エラー: ${message}`);
-  process.exit(1);
+// 指した時刻まで待つ。Mac がスリープすると、タイマーはその間進まないので、短く区切って時計と比べる。
+async function sleepUntil(time: number): Promise<void> {
+  for (let rest = time - Date.now(); rest > 0; rest = time - Date.now()) {
+    await setTimeout(Math.min(rest, 30_000));
+  }
 }
 
-function clock(): string {
-  return new Date().toLocaleTimeString("ja-JP", { hour12: false });
+function readJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-function runCommand(command: string): Promise<{ ok: boolean; output: string }> {
-  return new Promise((resolve) => {
-    const child = spawn(command, { cwd: root, shell: true });
-    let output = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.on("close", (code) => {
-      resolve({
-        ok: code === 0,
-        output: output.trim().split("\n").slice(-80).join("\n"),
-      });
-    });
-  });
-}
-
-async function addTerms(additions: TermEntry[]): Promise<TermEntry[]> {
-  const path = join(root, "content/terms.json");
-  const table = JSON.parse(readFileSync(path, "utf8")) as TermEntry[];
-  const merged = mergeTerms(table, additions);
+async function addTerms(
+  worktree: string,
+  additions: TermEntry[],
+): Promise<TermEntry[]> {
+  const path = join(worktree, "content/terms.json");
+  const merged = mergeTerms(readJson<TermEntry[]>(path), additions);
   if (merged.added.length > 0) {
     writeFileSync(
       path,
@@ -68,73 +76,54 @@ async function addTerms(additions: TermEntry[]): Promise<TermEntry[]> {
   return merged.added;
 }
 
-async function main(): Promise<void> {
-  const parsed = parseArgs(process.argv.slice(2));
-  if (typeof parsed === "string") fail(parsed);
-  const { lesson, resume } = parsed;
+// 1 つのレッスンを、マージまで作る。止まったときは、エラーにする。
+async function makeOne(lesson: string, resume: boolean): Promise<void> {
+  const places = await placesFor(lesson, root, run);
+  const { worktree, runDir } = places;
+  const runJson = join(runDir, "run.json");
 
-  // ブランチ: main にいるときは、レッスンのブランチを作る。
-  const branch = git(["branch", "--show-current"]);
-  if (branch === "main") {
-    if (git(["status", "--porcelain"]) !== "") {
-      fail("main に変更が残っています。片付けてから動かしてください。");
-    }
-    git(["switch", "-c", `content/${lesson}`]);
-    console.log(`ブランチ content/${lesson} を作りました。`);
-  } else if (branch !== `content/${lesson}`) {
-    console.log(`いまのブランチ ${branch} で作ります。`);
-  }
-
-  // レッスンのディレクトリとひな形。すでにあるときは止める（続きから動かすときを除く）。
-  const lessonDir = join(root, "content/lessons", lesson);
-  const runDir = join(root, "src-tauri/target/lesson-plan", lesson, "run");
   let previous: RunState | undefined;
   if (resume) {
-    const runJson = join(runDir, "run.json");
-    if (!existsSync(lessonDir) || !existsSync(runJson)) {
-      fail(`続きから動かす記録がありません: ${runJson}`);
-    }
-    const restored = resumeState(
-      JSON.parse(readFileSync(runJson, "utf8")) as RunState,
-      Date.now(),
-    );
-    if (typeof restored === "string") fail(restored);
-    previous = restored;
-  } else {
-    if (existsSync(lessonDir)) {
-      fail(
-        `${lessonDir} がすでにあります。作り直すときは消してから、途中で止まったときは --resume を付けて動かしてください。`,
+    if (!existsSync(worktree) || !existsSync(runJson)) {
+      throw new Error(
+        `続きから動かす worktree（${worktree}）か、記録（${runJson}）がありません。`,
       );
     }
-    const created = spawnSync(
-      "npm",
-      ["run", "-s", "content:new", "--", "--lesson", lesson],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    );
-    if (created.status !== 0) fail(created.stderr.trim());
-  }
-  const kind = (
-    JSON.parse(readFileSync(join(lessonDir, "lesson.json"), "utf8")) as {
-      kind: LessonKind;
+    previous = readJson<RunState>(runJson);
+    // 最後まで作り終えた記録は、コミットとマージから続ける。
+    if (previous.finishedAt === undefined) {
+      const restored = resumeState(previous, Date.now());
+      if (typeof restored === "string") {
+        throw new Error(`${restored} worktree は残っています: ${worktree}`);
+      }
+      previous = restored;
     }
-  ).kind;
-  if (
-    kind !== "chapter_review" &&
-    !existsSync(join(root, ".claude/skills/remotion-best-practices"))
-  ) {
-    fail(
-      ".claude/skills/remotion-best-practices がありません。documents/spec/architecture/development-environment.md「エージェントのスキル」のとおりに入れてください。",
+  } else {
+    await createWorktree(lesson, places, run, log);
+    // 前に同じレッスンを作ったときの記録を、混ぜない。
+    rmSync(runDir, { recursive: true, force: true });
+  }
+
+  const definition = () =>
+    readJson<{ kind: LessonKind; title: string }>(
+      join(worktree, "content/lessons", lesson, "lesson.json"),
+    );
+  const { kind } = definition();
+  if (kind !== "chapter_review" && !hasRemotionSkill(worktree)) {
+    throw new Error(
+      `${worktree} に .claude/skills/remotion-best-practices がありません。documents/spec/architecture/development-environment.md「エージェントのスキル」のとおりに入れてください。`,
     );
   }
 
   mkdirSync(join(runDir, "calls"), { recursive: true });
+  const rolesDir = join(runDir, "roles");
+  mkdirSync(rolesDir, { recursive: true });
+  for (const { name, text } of roles) writeFileSync(join(rolesDir, name), text);
+
   // 続きから動かすときは、前の呼び出しの記録は書き出し済み。
   let saved = previous?.calls.length ?? 0;
   const save = (state: RunState) => {
-    writeFileSync(join(runDir, "run.json"), JSON.stringify(state, null, 2));
+    writeFileSync(runJson, JSON.stringify(state, null, 2));
     writeFileSync(join(runDir, "report.md"), renderReport(state));
     for (; saved < state.calls.length; saved++) {
       const call = state.calls[saved];
@@ -144,32 +133,96 @@ async function main(): Promise<void> {
     }
   };
 
-  console.log(
-    `レッスン ${lesson}（${kind}）を${previous ? "続きから" : ""}作ります。記録: ${runDir}`,
+  log(
+    `レッスン ${lesson}（${kind}）を${previous ? "続きから" : ""}作ります。場所: ${worktree}、記録: ${runDir}`,
   );
-  let state: RunState | undefined;
+  const report = join(runDir, "report.md");
   try {
-    state = await makeLesson(
-      lesson,
-      kind,
-      {
-        runAgent: (call) => runClaude(call, root),
-        runCheck: runCommand,
-        addTerms,
-        newSessionId: randomUUID,
-        now: Date.now,
-        log: (message) => console.log(`[${clock()}] ${message}`),
-        save,
-      },
-      previous,
-    );
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  }
-  console.log(`報告: ${join(runDir, "report.md")}`);
-  if (state)
+    const state =
+      previous?.finishedAt !== undefined
+        ? previous
+        : await makeLesson(
+            lesson,
+            kind,
+            {
+              runAgent: (call) => runClaude(call, worktree, rolesDir),
+              runCheck: (command) => run("sh", ["-c", command], worktree),
+              addTerms: (terms) => addTerms(worktree, terms),
+              newSessionId: randomUUID,
+              now: Date.now,
+              sleepUntil,
+              log,
+              save,
+            },
+            previous,
+          );
     console.log(renderReport(state).split("## 計画のレビューの指摘")[0].trim());
+
+    // 前に知らせて止めたときは、ユーザーが見て、進めると決めたとする。
+    const held = heldFindings(state);
+    if (held.length > 0 && !state.held) {
+      state.held = true;
+      save(state);
+      throw new Error(
+        `直ったことを確かめられていない重い指摘が残っているので、マージせずに止めました。\n${held.map((item) => `- ${item}`).join("\n")}`,
+      );
+    }
+    const head = await publish(state, definition().title, places, {
+      run,
+      now: Date.now,
+      sleepUntil,
+      log,
+      save,
+    });
+    log(`pull request #${state.pullRequest} がマージされました`);
+    await removeWorktree(lesson, places, head, run);
+    log("worktree とブランチを消しました");
+  } catch (error) {
+    throw new Error(
+      `${messageOf(error)}\n\nworktree を残しています: ${worktree}`,
+      { cause: error },
+    );
+  } finally {
+    console.log(`報告: ${report}`);
+  }
 }
 
-await main();
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function main(): Promise<void> {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (typeof parsed === "string") throw new Error(parsed);
+  const { lessons, resume } = parsed;
+  // 前のレッスンを何時間もかけて作った後で止まらないように、新しく作るレッスンを、始めにすべて確かめる。
+  for (const lesson of resume ? lessons.slice(1) : lessons) {
+    await must(
+      run,
+      "npm",
+      ["run", "-s", "content:context", "--", "--lesson", lesson],
+      root,
+    );
+    await checkBeforeStart(lesson, await placesFor(lesson, root, run), run);
+  }
+
+  const { remaining, error } = await makeInOrder(lessons, resume, makeOne);
+  if (remaining.length === 0) return;
+  const [stopped, ...rest] = remaining;
+  const { worktree, runDir } = await placesFor(stopped, root, run);
+  const resumable =
+    existsSync(worktree) && existsSync(join(runDir, "run.json"));
+  const flag = resumable ? " --resume" : "";
+  const note =
+    rest.length > 0 ? `（${rest.join("、")} は、まだ始めていません）` : "";
+  throw new Error(
+    `レッスン ${stopped} で止まりました${note}。\n${messageOf(error)}\n\n直すか、そのままでよければ、次のコマンドで続きから進めます。\n  npm run content:make -- --lesson ${remaining.join(" ")}${flag}`,
+  );
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(`エラー: ${messageOf(error)}`);
+  process.exitCode = 1;
+}
