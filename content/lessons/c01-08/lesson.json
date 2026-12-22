@@ -1,0 +1,29 @@
+{
+  "id": "c01-08",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "配列",
+  "summary": "C の配列の宣言と初期化、添字の使い方を学び、要素数を自分で計算して関数に渡すことと、範囲の外の添字を C が検査しないことを確かめる",
+  "tags": [
+    "添字",
+    "要素",
+    "要素数",
+    "sizeof",
+    "範囲外アクセス",
+    "array",
+    "index"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
