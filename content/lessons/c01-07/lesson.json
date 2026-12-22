@@ -1,0 +1,30 @@
+{
+  "id": "c01-07",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "関数",
+  "summary": "C の関数の定義と呼び出し、プロトタイプ宣言、void の書き方を学び、引数が値のコピーで渡ることと、ローカル変数を使える範囲を確かめる",
+  "tags": [
+    "引数",
+    "戻り値",
+    "return",
+    "void",
+    "プロトタイプ宣言",
+    "ローカル変数",
+    "スコープ",
+    "function"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
