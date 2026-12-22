@@ -1,4 +1,4 @@
-# pull request と、main への push のたびに、短い時間で終わる検査だけを、3 つのジョブに分けて実行する
+# pull request と、main への push のたびに、短い時間で終わる検査だけを、ジョブに分けて並行に実行する
 # （documents/spec/non-functional/testing.md「CI」）。
 # Rust の lint とテスト、教材チェックツール、時間のかかる開発用ツールのテストは、ここでは実行せず、
 # 作者の Mac で行うコミット前の確認（npm run check）で確かめる。
@@ -79,10 +79,15 @@ jobs:
       # ドキュメントの検査のスクリプトのテスト（documents/conventions/checks.md「テスト」）。
       - run: python3 -I tools/tests/test_check_documents.py
 
-  # 画面と開発用ツールの、短い時間で終わるテスト。
+  # 画面と開発用ツールの、短い時間で終わるテスト。1 分ほどで終わるように、テストのファイルを 2 つのジョブに分ける。
+  # 分ける数を変えるときは、main のルールセットの必須のジョブ（repository.md「GitHub の設定」）も直す。
   test:
-    name: test
+    name: test (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -99,4 +104,4 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run test:light
+      - run: npm run test:light -- --shard=${{ matrix.shard }}/2

@@ -94,13 +94,13 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 
 ## CI
 
-- pull request と、main への push のたびに、GitHub Actions で次のものを、3 つのジョブに分けて並行に実行する。どのジョブも、1 分ほどで終わることを目安にする。
+- pull request と、main への push のたびに、GitHub Actions で次のものを、ジョブに分けて並行に実行する。どのジョブも、1 分ほどで終わることを目安にする。
   - `secrets`: 秘密の情報の検査（`python3 -I tools/check-secrets.py --all`。[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」）。コミットの履歴の全部を取ってから（`actions/checkout` の `fetch-depth: 0`）、取ったすべての参照から届くコミットを確かめる。gitleaks は、固定した版の公式のリリースの Linux 用のファイル（`gitleaks_{版}_linux_x64.tar.gz`）を取り、ワークフローに書いた SHA-256 と合うことを確かめてから使う。サードパーティの Action は使わない
   - `check`: 次のもの
     - TypeScript の lint と型検査（`npm run lint:ts`。教材の動画のコードを含む）、CSS の lint（`npm run lint:css`）、整形の確認（`npm run format:check`）
     - デザインシステムと画面デザインの検査（`python3 tools/design-system.py check`。[デザインシステムのファイルと変更の手順](../screens/design-system-files.md)「検査」、[画面デザインのファイルと変更の手順](../screens/ui-design-files.md)「検査」）
     - ドキュメントの検査のスクリプトのテスト（`python3 -I tools/tests/test_check_documents.py`）
-  - `test`: Vitest のテストのうち、短い時間で終わるもの（`npm run test:light`。[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」）
+  - `test (1)`・`test (2)`: Vitest のテストのうち、短い時間で終わるもの（`npm run test:light`。[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」）。テストのファイルを、Vitest の `--shard` で 2 つに分け、それぞれのジョブで半分ずつ実行する
 - CI では、次のものを実行しない。上の「実行するとき」のとおり、作者の Mac で確かめる。CI が通っても、これらが通ることの確かめにはならない。
   - Rust の lint（Clippy）と `cargo test`
   - 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)）
