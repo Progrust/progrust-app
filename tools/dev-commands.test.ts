@@ -48,6 +48,36 @@ describe("npm test", () => {
   });
 });
 
+describe("npm run test:light", () => {
+  // `--project` で選んだ Vitest のプロジェクトの、テストのファイル。
+  function files(args: string[]): string[] {
+    const result = spawnSync(
+      "npx",
+      ["vitest", "list", "--filesOnly", "--json", ...args],
+      { cwd: root, encoding: "utf8" },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const list: { file: string }[] = JSON.parse(result.stdout);
+    return list.map(({ file }) => relative(root, file)).sort();
+  }
+
+  it("時間のかかる開発用ツールのテストだけを除いて実行し、npm test はすべてを実行する", () => {
+    const [command, ...rest] = steps(scripts["test:light"]);
+    expect(rest).toEqual([]);
+    const [vitest, run, ...args] = command.split(" ");
+    expect([vitest, run]).toEqual(["vitest", "run"]);
+    const slow = [
+      "tools/content-check/judge.test.ts",
+      "tools/content-check/render.test.ts",
+      "tools/content-check/repository-content.test.ts",
+      "tools/content-stills/stills.test.ts",
+    ];
+    const light = files(args);
+    expect(light.filter((file) => slow.includes(file))).toEqual([]);
+    expect([...light, ...slow].sort()).toEqual(files([]));
+  }, 60_000);
+});
+
 describe("Clippy の警告", () => {
   const temps: string[] = [];
 

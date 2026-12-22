@@ -1,11 +1,13 @@
-# push と pull request のたびに、秘密の情報の検査、コミット前の確認、教材チェックツール、デザインシステムの検査、
-# ドキュメントの検査のスクリプトのテストを実行する
+# pull request と、main への push のたびに、短い時間で終わる検査だけを、3 つのジョブに分けて実行する
 # （documents/spec/non-functional/testing.md「CI」）。
+# Rust の lint とテスト、教材チェックツール、時間のかかる開発用ツールのテストは、ここでは実行せず、
+# 作者の Mac で行うコミット前の確認（npm run check）で確かめる。
 # 実行環境は ubuntu-latest で、対応環境（作者の Mac）ではない。本番ビルドは作らない。
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -13,12 +15,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # 実行マシンのディスクの使用量を減らす（Issue #189）。CI では差分のビルドを使わず、デバッグ情報も作らない。
-  CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  # 秘密の情報の検査（gitleaks）。Tauri のビルドで長い check のジョブを待たずに、すぐ結果が出るように分ける。
+  # 秘密の情報の検査（gitleaks）。スクリプトのテストは、スクリプトを変えたときに手元で実行する。
   secrets:
     name: secrets
     runs-on: ubuntu-latest
@@ -44,12 +43,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
 
-      # 検査のスクリプトのテスト（本物の git と gitleaks を使う）。
-      - run: python3 -I tools/tests/test_check_secrets.py
-
       # 取ってきたすべての参照から届くコミットの履歴全体と、作業ツリーを確かめる。gitleaks の版も確かめる。
       - run: python3 -I tools/check-secrets.py --all
 
+  # lint・型検査・整形の確認と、すぐ終わる検査。Clippy は、Tauri のビルドが要るので実行しない。
   check:
     name: check
     runs-on: ubuntu-latest
@@ -65,60 +62,41 @@ jobs:
       # Rust は rustup の stable を使う（rust-toolchain.toml は置かない）。
       - name: Rust ツールチェーン（stable）
         run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt --no-self-update
+          rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
           rustup default stable
-
-      # Tauri が Linux でのビルドに要るライブラリ（https://v2.tauri.app/start/prerequisites/）。
-      - name: Tauri のビルドに要るライブラリ
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev
-
-      - name: 版の表示
-        run: |
-          node --version
-          npm --version
-          rustc --version
-          cargo --version
-          python3 --version
-
-      - name: ディスクの空き（キャッシュを戻す前）
-        run: df -h /
-
-      # 依存の取り直しとビルドの時間を減らす。キャッシュするのは、依存のクレートのビルドの結果と
-      # cargo のレジストリだけで、アプリ自身のビルドの結果と、使わなくなったものは保存の前に消える。
-      # キャッシュが大きくなり続けないように、保存は main への push のときだけにする（Issue #189）。
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri -> target
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-
-      - name: ディスクの空き（キャッシュを戻した後）
-        run: df -h /
 
       - run: npm ci
 
-      # cargo のコマンドは、package.json のスクリプトが --locked で実行する。
-      - run: npm run check
+      # TypeScript の lint と型検査（教材の動画のコードを含む）。
+      - run: npm run lint:ts
 
-      # 教材チェックツール（documents/spec/content-guidelines/check-tool.md）。エラーがあると失敗する。
-      # 描画の検査に要る、画面なしの Chrome は、ツールが用意する。
-      - run: npm run content:check
+      - run: npm run lint:css
+
+      - run: npm run format:check
 
       - run: python3 tools/design-system.py check
 
       # ドキュメントの検査のスクリプトのテスト（documents/conventions/checks.md「テスト」）。
       - run: python3 -I tools/tests/test_check_documents.py
 
-      - name: ディスクの空き（最後）
-        if: always()
+  # 画面と開発用ツールの、短い時間で終わるテスト。
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "25.9"
+          cache: npm
+
+      # tools/dev-commands.test.ts が、小さなクレートで Clippy を動かす。
+      - name: Rust ツールチェーン（stable）
         run: |
-          df -h /
-          du -sh src-tauri/target 2>/dev/null || true
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+
+      - run: npm ci
+
+      - run: npm run test:light

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tools/check-secrets.py のテスト。本物の git と gitleaks を使う。
 
-実行（CI の secrets のジョブでも実行する。documents/spec/non-functional/testing.md「CI」）:
+実行（CI では実行しない。スクリプトを変えたときに手元で実行する。documents/spec/non-functional/testing.md「実行するとき」）:
     python3 -I tools/tests/test_check_secrets.py
 
 一時ディレクトリに git のリポジトリ（と、bare の origin）を作り、秘密の情報の形をしたにせの値を置いて、
