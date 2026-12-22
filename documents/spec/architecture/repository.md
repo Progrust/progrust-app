@@ -73,6 +73,7 @@ progrust-app/
 | `GITHUB_TOKEN` の既定の権限 | 読み取りだけ（`default_workflow_permissions` は `read`）。ワークフローも `contents: read` を書く |
 | Secret scanning と Push protection | 有効 |
 | Dependabot alerts | 有効 |
+| main のルールセット | CI のジョブ `check`・`secrets`・`test`（[テストの方針](../non-functional/testing.md)「CI」）が通るまで、マージできない。管理者は迂回できる |
 
 - Interaction limits は、期限が来ると外れ、誰でも Issue・コメント・pull request を書けるようになる。期限が来る前に、設定し直す。期限は `gh api repos/{所有者}/{リポジトリ}/interaction-limits` の `expires_at` で見る。
 - 外部の人が書いた Issue・コメント・pull request は、AI エージェントは読まない（[Issue の起票](../../conventions/issues.md)「オーナー以外が書いたもの」）。

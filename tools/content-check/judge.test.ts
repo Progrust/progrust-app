@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkJudge, SOLUTION_CHECK, STARTER_CHECK } from "./judge.ts";
 import type { Finding } from "./types.ts";
 
-// CI でキャッシュが無いときは、Tauri を含むクレート全体を debug でビルドするので、長めにする。
+// ビルドの結果が残っていないときは、Tauri を含むクレート全体を debug でビルドするので、長めにする。
 const JUDGE_TIMEOUT = 1_200_000;
 
 type Files = Record<string, string>;

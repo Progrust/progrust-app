@@ -1,6 +1,15 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { lessonVideos } from "./tools/lesson-videos.ts";
+
+// 時間のかかる開発用ツールのテスト（動画の描画と、実物の cargo での判定）。
+// npm test では実行し、CI で実行する npm run test:light では実行しない。
+const slowTests = [
+  "tools/content-check/judge.test.ts",
+  "tools/content-check/render.test.ts",
+  "tools/content-check/repository-content.test.ts",
+  "tools/content-stills/stills.test.ts",
+];
 
 export default defineConfig({
   plugins: [lessonVideos(), react()],
@@ -53,6 +62,14 @@ export default defineConfig({
         test: {
           name: "tools",
           include: ["tools/**/*.test.ts"],
+          exclude: [...configDefaults.exclude, ...slowTests],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "tools-slow",
+          include: slowTests,
           environment: "node",
         },
       },

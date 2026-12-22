@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "ADR 0248"
-description: "GitHub のリポジトリを公開し、LICENSE は置かずに再利用を認めず、外部の人の Issue と pull request は受け付けずに Interaction limits で絞り、秘密の情報を gitleaks で CI と push の前に確かめる"
+description: "GitHub のリポジトリを公開し、LICENSE は置かずに再利用を認めず、外部の人の Issue と pull request は受け付けずに Interaction limits で絞り、秘密の情報を gitleaks で CI と push の前に確かめる（ADR 0360 で CI を走らせるときを変えた）"
 ---
 
 - 日付: 2026-11-25
