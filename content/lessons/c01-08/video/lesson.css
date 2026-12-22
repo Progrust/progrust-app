@@ -1,0 +1,78 @@
+/* c01-08 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72、内容の上端 149（見出し 1 行）。右の列は右端 1135。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right {
+  position: absolute;
+  top: 149px;
+}
+
+/* declare・init・range: コードの幅 600、右の列は x 704・幅 431 */
+.pos-code {
+  left: 72px;
+  width: 600px;
+}
+
+.pos-right {
+  left: 704px;
+  width: 431px;
+}
+
+/* count: コードの幅 690、右の列は x 794・幅 341 */
+.pos-code.code-690 {
+  width: 690px;
+}
+
+.pos-right.right-341 {
+  left: 794px;
+  width: 341px;
+}
+
+/* func: コードの幅 630、右の列は x 734・幅 401（callout の 1 行が収まる幅） */
+.pos-code.code-630 {
+  width: 630px;
+}
+
+.pos-right.right-401 {
+  left: 734px;
+  width: 401px;
+}
+
+/* range: コードの下に置く、内容の幅いっぱいのメモリの検査の報告 */
+.pos-report {
+  position: absolute;
+  top: 532px;
+  left: 72px;
+  width: 1063px;
+}
+
+/* 列の中で、上から積む（間 24）。 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* 右の列の callout は列の幅いっぱいにして、右端を上のブロックにそろえる（入れ替えても箱の右端が動かない） */
+.video-stage .stack .callout {
+  width: 100%;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
