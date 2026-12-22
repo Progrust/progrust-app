@@ -2,7 +2,15 @@
 // 計画は、動画と演習を作る前に、別のエージェントがレビューし、計画のエージェントが直す。
 // できたレッスンのレビューは、計画のエージェントが、計画を作った会話の続きで行う。
 // 親のエージェントは置かず、このスクリプトが順番・並列・指摘の振り分け・再レビューを決める。
-import type { AgentCall, AgentResult, Role } from "./claude.ts";
+import {
+  SessionNotFoundError,
+  UsageLimitError,
+  type AgentCall,
+  type AgentResult,
+  type Role,
+  type Usage,
+} from "./claude.ts";
+import { retryTime } from "./limit.ts";
 import {
   forRereview,
   PLAN_REVIEW_SCHEMA,
@@ -29,20 +37,39 @@ export const MAX_REREVIEWS = 2;
 export type LessonKind = "lesson" | "video_only" | "chapter_review";
 
 // 引数を読む。誤っているときは、エラーの文を返す。
-// --resume を付けると、途中で止まった記録（run.json）の続きから動かす。
+// レッスン ID を並べると、その順に 1 つずつ作る。
+// --resume を付けると、最初のレッスンを、途中で止まった記録（run.json）の続きから動かす。残りは新しく作る。
 export function parseArgs(
   argv: string[],
-): { lesson: string; resume: boolean } | string {
+): { lessons: string[]; resume: boolean } | string {
   const resume = argv.includes("--resume");
-  const rest = argv.filter((arg) => arg !== "--resume");
-  if (rest.length !== 2 || rest[0] !== "--lesson") {
-    return "使い方: npm run content:make -- --lesson <レッスン ID> [--resume]";
+  const [option, ...lessons] = argv.filter((arg) => arg !== "--resume");
+  if (option !== "--lesson" || lessons.length === 0) {
+    return "使い方: npm run content:make -- --lesson <レッスン ID> [<次のレッスン ID> ...] [--resume]";
   }
-  const lesson = rest[1];
-  if (!/^(c|ch)\d{2}-(\d{2}|review)$/.test(lesson)) {
-    return `レッスン ID の形が違います: ${lesson}`;
+  const wrong = lessons.find((id) => !/^(c|ch)\d{2}-(\d{2}|review)$/.test(id));
+  if (wrong !== undefined) return `レッスン ID の形が違います: ${wrong}`;
+  if (new Set(lessons).size < lessons.length) {
+    return "同じレッスン ID が 2 回以上あります。";
   }
-  return { lesson, resume };
+  return { lessons, resume };
+}
+
+// レッスンを、並べた順に 1 つずつ作る。次のレッスンは、前のレッスンがマージされてから始める（前のレッスンの
+// 設計メモと台本を読んで作るため）。1 つでも失敗したら、そこで止まり、失敗したものから後のレッスンを返す。
+export async function makeInOrder(
+  lessons: string[],
+  resume: boolean,
+  makeOne: (lesson: string, resume: boolean) => Promise<void>,
+): Promise<{ remaining: string[]; error?: unknown }> {
+  for (const [index, lesson] of lessons.entries()) {
+    try {
+      await makeOne(lesson, resume && index === 0);
+    } catch (error) {
+      return { remaining: lessons.slice(index), error };
+    }
+  }
+  return { remaining: [] };
 }
 
 // レッスンの種類ごとに動かす作成のエージェント。計画は、どの種類でも動かす。
@@ -63,6 +90,8 @@ export interface CallRecord {
   startedAt: number;
   result?: AgentResult;
   error?: string;
+  // 5 時間の利用の制限で止まるまでに使った分。
+  spent?: { usage: Usage; durationMs: number };
 }
 
 export interface CheckRecord {
@@ -90,7 +119,7 @@ export interface RunState {
   finishedAt?: number;
   // 途中で止まったとき（エージェントの呼び出しが失敗したとき）の時刻。
   stoppedAt?: number;
-  // 止まってから続きを動かすまでの時間の合計。かかった時間から除く。
+  // 止まってから続きを動かすまでの時間と、利用の制限の解除を待った時間の合計。かかった時間から除く。
   pausedMs?: number;
   sessions: Partial<Record<Role, string>>;
   calls: CallRecord[];
@@ -103,6 +132,11 @@ export interface RunState {
   remaining: Finding[];
   addedTerms: TermEntry[];
   checks: CheckRecord[];
+  // 重い指摘が残ったので、マージせずに止めて、ユーザーに知らせたか。
+  held?: boolean;
+  // レッスンの pull request の番号と、マージされたことを確かめた時刻。
+  pullRequest?: number;
+  mergedAt?: number;
 }
 
 // スクリプトが外の世界に触れる部分。テストで差し替える。
@@ -114,6 +148,8 @@ export interface Environment {
   addTerms: (terms: TermEntry[]) => Promise<TermEntry[]>;
   newSessionId: () => string;
   now: () => number;
+  // 指した時刻まで待つ。
+  sleepUntil: (time: number) => Promise<void>;
   log: (message: string) => void;
   // 途中の状態を書き出す（スクリプトが途中で止まっても、そこまでの記録を残すため）。
   save: (state: RunState) => void;
@@ -209,6 +245,11 @@ export function rereviewPrompt(
   return `前のレビューの重い指摘を直しました。役割の定義の「作業: 再レビュー」に従い、resolved に指摘の id ごとの判定を書いてください。${note}\n\n直した指摘:\n\n${json(findings)}\n\n直した役割の記録:\n\n${json(notes)}`;
 }
 
+// 5 時間の利用の制限で止まった会話を、続きから動かすときの頼み方。
+export function continuePrompt(prompt: string): string {
+  return `利用の制限で、作業の途中で止まりました。制限が解除されたので、続きから進めてください。もうできているところは、作り直さないでください。止まったときに書きかけだったファイルがあれば、中身を確かめてから続けてください。\n\n頼んでいる作業は、次のとおりです。\n\n${prompt}`;
+}
+
 // 途中で止まった記録から、続きを動かすための状態を作る。
 // 続けられるのは、最初のレビューが終わる前までである。それより後で止まったときは、エラーの文を返す。
 export function resumeState(
@@ -265,39 +306,80 @@ export async function makeLesson(
   const made = (role: Maker) =>
     state.works.some((w) => w.role === role && w.task === "作る");
 
+  // 待った時間を、並列に動く役割で二重に数えないための、最後に待ち終わった時刻。
+  let waitedTo = 0;
+
+  // 5 時間の利用の制限が解除されるまで待つ。
+  async function waitForReset(message: string): Promise<void> {
+    const from = env.now();
+    const until = retryTime(message, from);
+    const time = new Date(until).toLocaleTimeString("ja-JP", { hour12: false });
+    env.log(`利用の制限に達しました（${message}）。${time} まで待ちます`);
+    state.stoppedAt ??= from;
+    env.save(state);
+    await env.sleepUntil(until);
+    const to = env.now();
+    state.pausedMs =
+      (state.pausedMs ?? 0) + Math.max(0, to - Math.max(from, waitedTo));
+    waitedTo = to;
+    delete state.stoppedAt;
+  }
+
   async function call(
     role: Role,
     task: string,
     prompt: string,
     schema: object,
   ): Promise<unknown> {
-    const resume = state.sessions[role] !== undefined;
-    const sessionId = state.sessions[role] ?? env.newSessionId();
-    state.sessions[role] = sessionId;
-    const record: CallRecord = { role, task, startedAt: env.now() };
-    state.calls.push(record);
-    env.log(`${MAKER_NAMES[role]}: ${task}を始めます`);
-    env.save(state);
-    try {
-      const result = await env.runAgent({
-        role,
-        task,
-        prompt,
-        schema,
-        sessionId,
-        resume,
-      });
-      record.result = result;
-      env.log(
-        `${MAKER_NAMES[role]}: ${task}が終わりました（${minutes(env.now() - record.startedAt)}）`,
-      );
-      return result.output;
-    } catch (error) {
-      record.error = error instanceof Error ? error.message : String(error);
-      state.stoppedAt = env.now();
-      throw error;
-    } finally {
+    // この作業の前からある会話か。
+    const continued = state.sessions[role] !== undefined;
+    let resume = continued;
+    let text = prompt;
+    for (;;) {
+      const sessionId = state.sessions[role] ?? env.newSessionId();
+      state.sessions[role] = sessionId;
+      const record: CallRecord = { role, task, startedAt: env.now() };
+      state.calls.push(record);
+      env.log(`${MAKER_NAMES[role]}: ${task}を始めます`);
       env.save(state);
+      try {
+        const result = await env.runAgent({
+          role,
+          task,
+          prompt: text,
+          schema,
+          sessionId,
+          resume,
+        });
+        record.result = result;
+        env.log(
+          `${MAKER_NAMES[role]}: ${task}が終わりました（${minutes(env.now() - record.startedAt)}）`,
+        );
+        return result.output;
+      } catch (error) {
+        record.error = error instanceof Error ? error.message : String(error);
+        if (error instanceof UsageLimitError) {
+          record.spent = { usage: error.usage, durationMs: error.durationMs };
+          await waitForReset(error.message);
+          // 同じ会話の続きから動かす。
+          resume = true;
+          text = continuePrompt(prompt);
+        } else if (
+          error instanceof SessionNotFoundError &&
+          resume &&
+          !continued
+        ) {
+          // 始めてすぐに制限で止まり、会話が残っていないときは、新しい会話で始める。
+          delete state.sessions[role];
+          resume = false;
+          text = prompt;
+        } else {
+          state.stoppedAt = env.now();
+          throw error;
+        }
+      } finally {
+        env.save(state);
+      }
     }
   }
 
@@ -308,6 +390,8 @@ export async function makeLesson(
   ): Promise<WorkOutput> {
     const output = (await call(role, task, prompt, WORK_SCHEMA)) as WorkOutput;
     state.works.push({ role, task, output });
+    // 並列に動く、もう片方の役割が失敗しても、できた作業を記録に残す。
+    env.save(state);
     return output;
   }
 
