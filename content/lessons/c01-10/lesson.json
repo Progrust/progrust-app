@@ -1,0 +1,21 @@
+{
+  "id": "c01-10",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "構造体",
+  "summary": "複数の値を 1 つの型にまとめる構造体の書き方と、代入や関数への受け渡しでメンバーがまるごとコピーされることを学ぶ",
+  "tags": ["struct", "メンバー", "typedef", "コピー", "member"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
