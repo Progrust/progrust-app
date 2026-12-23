@@ -53,7 +53,7 @@ progrust-app/
 | `node_modules/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/`、`__pycache__/`、`.DS_Store` | 依存とビルドの出力、OS やツールが作るもの |
 | `.agents/`、`.claude/skills/remotion-best-practices` | Remotion のスキル（配布元は GitHub の `remotion-dev/skills`）。リポジトリで配らない。手元では `skills-lock.json` から入れ直す（[開発環境と依存の版](development-environment.md)「エージェントのスキル」） |
 
-- `.claude/skills/` のうち、ここに挙げないスキル（`triage-issues`・`make-lesson` など、このリポジトリのために書いたもの）と、`.claude/agents/` のサブエージェントの定義（教材を作る役割。[教材の作り方](../../conventions/lesson-authoring.md)）は git に入れる。
+- `.claude/skills/` のうち、ここに挙げないスキル（`triage-issues` など、このリポジトリのために書いたもの）は git に入れる。
 
 ## 公開
 
