@@ -648,10 +648,10 @@ describe("質問のチャットパネル", () => {
   const input = () =>
     screen.getByRole("textbox", { name: "この動画について質問" });
 
-  // 質問を入力して、Cmd+Enter で送信する。
+  // 質問を入力して、Enter で送信する。
   async function ask(text: string) {
     fireEvent.change(input(), { target: { value: text } });
-    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    fireEvent.keyDown(input(), { key: "Enter" });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

@@ -52,6 +52,8 @@ const BASE_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   padding: { top: 12, bottom: 12 },
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
+  // スクロールバーの幅は、ほかの画面のスクロールバー（design-system/progrust/components/bundle.css）と同じ。
+  scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },
   automaticLayout: true,
   tabSize: 4,
   insertSpaces: true,

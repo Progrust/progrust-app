@@ -14,15 +14,20 @@ import { RecoveredFileToasts } from "./notifications/RecoveredFileToasts";
 import { ToastProvider } from "./notifications/Toasts";
 import { NavigationContext } from "./router";
 import type { Route } from "./router";
+import { focusScrollArea } from "./scrollArea";
 import { useLessonModal } from "./search/lessonModalContext";
 import { LessonModalProvider } from "./search/LessonModalProvider";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { VideoScreen } from "./video/VideoScreen";
 
-// 画面全体がスクロールしない画面。ほかの画面は、縦に長いページとしてスクロールする。
+// ヘッダーの下の高さに合わせて配置し、要るところだけを画面の中でスクロールする画面（レッスン一覧は、2 つの領域を
+// 別々にスクロールする）。ほかの画面は、縦に長いページとして、ヘッダーの下の全体をスクロールする。
 function isFixedHeight(route: Route): boolean {
   return (
-    route.name === "home" || route.name === "video" || route.name === "exercise"
+    route.name === "home" ||
+    route.name === "lessons" ||
+    route.name === "video" ||
+    route.name === "exercise"
   );
 }
 
@@ -64,22 +69,24 @@ function StartScreen() {
     };
   }, []);
   if (settings === "loading") {
-    return <div className="app app-page" />;
+    return <div className="app app-window" />;
   }
   if (settings !== "failed" && !settings.first_launch_completed) {
     const current = settings;
     return (
-      <div className="app app-page">
+      <div className="app app-window">
         <BareHeader />
-        <OnboardingScreen
-          onStart={async () => {
-            const saved = await updateSettings({
-              ...current,
-              first_launch_completed: true,
-            });
-            setSettings(saved);
-          }}
-        />
+        <div className="app-scroll" tabIndex={-1} ref={focusScrollArea}>
+          <OnboardingScreen
+            onStart={async () => {
+              const saved = await updateSettings({
+                ...current,
+                first_launch_completed: true,
+              });
+              setSettings(saved);
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -105,12 +112,21 @@ function MainApp() {
 function AppFrame({ route }: { route: Route }) {
   const { isOpen } = useLessonModal();
   return (
-    <div
-      className={`app ${isFixedHeight(route) ? "app-window" : "app-page"}`}
-      inert={isOpen}
-    >
+    <div className="app app-window" inert={isOpen}>
       <AppHeader />
-      <Screen route={route} />
+      {isFixedHeight(route) ? (
+        <Screen route={route} />
+      ) : (
+        // 画面ごとに作り直し、画面を切り替えたら、いちばん上から表示する。
+        <div
+          key={route.name}
+          className="app-scroll"
+          tabIndex={-1}
+          ref={focusScrollArea}
+        >
+          <Screen route={route} />
+        </div>
+      )}
     </div>
   );
 }

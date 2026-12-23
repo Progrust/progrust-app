@@ -9,6 +9,7 @@ import type { ChapterList } from "../commands/content";
 import { getProgress } from "../commands/progress";
 import type { ProgressSummary } from "../commands/progress";
 import { useNavigation } from "../router";
+import { focusScrollArea } from "../scrollArea";
 import { buildLessonList } from "./lessonList";
 import type { ChapterSection, LessonRow } from "./lessonList";
 import "./lessons.css";
@@ -145,7 +146,7 @@ export function LessonList({
             </div>
           ))}
         </nav>
-        <div className="lessons-chapters">
+        <div className="lessons-chapters" tabIndex={-1} ref={focusScrollArea}>
           {model.parts.map((part) => (
             <section
               key={part.language}

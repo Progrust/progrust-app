@@ -225,6 +225,7 @@
 * [ADR 0261](0261-derive-learned-elements-for-chat-from-bundled-content.md) - 質疑応答で AI に渡す既習の要素を、アプリは同梱した教材（要素マスタの `chapter`、前にある準備中でないレッスンの `primary_elements`、そのレッスンの `secondary_elements`）から求め、同じ章の前にある準備中のレッスンだけが導入する要素は含めない
 * [ADR 0267](0267-pass-c-lesson-titles-and-summaries-to-chat.md) - 質疑応答で、C のレッスンには既習の C のレッスンのタイトルと概要を渡し、Rust のレッスンにも C の章で学んだ内容として同じものを渡し、指示文のファイルは言語で分けない
 * [ADR 0284](0284-pass-terms-table-to-ai.md) - 訳語の表を質疑応答と演習問題生成の AI に渡し、回答と生成問題で教材と同じ語を使わせる
+* [ADR 0363](0363-send-chat-with-enter.md) - 質疑応答の入力欄は、Enter で送信し、Ctrl+Enter で改行する。Cmd+Enter での送信と、Shift+Enter・Option+Enter での改行も使えるようにする
 
 # 学習記録・分析
 
@@ -330,6 +331,9 @@
 * [ADR 0332](0332-notify-recovered-files-with-toasts.md) - 読み込めない settings.json・progress.json・jobs.json・下書きを退避したことをトーストで知らせ、試行ログの退避はログにだけ記録する。知らせる道として take_recovered_files・files_recovered と open_lesson の recovered_draft_file_name を作る
 * [ADR 0334](0334-open-logs-folder-from-settings-app-section.md) - 設定画面の「アプリ」の区分に「ログのフォルダを開く」を置き、open_in_os の logs で logs/ を開く
 * [ADR 0338](0338-sync-video-screen-settings-after-search-modal.md) - レッスン検索のモーダルで動画の設定を変えたら、閉じた後の下の画面（動画画面のプレーヤーと設定画面）もその設定にする
+* [ADR 0364](0364-fix-header-and-scroll-lesson-list-panes-separately.md) - ヘッダーを画面の上に固定してその下だけをスクロールし、レッスン一覧では見出しも固定して、章の目次とレッスンの一覧を別々にスクロールする
+* [ADR 0365](0365-align-top-page-columns-with-chapter-tiles.md) - トップページの「次のレッスン」と「総評」を、章ごとの完了率のタイルの 3 枚分と 2 枚分の幅にして縦の線をそろえ、その下の段も同じ幅にする
+* [ADR 0366](0366-thin-scrollbars.md) - アプリのスクロールバーを、macOS の既定の見た目から、幅 8px の淡いつまみだけのものに変え、エディタのスクロールバーも同じ幅にする
 
 # 非機能要件
 

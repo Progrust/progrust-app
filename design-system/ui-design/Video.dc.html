@@ -177,7 +177,7 @@
           </div>
         </sc-if>
         <sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
-          <form class="pg-composer" onsubmit="return false"><div class="pg-inbox"><textarea class="pg-textarea" rows="2" placeholder="この動画について質問" aria-label="この動画について質問"></textarea><div class="pg-inbox-foot"><span class="pg-inbox-hint">⌘ Enter で送信・Enter で改行</span><button class="pg-icon-btn pg-icon-btn--ink pg-icon-btn--sm" type="submit" aria-label="送信"><svg class="pg-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button></div></div></form>
+          <form class="pg-composer" onsubmit="return false"><div class="pg-inbox"><textarea class="pg-textarea" rows="2" placeholder="この動画について質問" aria-label="この動画について質問"></textarea><div class="pg-inbox-foot"><span class="pg-inbox-hint">Enter で送信・Ctrl Enter で改行</span><button class="pg-icon-btn pg-icon-btn--ink pg-icon-btn--sm" type="submit" aria-label="送信"><svg class="pg-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button></div></div></form>
         </sc-if>
         <sc-if value="{{isUnavailable}}" hint-placeholder-val="{{false}}">
           <div class="pg-chat-unavailable" role="note">

@@ -3,7 +3,9 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: var(--space-28) var(--space-28) 56px;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-28) var(--space-28) 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -41,25 +43,49 @@
   gap: var(--space-10);
 }
 
+/* 見出し（.lessons-head）は動かさず、章の目次とレッスンの一覧を、別々にスクロールする。 */
 .lessons-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  gap: var(--space-32);
-  align-items: flex-start;
+  gap: var(--space-16);
+}
+
+/* 内側の余白は、フォーカスの枠（外側に 4px）が切れないようにし、スクロールバーと中身を離すためのもの。
+   同じ分だけ外に出して、見出しと位置をそろえる。 */
+.lessons-body .pg-index,
+.lessons-chapters {
+  box-sizing: border-box;
+  margin: calc(-1 * var(--space-4)) 0 0 calc(-1 * var(--space-4));
+  padding: var(--space-4) var(--space-8) 56px var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .lessons-body .pg-index {
-  position: sticky;
-  top: var(--space-16);
+  width: 252px;
+}
+
+/* 縮めずに、はみ出した分をスクロールする。 */
+.lessons-body .pg-index > * {
+  flex-shrink: 0;
 }
 
 /* 「C 言語編」「Rust 編」の区切りの間は、章の間（40px）より広く空ける
-   （design-system/progrust/components/LessonList/README.md）。 */
+   （design-system/progrust/components/LessonList/README.md）。
+   右端は、余白とスクロールバーの幅（8px ずつ）だけ外に出し、一覧の右端を見出しの右端にそろえる。 */
 .lessons-chapters {
   flex: 1;
   min-width: 0;
+  margin-right: calc(-1 * var(--space-16));
   display: flex;
   flex-direction: column;
   gap: 64px;
+}
+
+/* キーでスクロールするためにフォーカスを移すだけで、押せる要素ではないので、枠を出さない。 */
+.lessons-chapters:focus {
+  outline: none;
 }
 
 .lessons-part {

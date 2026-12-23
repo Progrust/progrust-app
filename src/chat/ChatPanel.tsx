@@ -69,14 +69,25 @@ export function ChatPanel({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Enter" || !event.metaKey) {
+    if (event.key !== "Enter") {
       return;
     }
     // 日本語の変換中の Enter は、変換の確定であり、送信ではない。
+    // WKWebView では、確定の Enter が変換の終わった後に届くことがあり、keyCode の 229 で見分ける。
     if (event.nativeEvent.isComposing || event.keyCode === 229) {
       return;
     }
+    // Shift+Enter と Option+Enter は、入力欄の既定の動作（改行）のままにする。
+    if (event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
+    if (event.ctrlKey) {
+      // Ctrl+Enter では、入力欄は改行を入れないので、カーソルの位置に入れる。
+      // 取り消し（Cmd+Z）と最大の文字数が効くように、値を書き換えずに、入力として入れる。
+      document.execCommand("insertText", false, "\n");
+      return;
+    }
     submit();
   };
 
@@ -193,7 +204,7 @@ export function ChatPanel({
             />
             <div className="pg-inbox-foot">
               <span className="pg-inbox-hint">
-                ⌘ Enter で送信・Enter で改行
+                Enter で送信・Ctrl Enter で改行
               </span>
               <button
                 type="submit"
