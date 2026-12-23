@@ -57,8 +57,11 @@
 .video-stage text.code, .video-stage tspan.code { font-size: inherit; line-height: inherit; }
 
 /* ===== トップページ ===== */
-.pgx-home { flex: 1; min-height: 0; padding: var(--space-22) var(--space-28); display: flex; flex-direction: column; gap: var(--space-18); box-sizing: border-box; }
-.pgx-home-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-18); }
+.pgx-home { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-22) var(--space-28); display: flex; flex-direction: column; gap: var(--space-18); box-sizing: border-box; }
+/* 章のタイル（.pg-tiles）と縦の線をそろえ、左をタイル 3 枚分、右を 2 枚分の幅にする */
+.pgx-home-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-10); }
+.pgx-home-row > :first-child { grid-column: span 3; }
+.pgx-home-row > :last-child { grid-column: span 2; }
 .pgx-home-row--fill { flex: 1; min-height: 0; }
 .pgx-panel-head { display: flex; align-items: baseline; gap: var(--space-10); }
 .pgx-panel-head h2 { font-size: 14px; font-weight: 800; line-height: 1.5; }

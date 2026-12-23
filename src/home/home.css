@@ -2,6 +2,9 @@
 .pgx-home {
   flex: 1;
   min-height: 0;
+
+  /* ウィンドウが低いときや、環境の案内が出ているときに、はみ出した分をスクロールする。 */
+  overflow-y: auto;
   padding: var(--space-22) var(--space-28);
   display: flex;
   flex-direction: column;
@@ -9,10 +12,19 @@
   box-sizing: border-box;
 }
 
+/* 章のタイル（.pg-tiles。5 列、間は space-10）と縦の線をそろえ、左をタイル 3 枚分、右を 2 枚分の幅にする。 */
 .pgx-home-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: var(--space-18);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-10);
+}
+
+.pgx-home-row > :first-child {
+  grid-column: span 3;
+}
+
+.pgx-home-row > :last-child {
+  grid-column: span 2;
 }
 
 .pgx-home-fill {

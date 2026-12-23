@@ -108,6 +108,29 @@ it("メニューで各画面に移り、選んでいる項目だけに aria-curr
   }
 });
 
+it("ヘッダーは、スクロールする領域の外にあり、縦に長い画面を切り替えると、いちばん上から表示する", async () => {
+  const { container } = render(<App />);
+  await screen.findByRole("heading", { level: 1 });
+  const area = () => container.querySelector(".app-scroll");
+  // ホームとレッスン一覧は、画面の中でスクロールする。
+  expect(area()).toBeNull();
+  fireEvent.click(menu().getByRole("link", { name: "レッスン" }));
+  await screen.findByRole("heading", { level: 1, name: "レッスン" });
+  expect(area()).toBeNull();
+  // クリックしなくてもキーでスクロールできるよう、スクロールする領域にフォーカスを移す。
+  expect(container.querySelector(".lessons-chapters")).toHaveFocus();
+
+  fireEvent.click(menu().getByRole("link", { name: "設定" }));
+  await screen.findByRole("heading", { level: 1, name: "設定" });
+  const settings = area() as HTMLElement;
+  expect(settings).not.toContainElement(screen.getByRole("banner"));
+  expect(settings).toHaveFocus();
+  settings.scrollTop = 300;
+  fireEvent.click(menu().getByRole("link", { name: "問題生成" }));
+  await screen.findByRole("heading", { level: 1, name: "生成問題" });
+  expect(area()?.scrollTop).toBe(0);
+});
+
 it("生成問題がないとき、生成問題一覧は「まだ生成した問題はありません」を表示する", async () => {
   render(<App />);
   await screen.findByRole("heading", { level: 1 });

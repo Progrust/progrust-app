@@ -14,7 +14,7 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* ウィンドウの高さに合わせ、画面全体はスクロールしない。 */
+/* ウィンドウの高さに合わせ、画面全体はスクロールしない。ヘッダーは、いつも上に見えたままになる。 */
 .app-window {
   display: flex;
   flex-direction: column;
@@ -23,11 +23,16 @@ body,
   overflow: hidden;
 }
 
-/* 縦に長いページとして、画面全体がスクロールする。 */
-.app-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+/* 縦に長い画面の、スクロールする領域。ヘッダーの下に置き、ヘッダーは動かさない。 */
+.app-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* キーでスクロールするためにフォーカスを移すだけで、押せる要素ではないので、枠を出さない。 */
+.app-scroll:focus {
+  outline: none;
 }
 
 /* ヘッダーの検索窓と、その下に開く結果のドロップダウン（検索窓の右端に揃える）。 */

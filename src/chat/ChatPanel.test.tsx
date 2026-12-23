@@ -158,7 +158,7 @@ it("最後でないエラーの往復には「再試行」を出さない", () =
   expect(screen.queryByRole("button", { name: "再試行" })).toBeNull();
 });
 
-it("入力欄は 2,000 文字までで、Cmd+Enter で送信し、送信したら空にする", () => {
+it("入力欄は 2,000 文字までで、Enter で送信し、送信したら空にする", () => {
   const chat = makeChat([]);
   renderPanel(chat);
   const input = screen.getByRole("textbox");
@@ -166,21 +166,82 @@ it("入力欄は 2,000 文字までで、Cmd+Enter で送信し、送信した�
   fireEvent.change(input, { target: { value: "あ".repeat(2500) } });
   expect((input as HTMLTextAreaElement).value).toHaveLength(2000);
   fireEvent.change(input, { target: { value: "行1\n行2" } });
-  // Enter だけでは送信しない（改行）
-  fireEvent.keyDown(input, { key: "Enter" });
-  expect(chat.send).not.toHaveBeenCalled();
-  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
-  expect(chat.send).toHaveBeenCalledWith("行1\n行2");
+  // 既定の動作（改行）を止めて、送信する。
+  expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
+  expect(chat.send).toHaveBeenCalledExactlyOnceWith("行1\n行2");
   expect((input as HTMLTextAreaElement).value).toBe("");
 });
 
-it("日本語の変換中の Cmd+Enter では送信しない", () => {
+it("Cmd+Enter でも送信する", () => {
+  const chat = makeChat([]);
+  renderPanel(chat);
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "質問" } });
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  expect(chat.send).toHaveBeenCalledExactlyOnceWith("質問");
+});
+
+it("Ctrl+Enter では、送信せずに、カーソルの位置に改行を入れる", () => {
+  // jsdom には execCommand が無いので、入力欄に文字を入れて input イベントを送るものに置き換える。
+  const execCommand = vi.fn(
+    (_command: string, _showUi: boolean, text: string) => {
+      const target = document.activeElement as HTMLTextAreaElement;
+      target.setRangeText(
+        text,
+        target.selectionStart,
+        target.selectionEnd,
+        "end",
+      );
+      fireEvent.input(target);
+      return true;
+    },
+  );
+  Object.assign(document, { execCommand });
+  try {
+    const chat = makeChat([]);
+    renderPanel(chat);
+    const input = screen.getByRole<HTMLTextAreaElement>("textbox");
+    fireEvent.change(input, { target: { value: "前後" } });
+    input.focus();
+    input.setSelectionRange(1, 1);
+    expect(fireEvent.keyDown(input, { key: "Enter", ctrlKey: true })).toBe(
+      false,
+    );
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(input.value).toBe("前\n後");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(chat.send).toHaveBeenCalledExactlyOnceWith("前\n後");
+  } finally {
+    Reflect.deleteProperty(document, "execCommand");
+  }
+});
+
+it.each([
+  ["Shift+Enter", { shiftKey: true }],
+  ["Option+Enter", { altKey: true }],
+])("%s では送信せず、入力欄の既定の動作（改行）のままにする", (_name, keys) => {
+  const chat = makeChat([]);
+  renderPanel(chat);
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "質問" } });
+  expect(fireEvent.keyDown(input, { key: "Enter", ...keys })).toBe(true);
+  expect(chat.send).not.toHaveBeenCalled();
+});
+
+it("日本語の変換中の Enter では送信しない", () => {
   const chat = makeChat([]);
   renderPanel(chat);
   const input = screen.getByRole("textbox");
   fireEvent.change(input, { target: { value: "しつもん" } });
-  fireEvent.keyDown(input, { key: "Enter", metaKey: true, isComposing: true });
-  fireEvent.keyDown(input, { key: "Enter", metaKey: true, keyCode: 229 });
+  for (const keys of [{}, { metaKey: true }, { ctrlKey: true }]) {
+    // 変換の確定を妨げないよう、既定の動作も止めない。
+    expect(
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true, ...keys }),
+    ).toBe(true);
+    expect(
+      fireEvent.keyDown(input, { key: "Enter", keyCode: 229, ...keys }),
+    ).toBe(true);
+  }
   expect(chat.send).not.toHaveBeenCalled();
 });
 
@@ -189,7 +250,7 @@ it("空白だけの質問は送信しない", () => {
   renderPanel(chat);
   const input = screen.getByRole("textbox");
   fireEvent.change(input, { target: { value: " \n " } });
-  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  fireEvent.keyDown(input, { key: "Enter" });
   expect(chat.send).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "送信" })).toBeDisabled();
 });
