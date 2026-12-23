@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "ADR 0353"
-description: "教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける"
+description: "教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける（ADR 0372 で起動のしかたを変えた）"
 ---
 
 - 日付: 2026-12-20

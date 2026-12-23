@@ -32,7 +32,7 @@ description: "`tools/` の教材チェックツールで検証するチェック
 「模範解答」「初期コード」は、アプリと同じ判定処理（[コード実行・判定](../exercise-runner/index.md)）で判定する。判定処理は、バックエンド（`src-tauri/`）のクレートに置いた、判定だけを行うコマンドラインのプログラムとして動かす。C のレッスンの「模範解答」「初期コード」も、同じプログラムが、C の判定処理（[C のコードの提出（submit）](../exercise-runner/c-submit.md)）で判定する。
 
 - プログラムの名前は `progrust-judge`（`src-tauri/src/bin/progrust-judge.rs`）とする。Cargo の feature `content-check` を付けたときだけビルドし、アプリの `.app` には入れない。
-- 教材チェックツールは、このプログラムを `cargo run --manifest-path src-tauri/Cargo.toml --locked --features content-check --bin progrust-judge -- --lesson {レッスンのディレクトリ} --files {solution か starter}` で起動し、判定結果を JSON で標準出力から受け取る。演習のあるレッスンごとに、模範解答、初期コードの順に、1 つずつ判定する。
+- 教材チェックツールは、このプログラムを、はじめて判定するときに `cargo build --manifest-path src-tauri/Cargo.toml --locked --features content-check --bin progrust-judge` で 1 回だけビルドし、できた実行ファイルを、自分だけの一時ディレクトリに写す。判定のたびに、写したものを `--lesson {レッスンのディレクトリ} --files {solution か starter}` を付けて起動し、判定結果を JSON で標準出力から受け取る。すべての判定が終わったら、写したものを消す。`src-tauri/target/` の実行ファイルは、ほかの `cargo` が置き直すことがあるので、直接は起動しない。演習のあるレッスンごとに、模範解答、初期コードの順に、1 つずつ判定する。
 - C のレッスンの判定の作業領域は、Rust の判定の作業領域とは別のディレクトリにする（[C の演習の作業領域とビルド](../exercise-runner/c-project-assembly.md)）。C のレッスンの判定には、`clang` が使える macOS が要る。メモリリークの検査（[C のコードの提出（submit）](../exercise-runner/c-submit.md)「メモリリークの検査」）は、macOS でだけ行える。
 - 教材チェックツールは、macOS でないときは、C のレッスンの「模範解答」「初期コード」の判定を行わず、`progrust-judge` も起動しない。行わなかったレッスンは、警告の「C の判定」に出す。macOS で `clang` が見つからないときは、判定を行わずに、その検査のエラーにする。
 - `progrust-judge` は、レッスンの言語を、`--lesson` のディレクトリの 2 つ上を教材のディレクトリとして、その `chapters.json` の、レッスンが属する章の `language` から決める（[章とレッスンの並びの形式（chapters.json）](../content-format/chapters-json.md)）。
@@ -42,7 +42,7 @@ description: "`tools/` の教材チェックツールで検証するチェック
 - 判定は、学習者の提出（[コードの提出（submit）](../exercise-runner/submit.md)）と同じ手順・制限値で行う。判定結果の `status` が `passed` なら「模範解答」は通り、「初期コード」はエラーになる。
 - C のレッスンの判定結果の JSON は、同じ形に加えて、`memory_error` のテストケースの `detail`（`kind`・`location`・`report`）を含む。「模範解答」のエラーには、`memory_error` のテストケースの `kind` と `location` を入れる。
 - 判定結果の JSON は、提出の判定結果（[コードの提出（submit）](../exercise-runner/submit.md)「判定結果」）の `status`・`passed`・`total`・`cases` に、ビルドの出力（ANSI エスケープを除いたもの）の `build_output` を足したものとする。「模範解答」のエラーには、判定結果の要約（`status`、通過数、失敗したテストケース、最初に失敗したテストケースの `detail`）と、`compile_error` ではビルドの出力の先頭を入れる。
-- プログラムが判定結果を返さなかったとき（0 以外の終了コードで終わった、JSON を読めない、など）は、その検査（「模範解答」か「初期コード」）のエラーにする。
+- プログラムをビルドできなかったときと、プログラムが判定結果を返さなかったとき（0 以外の終了コードで終わった、JSON を読めない、など）は、その検査（「模範解答」か「初期コード」）のエラーにする。
 - 許可クレートを使う演習（`lesson.json` の `exercise.dependencies` が空でない演習）を判定するときは、`progrust-judge` が、判定の前に、判定の作業領域で初回準備（[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md)「初回準備」）の「実行する条件」を判定し、当てはまれば同じ手順で初回準備をする。初回準備にはネットワークが要る。判定の作業領域の初回準備では、手順の 4（`target-validate/` の複製）を行わない。教材チェックツールは生成問題の検証をしないからである。初回準備が失敗したときは、判定結果を返さずに 0 以外の終了コードで終わり、その検査のエラーになる。判定のビルドは、アプリと同じく `--offline` で行う。
 - 判定のビルドが、初回準備のやり直しが要る失敗（[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md)「初回準備のやり直しが要る失敗」）になったときは、`progrust-judge` は、判定の作業領域の `prepared.json` の `status` を `failed` にし、初回準備をやり直してから、1 回だけ判定し直す。やり直した初回準備が失敗したときと、また同じ失敗になったときは、判定結果を返さずに 0 以外の終了コードで終わり、その検査のエラーになる。
 

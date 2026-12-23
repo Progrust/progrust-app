@@ -416,8 +416,8 @@ pub fn main(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     }
 }
 
-/// 引数を読む。`--workspace` が無いときは [`DEFAULT_WORKSPACE`] にする。`cargo` は、`cargo run` が渡す環境変数
-/// `CARGO` を使い、無いときは、このプログラムをビルドした `cargo` を使う。`rustc` は、アプリの検出と同じく、
+/// 引数を読む。`--workspace` が無いときは [`DEFAULT_WORKSPACE`] にする。`cargo` は、環境変数 `CARGO` があれば
+/// それを使い、無いときは、このプログラムをビルドした `cargo` を使う。`rustc` は、アプリの検出と同じく、
 /// `cargo` と同じディレクトリのものを使う。
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<LessonJudgeOptions, String> {
     let mut lesson_dir = None;

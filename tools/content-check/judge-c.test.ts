@@ -10,8 +10,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { CargoProgramResult } from "../cargo-program.ts";
 import {
   C_JUDGE_WARNING,
+  cargoEnvironment,
   checkJudge,
   SOLUTION_CHECK,
   STARTER_CHECK,
@@ -23,7 +25,7 @@ import {
 import { report } from "./run.ts";
 import type { CheckOptions, Finding } from "./types.ts";
 
-// 実物の判定は、判定だけを行うプログラムを cargo run でビルドするので、長めにする。
+// 実物の判定は、判定だけを行うプログラムを cargo でビルドするので、長めにする。
 const JUDGE_TIMEOUT = 1_200_000;
 
 const C_EXERCISE = {
@@ -220,7 +222,7 @@ describe("macOS でないとき", () => {
     const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
     Object.defineProperty(process, "platform", { value: "linux" });
     try {
-      // C のレッスンだけなので、判定だけを行うプログラム（cargo run）を起動しない。
+      // C のレッスンだけなので、判定だけを行うプログラムをビルドも起動もしない。
       const findings = checkJudge(
         optionsOf(content({ "c01-01": cLesson(ECHO, PLUS_ONE) })),
       );
@@ -316,6 +318,63 @@ describe("macOS のとき（判定結果を差し替える）", () => {
         message: expect.stringContaining("passed、2/2 件通過"),
       }),
     ]);
+  });
+});
+
+describe("判定だけを行うプログラムのビルド", () => {
+  // 判定結果の JSON の代わりに、起動の失敗を返すプログラム（無いパス）を渡し、ビルドした回数と片付けを数える。
+  function countingBuild(result: CargoProgramResult) {
+    const count = { builds: 0 };
+    return {
+      count,
+      build: () => {
+        count.builds++;
+        return result;
+      },
+    };
+  }
+  const entry = {
+    id: "c01-01",
+    chapter: "c01",
+    dir: "/none",
+    rel: "lessons/c01-01",
+  };
+
+  it("何回判定しても 1 回だけビルドし、close で写したものを片付ける", () => {
+    let removed = 0;
+    const { build, count } = countingBuild({
+      ok: true,
+      program: { path: "/none/progrust-judge", remove: () => removed++ },
+    });
+    const environment = cargoEnvironment(build);
+    expect(count.builds).toBe(0);
+    for (const files of ["solution", "starter"] as const) {
+      expect(environment.run(entry, files, optionsOf("/none"))).toEqual({
+        ok: false,
+        message: expect.stringContaining("progrust-judge を起動できない"),
+      });
+    }
+    expect(count.builds).toBe(1);
+    expect(removed).toBe(0);
+    environment.close();
+    expect(removed).toBe(1);
+  });
+
+  it("ビルドに失敗したら、ビルドし直さずに、どの判定も同じ理由の失敗にする", () => {
+    const { build, count } = countingBuild({
+      ok: false,
+      status: 101,
+      message: "error: broken",
+    });
+    const environment = cargoEnvironment(build);
+    for (const files of ["solution", "starter"] as const) {
+      expect(environment.run(entry, files, optionsOf("/none"))).toEqual({
+        ok: false,
+        message: "error: broken",
+      });
+    }
+    expect(count.builds).toBe(1);
+    environment.close();
   });
 });
 

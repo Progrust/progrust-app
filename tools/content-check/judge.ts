@@ -1,7 +1,8 @@
 // 検査「模範解答」「初期コード」（documents/spec/content-guidelines/check-tool.md）。
 //
 // アプリと同じ判定処理で判定するために、バックエンドのクレートに置いた判定だけを行うプログラム
-// （src-tauri/src/bin/progrust-judge.rs）を `cargo run` で起動し、判定結果を JSON で受け取る（ADR 0208）。
+// （src-tauri/src/bin/progrust-judge.rs）を起動し、判定結果を JSON で受け取る（ADR 0208）。プログラムは、検査のはじめに
+// 1 回だけビルドし、自分だけの一時ディレクトリに写したものを起動する（ADR 0372）。
 //
 // - 演習のあるレッスン（動画のみのレッスンと準備中のレッスンを除く）ごとに、模範解答（solution/）と
 //   初期コード（starter/）を、この順に 1 つずつ判定する。作業領域が 1 つなので、同時には判定しない。
@@ -20,6 +21,10 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildCargoProgram,
+  type CargoProgramResult,
+} from "../cargo-program.ts";
+import {
   isCLesson,
   isDirectory,
   isPrepared,
@@ -36,8 +41,6 @@ export const C_JUDGE_WARNING = "C の判定";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // 判定だけを行うプログラムの名前（src-tauri/src/bin/progrust-judge.rs）。
 export const JUDGE_BIN = "progrust-judge";
-// このプログラムをビルドする Cargo の feature。アプリの .app には入れない（ADR 0222）。
-const JUDGE_FEATURE = "content-check";
 // ビルドの出力を、エラーの文に入れる行数の上限。
 const BUILD_OUTPUT_LINES = 20;
 
@@ -76,7 +79,28 @@ function exerciseDir(entry: LessonEntry): string | null {
   return join(entry.dir, "exercise");
 }
 
+// 判定だけを行うプログラムを起動する環境。プログラムは、はじめて判定するときに 1 回だけビルドする。
+// 判定するレッスンが無ければ、ビルドもしない。使い終わったら close を呼ぶ。
+export function cargoEnvironment(
+  build: () => CargoProgramResult = () => buildCargoProgram(JUDGE_BIN, ROOT),
+): JudgeEnvironment & { close: () => void } {
+  let built: CargoProgramResult | null = null;
+  return {
+    platform: process.platform,
+    run: (entry, files, options) => {
+      built ??= build();
+      if (!built.ok) return { ok: false, message: built.message };
+      return runJudge(built.program.path, entry, files, options);
+    },
+    close: () => {
+      if (built?.ok) built.program.remove();
+      built = null;
+    },
+  };
+}
+
 function runJudge(
+  program: string,
   entry: LessonEntry,
   files: Files,
   options: CheckOptions,
@@ -85,30 +109,14 @@ function runJudge(
     ? ["--workspace", options.judgeWorkspaceDir]
     : [];
   const result = spawnSync(
-    "cargo",
-    [
-      "run",
-      "--manifest-path",
-      join(ROOT, "src-tauri/Cargo.toml"),
-      "--locked",
-      "--quiet",
-      "--features",
-      JUDGE_FEATURE,
-      "--bin",
-      JUDGE_BIN,
-      "--",
-      "--lesson",
-      entry.dir,
-      "--files",
-      files,
-      ...workspace,
-    ],
+    program,
+    ["--lesson", entry.dir, "--files", files, ...workspace],
     { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   if (result.error) {
     return {
       ok: false,
-      message: `cargo を起動できない: ${result.error.message}`,
+      message: `${JUDGE_BIN} を起動できない: ${result.error.message}`,
     };
   }
   if (result.status !== 0) {
@@ -178,10 +186,20 @@ function summary(judgement: Judgement): string {
 
 export function checkJudge(
   options: CheckOptions,
-  environment: JudgeEnvironment = {
-    platform: process.platform,
-    run: runJudge,
-  },
+  environment?: JudgeEnvironment,
+): Finding[] {
+  if (environment) return judgeLessons(options, environment);
+  const cargo = cargoEnvironment();
+  try {
+    return judgeLessons(options, cargo);
+  } finally {
+    cargo.close();
+  }
+}
+
+function judgeLessons(
+  options: CheckOptions,
+  environment: JudgeEnvironment,
 ): Finding[] {
   const findings: Finding[] = [];
   for (const entry of readLessonEntries(options.contentDir)) {
