@@ -116,8 +116,8 @@
 * [ADR 0156](0156-define-all-elements-before-lessons-one-per-lesson.md) - 要素マスタの要素をレッスンを作る前にすべて決め、1 レッスン 1 要素を基本にして 145 件を定め、要素 ID の分類を Rust の機能のまとまりで付ける
 * [ADR 0191](0191-count-lesson-title-on-rendered-frames.md) - 教材チェックツールの検査「表紙」で、最初のシーンの描画したフレームごとに、表示している `LessonTitle` を、`LessonTitle` 自身が知らせる数で数え、どのフレームでも表示していないときと、2 つ以上表示しているフレームがあるときをエラーにする
 * [ADR 0192](0192-report-browser-console-errors-in-render-check.md) - 教材チェックツールの描画のチェックで、描画時の例外に加えて、ブラウザの console に出たエラーもエラーにし、console の警告はエラーにしない
-* [ADR 0208](0208-content-check-runs-judge-via-backend-cli.md) - 教材チェックツールの「模範解答」「初期コード」の判定を、バックエンドのクレートに置いた判定だけを行うコマンドラインのプログラム（`src-tauri/src/bin/`）を `cargo run` で起動して行い、作業領域を `src-tauri/target/` の下の専用のディレクトリにする
-* [ADR 0222](0222-build-judge-cli-only-with-content-check-feature.md) - 教材チェックツールが使う判定だけを行うプログラム（`progrust-judge`）を、Cargo の feature `content-check` を付けたときだけビルドしてアプリの `.app` に入れず、判定結果の JSON にビルドの出力を足し、判定できなかったレッスンをエラーにし、許可クレートを使う演習はまだ判定しない（ADR 0242 で許可クレートを使う演習の扱いを変えた）
+* [ADR 0208](0208-content-check-runs-judge-via-backend-cli.md) - 教材チェックツールの「模範解答」「初期コード」の判定を、バックエンドのクレートに置いた判定だけを行うコマンドラインのプログラム（`src-tauri/src/bin/`）を `cargo run` で起動して行い、作業領域を `src-tauri/target/` の下の専用のディレクトリにする（ADR 0372 で起動のしかたを変えた）
+* [ADR 0222](0222-build-judge-cli-only-with-content-check-feature.md) - 教材チェックツールが使う判定だけを行うプログラム（`progrust-judge`）を、Cargo の feature `content-check` を付けたときだけビルドしてアプリの `.app` に入れず、判定結果の JSON にビルドの出力を足し、判定できなかったレッスンをエラーにし、許可クレートを使う演習はまだ判定しない（ADR 0242 で許可クレートを使う演習の扱いを、ADR 0372 で起動のしかたを変えた）
 * [ADR 0242](0242-content-check-prepares-crates-before-judging.md) - 教材チェックツールは、許可クレートを使う演習の模範解答と初期コードも判定し、判定の前に progrust-judge が判定の作業領域で初回準備をする
 * [ADR 0245](0245-content-check-prepares-again-on-lost-crates.md) - 教材チェックツールの判定のビルドが、初回準備のやり直しが要る失敗になったときは、progrust-judge が判定の作業領域の prepared.json の status を failed にし、初回準備をやり直してから 1 回だけ判定し直し、また同じ失敗になったら判定結果を返さずに 0 以外の終了コードで終わる
 * [ADR 0269](0269-c-lesson-content-rules.md) - C の章の教材は、説明を短くまとめず、既習の C の内容だけを使い、Rust のコードを c01-01 の動画以外に登場させず、演習の出力を実行のたびに同じになるものにし、模範解答をメモリの検査で誤りが出ないものにし、c01-02〜c01-04 の演習はテストケースを 1 件以上でよいとする
@@ -134,13 +134,14 @@
 * [ADR 0347](0347-how-to-choose-lesson-search-tags.md) - レッスンの検索ワード（`tags`）には、主に扱う語・コードに出る名前・英語の呼び名・初めて説明するエラーのコードを、3〜8 語を目安に大事な順に書き、タイトルにある語・多くのレッスンに当てはまる語・予告するだけの語・1 文字の記号・表記の違いだけの語を書かない
 * [ADR 0348](0348-use-actual-program-output-in-rust-videos.md) - Rust のレッスンの動画に載せるプログラムの実行結果も、コンパイラの出力と同じく、実際に実行して得た出力を使い、行を省くことだけを認める
 * [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする（ADR 0359 でシーンの最後の文の終わりとして撮るフレームを変えた）
-* [ADR 0353](0353-run-content-code-with-app-runner.md) - 教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける
+* [ADR 0353](0353-run-content-code-with-app-runner.md) - 教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける（ADR 0372 で起動のしかたを変えた）
 * [ADR 0354](0354-print-lesson-context-with-separate-command.md) - 教材を作る AI のために、作るレッスンの前提（学習順での位置、使ってよい範囲、後で学ぶこと、前のレッスンの設計メモ、ディレクトリの状態）を、文書から手で組み立てさせず、教材チェックツールに入れない別のコマンド `npm run content:context` で Markdown にして出す
 * [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
 * [ADR 0358](0358-lock-content-check-judge-workspace.md) - 教材チェックツールの判定だけを行うプログラム `progrust-judge` が、判定の作業領域（`src-tauri/target/content-check/`）のロックのファイル `content-check.lock` を取ってから判定し、ほかが持っているときは外れるまで待つようにして、教材チェックツールを並べて実行しても判定の作業領域を取り合わないようにする
 * [ADR 0359](0359-take-scene-last-still-before-scene-fade.md) - 教材の動画の静止画を保存するツールが撮る、シーンの最後の文の終わりを、シーンの最後のフレームから、シーンの出入りのフェードが始まる 1 つ前のフレームに変え、各シーンの最後の画像とダークの画像が白紙にならないようにする
 * [ADR 0367](0367-read-line-numbers-1-4-7-in-kana.md) - ナレーションの行番号と行の数のうち、VOICEPEAK が読み間違える 1・4・7 を、漢数字でなくかなで `say` に書く（ADR 0371 で 9 もかなで書くことに変えた）
 * [ADR 0371](0371-read-kata-alone-and-gata-in-type-names.md) - ナレーションの「型」を、単体では「かた」、「整数型」「int 型」のように型の名前や種類の後ろに付くときは「がた」と読み、「型」と、行番号の 9 と、小数の 7 を、漢字でなくかなで `say` に書く
+* [ADR 0372](0372-run-private-copy-of-cargo-built-tools.md) - 教材チェックツールの判定のプログラム `progrust-judge` と、教材のコードを動かすプログラム `progrust-run` を、`cargo run` でなく、`cargo build` でビルドした実行ファイルを自分だけの一時ディレクトリに写して起動し、並べて動かしたときに macOS に SIGKILL で止められないようにする
 
 # コード実行・判定
 

@@ -1,6 +1,6 @@
 // 教材チェックツールの検査「模範解答」「初期コード」（documents/spec/content-guidelines/check-tool.md）のテスト。
 // エラーになる教材とならない教材を一時ディレクトリに作り、実物の cargo で判定する。
-// 判定だけを行うプログラムを cargo run でビルドするので、はじめての実行には数分かかることがある。
+// 判定だけを行うプログラムを cargo でビルドするので、はじめての実行には数分かかることがある。
 // 許可クレートを使う演習（名前が crates- で始まるレッスン）は、判定の作業領域の初回準備でクレートをダウンロードするので、
 // ネットワークが要る（ダウンロード済みなら要らない）。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

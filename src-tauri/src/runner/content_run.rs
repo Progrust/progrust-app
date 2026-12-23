@@ -261,7 +261,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<ContentRun
     })
 }
 
-/// 引数から、動かすコードと使うものを決める。`cargo` は、`cargo run` が渡す環境変数 `CARGO` を使い、無いときは、
+/// 引数から、動かすコードと使うものを決める。`cargo` は、環境変数 `CARGO` があればそれを使い、無いときは、
 /// このプログラムをビルドした `cargo` を使う。`clang` は、アプリの検出と同じ順（`PATH` → `/usr/bin`）に探す。
 /// アプリの設定（`tool_paths`）は読まない。
 pub fn prepare(args: &ContentRunArgs) -> Result<ContentRunOptions, ContentRunError> {

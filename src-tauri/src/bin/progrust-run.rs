@@ -1,6 +1,6 @@
 //! 教材のコードを、アプリと同じ方法でビルド・実行して出力を得るコマンドラインのプログラム
 //! （spec/content-guidelines/run-tool.md、ADR 0353）。`npm run content:run` が、
-//! `cargo run --features content-check --bin progrust-run` で起動する（feature を付けたときだけビルドし、アプリには
+//! `cargo build` でビルドし、写したものを起動する（ADR 0372。feature `content-check` を付けたときだけビルドし、アプリには
 //! 入れない）。中身は `progrust_lib::runner::content_run`。
 
 use std::process::ExitCode;

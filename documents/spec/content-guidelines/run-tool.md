@@ -7,7 +7,7 @@ description: "`npm run content:run` で、教材の C と Rust のコードを�
 `tools/content-run/` に、教材のコードをアプリと同じ方法でビルド・実行して出力を得るツールを用意する。教材を作る AI エージェントが、動画に載せるコンパイラの出力・プログラムの実行結果・メモリの検査の報告（[動画の作成ルール](video.md)「コード」「エラー」、[C の章の教材の作成ルール](c-lessons.md)「動画」）を得るために使う。実行するコマンドは `npm run content:run` とする。
 
 - 教材チェックツール（[教材チェックツール](check-tool.md)）には含めない。CI では実行せず、教材の合否も決めない。
-- ビルドと実行は、バックエンド（`src-tauri/`）のクレートに置いたコマンドラインのプログラム `progrust-run`（`src-tauri/src/bin/progrust-run.rs`）が、アプリの実行・提出と同じ部品で行う。Cargo の feature `content-check` を付けたときだけビルドし、アプリの `.app` には入れない。`tools/content-run/main.ts` が、`cargo run --manifest-path src-tauri/Cargo.toml --locked --quiet --features content-check --bin progrust-run -- …` で起動し、出力と終了コードをそのまま返す。
+- ビルドと実行は、バックエンド（`src-tauri/`）のクレートに置いたコマンドラインのプログラム `progrust-run`（`src-tauri/src/bin/progrust-run.rs`）が、アプリの実行・提出と同じ部品で行う。Cargo の feature `content-check` を付けたときだけビルドし、アプリの `.app` には入れない。`tools/content-run/main.ts` が、`cargo build --manifest-path src-tauri/Cargo.toml --locked --quiet --features content-check --bin progrust-run` でビルドし、できた実行ファイルを自分だけの一時ディレクトリに写して起動し、出力と終了コードをそのまま返す。終わったら、写したものを消す。`src-tauri/target/` の実行ファイルは、ほかの `cargo` が置き直すことがあるので、直接は起動しない。
 - 許可クレートを使うコード（`[dependencies]` が要るコード）は扱わない。Rust のコードは、依存の無い演習と同じ `Cargo.toml` でビルドする。
 - 1 つのファイル（C は `main.c`、Rust は `src/main.rs`）だけのコードを扱う。複数のファイルのコードと、テスト実行（[コードの実行（run）](../exercise-runner/run.md)「テスト実行」）は扱わない。
 
@@ -82,8 +82,8 @@ macOS でだけ動かせる。
 
 | 言語 | 要るもの |
 |---|---|
-| C | macOS と `clang`。`clang` は、教材チェックツールと同じく、アプリの検出（[C のツール（clang）への依存](../architecture/c-toolchain.md)「検出」）から設定で指定したパスを除いた順（`PATH` の各ディレクトリ → `/usr/bin`）で探す。アプリの設定（`settings.json`）は読まない。`cargo` は、ツールの起動（`cargo run`）にだけ使う |
-| Rust | `cargo`（ツールを起動した `cargo`）と、同じツールチェーンの rustfmt と Clippy |
+| C | macOS と `clang`。`clang` は、教材チェックツールと同じく、アプリの検出（[C のツール（clang）への依存](../architecture/c-toolchain.md)「検出」）から設定で指定したパスを除いた順（`PATH` の各ディレクトリ → `/usr/bin`）で探す。アプリの設定（`settings.json`）は読まない。`cargo` は、ツールのビルドにだけ使う |
+| Rust | `cargo`（環境変数 `CARGO` があればその `cargo`、無ければツールをビルドした `cargo`）と、同じツールチェーンの rustfmt と Clippy |
 
 - `--lesson`・`--block` では、そのレッスンの `video/script.json` が要る。ほかの教材のファイル（`chapters.json`・`lesson.json` など）は読まない。
 
