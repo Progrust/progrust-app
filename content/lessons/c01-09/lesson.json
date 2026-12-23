@@ -1,0 +1,30 @@
+{
+  "id": "c01-09",
+  "chapter": "c01",
+  "kind": "lesson",
+  "title": "文字列",
+  "summary": "C の文字列が、終わりに '\\0' の付いた char の配列であることを学び、文字数を数え、1 文字ずつたどり、標準入力から単語を安全に読む",
+  "tags": [
+    "文字列リテラル",
+    "'\\0'",
+    "ヌル文字",
+    "strlen",
+    "string.h",
+    "%s",
+    "char",
+    "string"
+  ],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

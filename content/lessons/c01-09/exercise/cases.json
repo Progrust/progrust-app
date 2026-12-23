@@ -1,0 +1,32 @@
+[
+  {
+    "name": "例: つながらない単語がある",
+    "stdin": "apple tiger egg\ngiraffe\n",
+    "expected_stdout": "apple: 5 点\ntiger: e から始まっていません\negg: 3 点\ngiraffe: 7 点\n合計: 15 点\n"
+  },
+  {
+    "name": "10 点の文字がある",
+    "stdin": "quiz zigzag\nbox\ngoat tuxedo\nox\n",
+    "expected_stdout": "quiz: 22 点\nzigzag: 24 点\nbox: g から始まっていません\ngoat: 4 点\ntuxedo: 15 点\nox: 11 点\n合計: 76 点\n"
+  },
+  {
+    "name": "20 文字の単語がある",
+    "stdin": "uncharacteristically\nyes\ncounterrevolutionary\nsun\nnight\n",
+    "expected_stdout": "uncharacteristically: 20 点\nyes: 3 点\ncounterrevolutionary: s から始まっていません\nsun: 3 点\nnight: 5 点\n合計: 31 点\n"
+  },
+  {
+    "name": "1 文字の単語がある",
+    "stdin": "a\ni\napple\ne\nx\neel\n",
+    "expected_stdout": "a: 1 点\ni: a から始まっていません\napple: 5 点\ne: 1 点\nx: e から始まっていません\neel: 3 点\n合計: 10 点\n"
+  },
+  {
+    "name": "つながらない単語が続く",
+    "stdin": "dog\ncat\ntiger\nrabbit\ngold\n",
+    "expected_stdout": "dog: 3 点\ncat: g から始まっていません\ntiger: g から始まっていません\nrabbit: g から始まっていません\ngold: 4 点\n合計: 7 点\n"
+  },
+  {
+    "name": "空の入力",
+    "stdin": "",
+    "expected_stdout": "合計: 0 点\n"
+  }
+]
