@@ -76,9 +76,10 @@ unicode-normalization = "0.1.26"
 tauri = { version = "~2.12.7", features = ["test"] }
 
 # Tauri の資料の推奨に合わせる: https://tauri.app/concept/size/#cargo-configuration
+# ただし、資料にある `panic = "abort"` は書かない。書くと、動画のシークで取り消された音声の読み込みに wry が
+# 答えたときの例外を受け止められず、アプリが落ちる（ADR 0369）。
 [profile.release]
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
 strip = true

@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "開発環境と依存の版"
-description: "アプリの開発に要るもの（Node.js、npm、Rust ツールチェーン、Xcode Command Line Tools、gitleaks）、パッケージマネージャー（npm）、主な依存の版と版の固定のしかた（`package.json`・`package-lock.json`・`Cargo.lock`）、版を上げるときに確かめること、アプリの識別子（`com.progrust.desktop`）と開発時の識別子、lint と整形の道具、秘密の情報の検査（gitleaks の版の固定、`npm run secrets:check` が確かめるものと確かめないもの、自己点検、版を変えるとき）、git に入れないエージェントのスキル（Remotion のスキル）を `skills-lock.json` から入れ直す手順、開発時の起動・本番ビルドなどの npm のコマンドの名前を定める。"
+description: "アプリの開発に要るもの（Node.js、npm、Rust ツールチェーン、Xcode Command Line Tools、gitleaks）、パッケージマネージャー（npm）、主な依存の版と版の固定のしかた（`package.json`・`package-lock.json`・`Cargo.lock`）、版を上げるときに確かめること、アプリの識別子（`com.progrust.desktop`）と開発時の識別子、lint と整形の道具、秘密の情報の検査（gitleaks の版の固定、`npm run secrets:check` が確かめるものと確かめないもの、自己点検、版を変えるとき）、git に入れないエージェントのスキル（Remotion のスキル）を `skills-lock.json` から入れ直す手順、開発時の起動・本番ビルドなどの npm のコマンドの名前、本番ビルドの最適化の設定（`panic` を `unwind` のままにすることを含む）を定める。"
 ---
 
 ## 開発に要るもの
@@ -158,3 +158,4 @@ Remotion のスキル（`remotion-best-practices`）は、git に入れない（
 | `npm run content:new` | レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から作るツール（[教材のレッスンのひな形を作るツール](../content-guidelines/new-lesson-tool.md)）。`--lesson` でレッスンを指定する。CI では実行しない |
 
 - Tauri が開発時の起動と本番ビルドの前に実行するフロントエンドだけのコマンド（`beforeDevCommand`・`beforeBuildCommand`）は、`npm run dev:web`（Vite の開発サーバー）と `npm run build:web`（Vite のビルド）にする。
+- 本番ビルドの最適化の設定（`src-tauri/Cargo.toml` の `[profile.release]`）は、Tauri の資料が推奨する設定に合わせる。ただし、`panic = "abort"` は書かず、Rust の既定の `unwind` のままにする。

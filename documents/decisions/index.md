@@ -45,6 +45,7 @@
 * [ADR 0336](0336-search-highlights-widen-to-normalized-units.md) - レッスン検索の小文字化を 1 文字ずつにし、正規化で長さが変わる部分の途中で一致したときは強調する範囲をその部分の元の文字全体に広げ、起動時に索引を作れなくても起動を止めずに search_lessons がそのエラーを返す
 * [ADR 0345](0345-do-not-bundle-content-authoring-files.md) - 教材を作るためだけのファイル（定型のセリフの `content/phrases.md` と、レッスンの設計メモの `content/lessons/{lesson_id}/design.md`）を、アプリに同梱しない
 * [ADR 0357](0357-remove-resources-copied-next-to-executable-before-build.md) - ビルドスクリプトが、Tauri のビルドの処理の前に、前のビルドで実行ファイルの隣に写した同梱データ（content/・runner/・prompts/・templates/・generation-rules/）を消し、リポジトリから消したファイルが開発時の起動のアプリに残らないようにする
+* [ADR 0369](0369-keep-panic-unwind-in-release-build.md) - 本番ビルドの設定から `panic = "abort"` を外し、Rust の既定の `unwind` のままにして、取り消された音声の読み込みに答えたときの例外でアプリが落ちないようにする
 
 # 教材データ形式
 
