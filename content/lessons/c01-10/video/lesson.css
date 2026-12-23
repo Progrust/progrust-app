@@ -1,0 +1,92 @@
+/* c01-10 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72、内容の上端 149（見出し 1 行）。右の列は右端 1135。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right,
+.pos-foot {
+  position: absolute;
+  top: 149px;
+}
+
+/* define・copy・array: コードの幅 690、右の列は x 794・幅 341 */
+.pos-code {
+  left: 72px;
+  width: 690px;
+}
+
+.pos-right {
+  left: 794px;
+  width: 341px;
+}
+
+/* func: コードの幅 600、右の列は x 704・幅 431 */
+.pos-code.code-600 {
+  width: 600px;
+}
+
+.pos-right.right-431 {
+  left: 704px;
+  width: 431px;
+}
+
+/* typedef: 左右 2 列（左 x 72・幅 540、右 x 644・幅 491） */
+.pos-code.code-before {
+  width: 540px;
+}
+
+.pos-code.code-after {
+  left: 644px;
+  width: 491px;
+}
+
+/* 右の列の下の段（図の下の出力と callout）の上端 */
+.pos-right.top-373 {
+  top: 373px;
+}
+
+.pos-right.top-423 {
+  top: 423px;
+}
+
+.pos-right.top-435 {
+  top: 435px;
+}
+
+/* コードの下の段の callout */
+.pos-foot {
+  left: 72px;
+}
+
+.pos-foot.foot-copy {
+  top: 500px;
+  width: 690px;
+}
+
+.pos-foot.foot-typedef {
+  top: 468px;
+  width: 1063px;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* callout は置いた列の幅いっぱいにする（入れ替えても箱の右端が動かない） */
+.video-stage .pos-right .callout,
+.video-stage .pos-foot .callout {
+  width: 100%;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}

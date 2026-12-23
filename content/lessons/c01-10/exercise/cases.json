@@ -1,0 +1,27 @@
+[
+  {
+    "name": "例: 退場した選手がいる",
+    "stdin": "1 2\n3 3\n2 3\n2 0\n2 0\n2 0\n2 0\n2 0\n2 2\n1 0\n4 1\n3 2\n",
+    "expected_stdout": "1 番 Aoki: 2 点 (ファウル 1 回)\n2 番 Ito: 3 点 (退場)\n3 番 Sato: 5 点 (ファウル 0 回)\n4 番 Mori: 1 点 (ファウル 0 回)\n最多得点: Sato (5 点)\n"
+  },
+  {
+    "name": "最多得点の選手が 2 人いる",
+    "stdin": "4 2\n2 1\n1 3\n2 2\n4 2\n1 1\n",
+    "expected_stdout": "1 番 Aoki: 4 点 (ファウル 0 回)\n2 番 Ito: 3 点 (ファウル 0 回)\n3 番 Sato: 0 点 (ファウル 0 回)\n4 番 Mori: 4 点 (ファウル 0 回)\n最多得点: Aoki (4 点)\n"
+  },
+  {
+    "name": "ファウルが 4 回の選手がいる",
+    "stdin": "4 0\n4 2\n4 0\n4 0\n4 3\n4 0\n4 3\n1 2\n",
+    "expected_stdout": "1 番 Aoki: 2 点 (ファウル 0 回)\n2 番 Ito: 0 点 (ファウル 0 回)\n3 番 Sato: 0 点 (ファウル 0 回)\n4 番 Mori: 8 点 (ファウル 4 回)\n最多得点: Mori (8 点)\n"
+  },
+  {
+    "name": "退場した選手が最多得点",
+    "stdin": "3 3\n3 0\n3 3\n3 0\n3 0\n1 2\n3 0\n3 0\n3 0\n3 3\n1 3\n",
+    "expected_stdout": "1 番 Aoki: 5 点 (ファウル 0 回)\n2 番 Ito: 0 点 (ファウル 0 回)\n3 番 Sato: 6 点 (退場)\n4 番 Mori: 0 点 (ファウル 0 回)\n最多得点: Sato (6 点)\n"
+  },
+  {
+    "name": "空の入力",
+    "stdin": "",
+    "expected_stdout": "1 番 Aoki: 0 点 (ファウル 0 回)\n2 番 Ito: 0 点 (ファウル 0 回)\n3 番 Sato: 0 点 (ファウル 0 回)\n4 番 Mori: 0 点 (ファウル 0 回)\n最多得点: Aoki (0 点)\n"
+  }
+]
