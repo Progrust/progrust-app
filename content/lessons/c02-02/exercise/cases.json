@@ -1,0 +1,32 @@
+[
+  {
+    "name": "例: 青から赤へ 2 回移す",
+    "stdin": "5 3\n2\n6\n2\n6\n",
+    "expected_stdout": "赤: 5 L\n青: 1 L\n合計: 6 L\n差: 4 L\n"
+  },
+  {
+    "name": "操作が 1 つも無い",
+    "stdin": "5 3\n",
+    "expected_stdout": "赤: 0 L\n青: 0 L\n合計: 0 L\n差: 0 L\n"
+  },
+  {
+    "name": "赤から青へ移して、赤に残る",
+    "stdin": "5 3\n1\n5\n",
+    "expected_stdout": "赤: 2 L\n青: 3 L\n合計: 5 L\n差: 1 L\n"
+  },
+  {
+    "name": "空の水差しと、いっぱいの水差し",
+    "stdin": "5 3\n5\n1\n2\n5\n",
+    "expected_stdout": "赤: 5 L\n青: 3 L\n合計: 8 L\n差: 2 L\n"
+  },
+  {
+    "name": "3 L と 5 L で 4 L を量る",
+    "stdin": "3 5\n2\n6\n3\n6\n2\n6\n",
+    "expected_stdout": "赤: 3 L\n青: 4 L\n合計: 7 L\n差: 1 L\n"
+  },
+  {
+    "name": "1 L と 1000 L",
+    "stdin": "1 1000\n2\n6\n3\n6\n1\n4\n5\n",
+    "expected_stdout": "赤: 0 L\n青: 1 L\n合計: 1 L\n差: 1 L\n"
+  }
+]

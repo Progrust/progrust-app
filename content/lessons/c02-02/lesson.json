@@ -1,0 +1,21 @@
+{
+  "id": "c02-02",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "ポインタと関数",
+  "summary": "ポインタを関数に渡して、呼び出し元の変数を書き換えたり、複数の結果を受け取ったりする方法を学ぶ",
+  "tags": ["値の入れ替え", "swap", "呼び出し元", "scanf", "const", "複数の結果"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

@@ -1,0 +1,770 @@
+{
+  "t1": {
+    "seconds": 4.155021,
+    "say": "このレッスンでは、ポインタを関数に渡す使い方を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 8.738813,
+    "say": "関数の中から呼び出しもとの変数を書き換える方法と、スキャンエフにアンドを付ける理由、そしてコンストを付けたポインタを見ていきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 7.207167,
+    "say": "これは、ハイキングのいちにちめとふつかめに歩く距離を、関数スワップで入れ替えようとする、プログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 6.463563,
+    "say": "十二行目で、スワップに、いちにちめの距離のデイワンと、ふつかめの距離のデイツーを渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 9.494167,
+    "say": "シーいちのななで学んだとおり、引数には、あたいのコピーが渡ります。スワップのエーとビーは、メインの変数とは別の変数です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 6.648708,
+    "say": "よんぎょうめから六行目で、エーとビーのあたいは入れ替わりますが、メインのデイワンとデイツーは変わりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 4.086521,
+    "say": "実行しても、元の順番の十二と八が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c6": {
+    "seconds": 6.594479,
+    "say": "リターンで返せるあたいはひとつだけなので、入れ替えたふたつのあたいを、そのまま返すこともできません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w1": {
+    "seconds": 5.989354,
+    "say": "これは、同じプログラムを、あたいの代わりに、変数のアドレスを渡すように変えたものです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w2": {
+    "seconds": 4.144813,
+    "say": "三行目では、エーとビーを、イントを指すポインタに変えました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w3": {
+    "seconds": 5.000125,
+    "say": "十二行目では、アンドを付けて、デイワンとデイツーのアドレスを渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w4": {
+    "seconds": 8.759063,
+    "say": "引数に渡るのは、今度もコピーです。ただし、アドレスのコピーなので、エーはデイワンを指し、ビーはデイツーを指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w5": {
+    "seconds": 6.242688,
+    "say": "よんぎょうめでは、エーの指す先のあたい、つまりデイワンの十二を、変数テンプに取っておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w6": {
+    "seconds": 5.443146,
+    "say": "取っておかないと、次の五行目で上書きされて、十二が失われてしまうからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w7": {
+    "seconds": 8.119896,
+    "say": "その五行目では、ビーの指す先のあたいを、エーの指す先に書き込みます。これで、デイワンが八に変わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w8": {
+    "seconds": 7.597417,
+    "say": "六行目では、テンプのあたいを、ビーの指す先に書き込みます。今度は、デイツーが十二に変わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w9": {
+    "seconds": 7.431458,
+    "say": "実行すると、八と十二が出力されます。スワップの中から、メインの変数を書き換えられました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w10": {
+    "seconds": 9.713688,
+    "say": "デイワンを書き換えるには、アスタリスクを付けて代入します。エーイコールビーと書くと、エーの指す先が変わるだけで、デイワンは変わりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f1": {
+    "seconds": 5.740188,
+    "say": "シーいちのごで、スキャンエフに渡す変数にアンドを付けたのも、スワップと同じ理由です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f2": {
+    "seconds": 6.3295,
+    "say": "これは、いちにちに歩く時間を、ふんの単位で読んで、そのまま出力するプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f3": {
+    "seconds": 8.223271,
+    "say": "スキャンエフは、読んだ整数を、メインの変数トータルに書き込みます。あたいのコピーをもらっても、書き込めません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f4": {
+    "seconds": 10.245792,
+    "say": "そこで、五行目のように、トータルのアドレスを渡します。百五十と入力すると、スキャンエフは、指す先のトータルに百五十を書き込みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f5": {
+    "seconds": 8.603396,
+    "say": "一方、六行目のプリントエフは、あたいを出力するだけなので、あたいのコピーで足ります。だから、アンドを付けません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f6": {
+    "seconds": 4.954438,
+    "say": "スキャンエフに要るのは、アンドという記号ではなく、書き込む場所のアドレスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f7": {
+    "seconds": 6.604354,
+    "say": "書き込む変数のアドレスが、もうポインタに入っているなら、アンドを付けずに、そのポインタを渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m1": {
+    "seconds": 6.656438,
+    "say": "これは、歩く時間の百五十ぷんを、関数スプリットで、時間とふんに分けるプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m2": {
+    "seconds": 4.992813,
+    "say": "結果がふたつあるので、もどりちではなく、ポインタを使ってメインに渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3": {
+    "seconds": 7.389292,
+    "say": "メインは、きゅうぎょうめと十行目で、結果を入れる変数を用意しておき、じゅういちぎょうめで、そのアドレスを渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m4": {
+    "seconds": 7.93,
+    "say": "スプリットは、よんぎょうめで、六十で割ったあたいを、エイチの指す先に書き込みます。アワーズは二になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5": {
+    "seconds": 7.365229,
+    "say": "五行目では、六十で割った余りを、エムの指す先に書き込みます。ミニッツは三十になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m6": {
+    "seconds": 5.188813,
+    "say": "実行すると、にじかん三十ぷんを表す、にと三十が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m7": {
+    "seconds": 6.347333,
+    "say": "三行目のトータルは、スプリットが読むだけの引数なので、ポインタにせず、あたいを渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m8": {
+    "seconds": 8.731292,
+    "say": "スキャンエフは、読んだあたいをポインタで、読めた個数をもどりちで返します。このように、両方を使う関数もあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k1": {
+    "seconds": 7.135021,
+    "say": "これは、キロメートルの単位の距離を、メートルに直して出力する関数と、それを呼び出すメインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k2": {
+    "seconds": 8.510813,
+    "say": "十行目では、デイワンのアドレスを渡しています。この呼び出しだけを見ても、デイワンが書き換えられるかどうかは分かりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k3": {
+    "seconds": 8.352354,
+    "say": "そこで、三行目のように、かたの前にコンストを付けます。ケーエムの指す先を書き換えない、という約束になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k4": {
+    "seconds": 5.502208,
+    "say": "ところがよんぎょうめでは、千倍したあたいを、ケーエムの指す先に書き込もうとしています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k5": {
+    "seconds": 3.833646,
+    "say": "コンパイルすると、クラングは、下のようなエラーを出します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k6": {
+    "seconds": 8.675542,
+    "say": "よんぎょうめで、読むことしかできない変数に代入している、という意味です。約束を破ると、コンパイラが止めてくれます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k7": {
+    "seconds": 6.339333,
+    "say": "コンストが無ければ、エラーにならずに実行できて、メインのデイワンが一万二千に変わってしまいます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k8": {
+    "seconds": 4.959,
+    "say": "約束を守るには、指す先は読むだけにして、書き換えずに計算します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k9": {
+    "seconds": 9.704229,
+    "say": "イントをひとつ読むだけなら、あたいを渡せば足ります。コンストを付けたポインタは、大きなデータを、コピーせずに読ませたいときに役立ちます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k10": {
+    "seconds": 5.740063,
+    "say": "大きなデータをポインタで渡す方法は、シーにのろく、構造体とポインタで学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 5.055375,
+    "say": "ポインタを渡すと、関数の中から、呼び出しもとの変数を書き換えられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 4.630292,
+    "say": "スキャンエフには、読んだあたいを書き込む変数の、アドレスを渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 3.728167,
+    "say": "結果がふたつ以上あるときは、ポインタを使って返せます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 4.638708,
+    "say": "コンストを付けたポインタでは、指す先を読めますが、書き換えられません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
