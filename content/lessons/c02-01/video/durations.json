@@ -1,0 +1,882 @@
+{
+  "t1": {
+    "seconds": 3.552,
+    "say": "このレッスンでは、シーのアドレスとポインタを学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 6.48025,
+    "say": "変数がメモリのどこにあるかを調べ、その場所を通して、あたいを読み書きする方法を見ていきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m1": {
+    "seconds": 4.8105,
+    "say": "プログラムから見たメモリは、いちバイトずつの場所が、順に並んだものです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m2": {
+    "seconds": 5.921208,
+    "say": "どの場所にも、順に番号が付いています。この番号を、アドレスと呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3": {
+    "seconds": 10.52525,
+    "say": "アドレスは、ふつう、ゼロエックスいちゼロゼロゼロのように書きます。ゼロエックスは、じゅうろくしんすう、つまり、十六ごとにけたが上がるかずのしるしです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3b": {
+    "seconds": 5.026979,
+    "say": "ほんもののアドレスはもっと長いので、図では、短い番号に置き換えています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m4": {
+    "seconds": 6.071271,
+    "say": "変数を宣言すると、変数は、かたの大きさのぶんだけ、メモリの上の場所を占めます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5": {
+    "seconds": 5.415896,
+    "say": "たとえば、イントの変数リビングに、居間の設定温度の二十六を入れたとします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5b": {
+    "seconds": 4.978167,
+    "say": "イントは、この環境ではよんバイトなので、リビングは、場所をよっつ占めます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m6": {
+    "seconds": 8.919396,
+    "say": "変数のアドレスは、占めている場所の、先頭のアドレスです。図のリビングのアドレスは、ゼロエックスいちゼロゼロよんになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 6.356583,
+    "say": "これは、居間と寝室の設定温度を変数に入れて、それぞれのアドレスを出力するプログラムです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 8.312417,
+    "say": "変数の前にアンドを付けると、その変数のアドレスが得られます。六行目のアンドリビングは、リビングのアドレスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 8.754604,
+    "say": "シーいちのごでスキャンエフに渡したアンドも、これと同じです。読んだあたいを書き込む場所として、アドレスを渡していました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 3.189083,
+    "say": "アドレスを出力する書式は、パーセントピーです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 6.551875,
+    "say": "アンドリビングの前のかっこボイドアスタリスクは、アドレスを、パーセントピーが受け取るかたに変えるキャストです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 5.096688,
+    "say": "実行すると、リビングとベッドルームのアドレスが、いちぎょうずつ出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 6.521375,
+    "say": "このふたつの差はよんです。このときは、よんバイトの変数が、隣り合って置かれていました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a8": {
+    "seconds": 6.644333,
+    "say": "置く場所は、コンパイラとオーエスが決めます。アドレスは、実行のたびに変わることがあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p1": {
+    "seconds": 5.300896,
+    "say": "これは、居間の設定温度を、アドレスを通して読み書きするプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p2": {
+    "seconds": 8.611396,
+    "say": "五行目では、リビングのアドレスを、変数ルームに入れています。このように、アドレスを入れる変数を、ポインタと呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p3": {
+    "seconds": 6.454375,
+    "say": "ルームのかたはイントアスタリスクです。イントの変数のアドレスを入れるかた、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p4": {
+    "seconds": 5.967458,
+    "say": "右の図では、ルームの箱に、リビングのアドレスのゼロエックスいちゼロゼロよんが入っています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p5": {
+    "seconds": 6.061625,
+    "say": "このとき、ルームはリビングを指す、と言います。図では、矢印で表します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r1": {
+    "seconds": 8.277083,
+    "say": "同じプログラムのつづきです。六行目のように、ポインタの前にアスタリスクを付けると、指す先の変数を表します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r2": {
+    "seconds": 6.5085,
+    "say": "ルームが指しているのはリビングなので、アスタリスクルームを読むと、リビングのあたいの二十六になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r3": {
+    "seconds": 9.830333,
+    "say": "五行目のアスタリスクはかたの一部で、六行目のアスタリスクは、指す先を使うための記号です。同じ記号でも、働きが違います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r4": {
+    "seconds": 8.736438,
+    "say": "ななぎょうめのように、アスタリスクルームに代入すると、指す先に書き込みます。リビングのあたいが、二十八に変わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r5": {
+    "seconds": 5.392333,
+    "say": "実行すると、六行目の二十六と、八行目の二十八が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r6": {
+    "seconds": 5.316938,
+    "say": "リビングという名前を使わずに、アドレスを通して、リビングを書き換えられました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r7": {
+    "seconds": 9.115229,
+    "say": "アンドは変数からアドレスを得る記号で、アスタリスクは、アドレスから変数へたどる記号です。向きが逆だと覚えておきましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 7.957042,
+    "say": "これは、居間の設定温度を変えたあとで、指す先を寝室に変えて、寝室の設定温度も変えるプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 6.613667,
+    "say": "ななぎょうめでは、ルームはリビングを指しています。そのため、リビングが二十八になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 6.285021,
+    "say": "八行目では、アスタリスクを付けずに、ルームそのものに、ベッドルームのアドレスを代入しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 6.537625,
+    "say": "変わるのは、ルームの指す先だけです。リビングもベッドルームも、あたいは変わりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 6.785708,
+    "say": "きゅうぎょうめは、ななぎょうめと同じアスタリスクルームへの代入ですが、今度はベッドルームが二十になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c6": {
+    "seconds": 5.070771,
+    "say": "実行すると、リビングの二十八と、ベッドルームの二十が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c7": {
+    "seconds": 10.025917,
+    "say": "ルームへの代入は指す先を変え、アスタリスクルームへの代入は、指す先のあたいを変えます。どちらを変えたいのかを、いつも考えましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c8": {
+    "seconds": 6.660479,
+    "say": "ポインタを別のポインタに代入すると、アドレスがコピーされて、ふたつのポインタが同じ変数を指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n1": {
+    "seconds": 5.38575,
+    "say": "これは、どこも指していないポインタの、指す先を読もうとするプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n2": {
+    "seconds": 3.945646,
+    "say": "よんぎょうめのヌルは、どこも指していないことを表すあたいです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n3": {
+    "seconds": 7.64225,
+    "say": "初期化しないポインタは、どこを指すか決まっていません。指す先がまだ無いときは、ヌルで初期化しておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n4": {
+    "seconds": 7.714417,
+    "say": "五行目では、ヌルのポインタにアスタリスクを付けています。指す先が無いので、正しく読むことはできません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n5": {
+    "seconds": 8.958958,
+    "say": "それでも、警告は出ません。実行すると、あたいは出力されず、シグナルシグセグブイで終了した、と表示されました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n7": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n6": {
+    "seconds": 8.100313,
+    "say": "使えない場所を読もうとしたので、オーエスがプログラムを止めました。このような終わり方を、異常終了と呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n7b": {
+    "seconds": 5.415,
+    "say": "シーの規格は、ヌルのポインタで読み書きしたときに何が起きるかを、決めていません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n8": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n9": {
+    "seconds": 4.384438,
+    "say": "五行目で、ヌルのポインタからイントのあたいを読んだ、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n10": {
+    "seconds": 5.922875,
+    "say": "ヌルかもしれないポインタは、アスタリスクを付ける前に、イフでヌルでないことを確かめましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.367792,
+    "say": "変数はメモリの上の場所を占め、その場所の番号がアドレスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 3.463375,
+    "say": "変数の前にアンドを付けると、アドレスが得られます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 2.673667,
+    "say": "ポインタは、アドレスを入れる変数です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 4.260604,
+    "say": "ポインタの前にアスタリスクを付けると、指す先を読み書きできます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 6.015125,
+    "say": "ヌルは、どこも指していないことを表します。アスタリスクを付ける前に確かめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}

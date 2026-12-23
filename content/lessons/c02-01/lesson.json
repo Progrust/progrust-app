@@ -1,0 +1,21 @@
+{
+  "id": "c02-01",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "アドレスとポインタ",
+  "summary": "変数がメモリの上で占める場所をアドレスで表し、ポインタを通して指す先を読み書きする方法を学ぶ",
+  "tags": ["メモリ", "NULL", "%p", "pointer", "address", "異常終了", "SIGSEGV"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
