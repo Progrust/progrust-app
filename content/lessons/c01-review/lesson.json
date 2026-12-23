@@ -1,0 +1,20 @@
+{
+  "id": "c01-review",
+  "chapter": "c01",
+  "kind": "chapter_review",
+  "title": "C 第1章の復習",
+  "summary": "演習だけのレッスン。構造体の配列・文字列・関数を組み合わせて、品目ごとの記録を集計するプログラムを書く",
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 45,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
