@@ -129,7 +129,7 @@ export default function CopyView({
                 w={BOX_W}
                 label={
                   <>
-                    <tspan className="code">old</tspan>（昨日）
+                    <tspan className="code" dominantBaseline="central">old</tspan>（昨日）
                   </>
                 }
                 fill={fill}
@@ -161,7 +161,7 @@ export default function CopyView({
                 w={BOX_W}
                 label={
                   <>
-                    <tspan className="code">now</tspan>（今日）
+                    <tspan className="code" dominantBaseline="central">now</tspan>（今日）
                   </>
                 }
                 fill={fill}

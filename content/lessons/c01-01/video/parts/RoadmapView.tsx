@@ -86,10 +86,10 @@ function Box({ x, lines, main }: { x: number; lines: string[]; main: boolean }) 
         textAnchor="middle"
         dominantBaseline="central"
       >
-        <tspan x={x + BOX_W / 2} y={MID_Y - 13}>
+        <tspan x={x + BOX_W / 2} y={MID_Y - 13} dominantBaseline="central">
           {lines[0]}
         </tspan>
-        <tspan x={x + BOX_W / 2} y={MID_Y + 13}>
+        <tspan x={x + BOX_W / 2} y={MID_Y + 13} dominantBaseline="central">
           {lines[1]}
         </tspan>
       </text>

@@ -126,8 +126,8 @@ export default function FuncView({
                 w={BOX_W}
                 label={
                   <>
-                    <tspan className="code">main</tspan> の{" "}
-                    <tspan className="code">mint</tspan>
+                    <tspan className="code" dominantBaseline="central">main</tspan> の{" "}
+                    <tspan className="code" dominantBaseline="central">mint</tspan>
                   </>
                 }
                 fill={fill}
@@ -167,8 +167,8 @@ export default function FuncView({
                 w={BOX_W}
                 label={
                   <>
-                    <tspan className="code">grow</tspan> の{" "}
-                    <tspan className="code">p</tspan>
+                    <tspan className="code" dominantBaseline="central">grow</tspan> の{" "}
+                    <tspan className="code" dominantBaseline="central">p</tspan>
                   </>
                 }
                 fill={fill}

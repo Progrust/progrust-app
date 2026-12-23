@@ -208,7 +208,7 @@ function TruthScene() {
     at("z5", 6.57), // 状態 7: 残りの個数
     at("z6", 0.7), // 状態 8: bool
     at("z7", 0.82), // 状態 9: 1 行目
-    at("z8"), // 状態 10: true
+    at("z8"), // 状態 10: bool は整数
   ];
   const andCallout = at("z2", 1.61); // かつ
   const negative = at("z5", 0.97); // 負の値
@@ -286,7 +286,7 @@ function WhileScene() {
   const { at } = useCues();
   const c = [
     at("w1"), // 状態 2: これは（コード）
-    at("w2", 0.71), // 状態 3: while
+    at("w2", 0.7), // 状態 3: while
     at("w3"), // 状態 4: 条件を
     at("w3", 6.8), // 状態 5: 7 行目
     at("w4"), // 状態 6: 2、1、3

@@ -138,7 +138,7 @@ export default function DivideView({ state, p }: { state: number; p?: Prog }) {
                 textAnchor="middle"
                 dominantBaseline="central"
               >
-                <tspan className="code">min</tspan> は 2
+                <tspan className="code" dominantBaseline="central">min</tspan> は 2
               </text>
             </g>
             <text
@@ -148,7 +148,7 @@ export default function DivideView({ state, p }: { state: number; p?: Prog }) {
               dominantBaseline="central"
               style={fade(pv(p, "lsec", state >= 6 ? 1 : 0))}
             >
-              <tspan className="code">sec</tspan> は 15
+              <tspan className="code" dominantBaseline="central">sec</tspan> は 15
             </text>
           </svg>
         </figure>
