@@ -137,6 +137,7 @@
 * [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
 * [ADR 0358](0358-lock-content-check-judge-workspace.md) - 教材チェックツールの判定だけを行うプログラム `progrust-judge` が、判定の作業領域（`src-tauri/target/content-check/`）のロックのファイル `content-check.lock` を取ってから判定し、ほかが持っているときは外れるまで待つようにして、教材チェックツールを並べて実行しても判定の作業領域を取り合わないようにする
 * [ADR 0359](0359-take-scene-last-still-before-scene-fade.md) - 教材の動画の静止画を保存するツールが撮る、シーンの最後の文の終わりを、シーンの最後のフレームから、シーンの出入りのフェードが始まる 1 つ前のフレームに変え、各シーンの最後の画像とダークの画像が白紙にならないようにする
+* [ADR 0367](0367-read-line-numbers-1-4-7-in-kana.md) - ナレーションの行番号と行の数のうち、VOICEPEAK が読み間違える 1・4・7 を、漢数字でなくかなで `say` に書く
 
 # コード実行・判定
 
