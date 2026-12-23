@@ -427,6 +427,13 @@ mark { background: var(--mark); color: var(--ink); border-radius: 3px; padding: 
 .pg-prose code { font-family: var(--font-mono); font-size: 13px; background: var(--raised); color: var(--ink); padding: 1px 5px; border-radius: 5px; }
 .pg-prose pre code { background: none; padding: 0; }
 .pg-prose--on-bg code { background: var(--panel); }
+.pg-prose table { align-self: flex-start; max-width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.pg-prose th { min-width: 3em; padding: 0 var(--space-8) var(--space-6); text-align: left; vertical-align: bottom; font-size: 12px; font-weight: 700; color: var(--ink-3); border-bottom: 2px solid var(--accent); overflow-wrap: anywhere; }
+.pg-prose td { padding: var(--space-8); vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pg-prose tbody tr:last-child td { border-bottom: 2px solid var(--line); }
+.pg-prose th:first-child, .pg-prose td:first-child { padding-left: 0; }
+.pg-prose td:first-child { min-width: 4em; }
+.pg-prose th:last-child, .pg-prose td:last-child { padding-right: 0; }
 .pg-io { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-12); font-size: 12px; align-items: baseline; }
 .pg-io dt { font-weight: 700; color: var(--ink-3); }
 .pg-io dd { margin: 0; }

@@ -122,8 +122,8 @@ export default function FuncView({
           >
             <g style={fade(at("upper", 6))}>
               <text x={CELL_X} y={12} dominantBaseline="central" style={NOTE}>
-                <tspan className="code">main</tspan> の{" "}
-                <tspan className="code">pages</tspan>
+                <tspan className="code" dominantBaseline="central">main</tspan> の{" "}
+                <tspan className="code" dominantBaseline="central">pages</tspan>
               </text>
               <ArrayCells
                 x={CELL_X}
@@ -136,7 +136,7 @@ export default function FuncView({
             </g>
             <g style={fade(at("values", 6))}>
               <text x={CELL_X} y={ARG_Y - 18} dominantBaseline="central" style={NOTE}>
-                <tspan className="code">sum</tspan> の引数
+                <tspan className="code" dominantBaseline="central">sum</tspan> の引数
               </text>
               <rect x={VALUES_X} y={ARG_Y} width={ARG_W} height={ARG_H} rx={12} />
               <rect

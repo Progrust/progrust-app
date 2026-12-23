@@ -25,7 +25,7 @@
 * [ADR 0210](0210-find-rustc-next-to-cargo-and-use-first-usable-place.md) - cargo と rustc は探索順の場所ごとに同じディレクトリの組で調べ、設定のパスは cargo の実行ファイルの絶対パスとし、使えない場所は飛ばして、rustc --version が成功した最初の場所を、バージョンが足りなくても使う
 * [ADR 0211](0211-draft-commands-reject-lessons-without-exercise.md) - 演習の無いレッスン（動画のみのレッスン）に `save_draft`・`reset_draft` を呼んだときは、下書きを書かずに `invalid_argument` を返す
 * [ADR 0225](0225-lean-monaco-entry-rust-tokens-and-theme-from-css-variables.md) - Monaco Editor を、既定の入口から全言語の定義・言語機能・LSP を除いた自前の入口で読み込み、Rust の字句の定義に関数・マクロ・型の区分を足して自分で登録し、エディタの配色をデザインシステムの CSS 変数の値から実行時に作り、ショートカットを addCommand ではなく addAction で登録する（ADR 0270 でエディタが色分けする言語の範囲を変えた）
-* [ADR 0228](0228-render-content-markdown-with-react-markdown.md) - 教材の Markdown（問題文など）を、react-markdown で HTML の文字列を経ずに React の要素にして表示し、生の HTML は捨て、リンクは文字だけを表示する
+* [ADR 0228](0228-render-content-markdown-with-react-markdown.md) - 教材の Markdown（問題文など）を、react-markdown で HTML の文字列を経ずに React の要素にして表示し、生の HTML は捨て、リンクは文字だけを表示する（ADR 0370 で読む構文の範囲を変えた）
 * [ADR 0230](0230-show-monaco-messages-in-japanese.md) - コードエディタの中に出る Monaco Editor の文言（右クリックのメニュー、検索・置換の欄、読み取り専用の知らせなど）を、monaco-editor に同梱された日本語の翻訳で日本語にし、翻訳は Monaco の入口で他の Monaco のモジュールより先に読み込む
 * [ADR 0232](0232-scan-only-app-index-html-for-dev-deps.md) - 開発時の起動で Vite が前もってまとめる依存を探す入口（optimizeDeps.entries）を、アプリの index.html だけにし、React の重複を確かめる自動テストを、塊の数ではなく全部の塊の中の React の本体の数で数えるようにする
 * [ADR 0233](0233-claude-detection-locations.md) - claude の検出で、npm のグローバルインストール先を npm を起動せずに /opt/homebrew/bin と /usr/local/bin とし、場所ごとの調べ方と使えない場所の飛ばし方を cargo と同じ形にする
@@ -46,6 +46,7 @@
 * [ADR 0345](0345-do-not-bundle-content-authoring-files.md) - 教材を作るためだけのファイル（定型のセリフの `content/phrases.md` と、レッスンの設計メモの `content/lessons/{lesson_id}/design.md`）を、アプリに同梱しない
 * [ADR 0357](0357-remove-resources-copied-next-to-executable-before-build.md) - ビルドスクリプトが、Tauri のビルドの処理の前に、前のビルドで実行ファイルの隣に写した同梱データ（content/・runner/・prompts/・templates/・generation-rules/）を消し、リポジトリから消したファイルが開発時の起動のアプリに残らないようにする
 * [ADR 0369](0369-keep-panic-unwind-in-release-build.md) - 本番ビルドの設定から `panic = "abort"` を外し、Rust の既定の `unwind` のままにして、取り消された音声の読み込みに答えたときの例外でアプリが落ちないようにする
+* [ADR 0370](0370-render-only-gfm-tables-with-remark-gfm.md) - 教材の Markdown と質疑応答の回答などで、remark-gfm を足して GFM の表を表示し、取り消し線・タスクリスト・脚注は読まず、URL とメールアドレスは文字のまま表示する
 
 # 教材データ形式
 
@@ -138,7 +139,8 @@
 * [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
 * [ADR 0358](0358-lock-content-check-judge-workspace.md) - 教材チェックツールの判定だけを行うプログラム `progrust-judge` が、判定の作業領域（`src-tauri/target/content-check/`）のロックのファイル `content-check.lock` を取ってから判定し、ほかが持っているときは外れるまで待つようにして、教材チェックツールを並べて実行しても判定の作業領域を取り合わないようにする
 * [ADR 0359](0359-take-scene-last-still-before-scene-fade.md) - 教材の動画の静止画を保存するツールが撮る、シーンの最後の文の終わりを、シーンの最後のフレームから、シーンの出入りのフェードが始まる 1 つ前のフレームに変え、各シーンの最後の画像とダークの画像が白紙にならないようにする
-* [ADR 0367](0367-read-line-numbers-1-4-7-in-kana.md) - ナレーションの行番号と行の数のうち、VOICEPEAK が読み間違える 1・4・7 を、漢数字でなくかなで `say` に書く
+* [ADR 0367](0367-read-line-numbers-1-4-7-in-kana.md) - ナレーションの行番号と行の数のうち、VOICEPEAK が読み間違える 1・4・7 を、漢数字でなくかなで `say` に書く（ADR 0371 で 9 もかなで書くことに変えた）
+* [ADR 0371](0371-read-kata-alone-and-gata-in-type-names.md) - ナレーションの「型」を、単体では「かた」、「整数型」「int 型」のように型の名前や種類の後ろに付くときは「がた」と読み、「型」と、行番号の 9 と、小数の 7 を、漢字でなくかなで `say` に書く
 
 # コード実行・判定
 

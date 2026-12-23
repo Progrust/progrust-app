@@ -1,9 +1,9 @@
 // シーン copy（引数は値のコピー）の見た目の部品。
 //
 // 見出しの下、左にコード（copy。3 行目から）、右の列に、上に図（幅 431・高さ 270）、下に copy-output と callout
-// （同じ位置で入れ替える）を置く。図は、上の箱が main の count（値 2。最後まで変わらない）、下の箱が add_ticket の
-// count（主役。値が 2 から 3 に変わる）で、上から下への矢印が値のコピーを表す。まだ出していないものは、場所を
-// 取ったまま隠しておく。
+// （同じ位置で入れ替える）を置く。図は、上の箱が main の count（補助の箱。値 2 のまま、最後まで変わらない）、
+// 下の箱が add_ticket の count（主役の箱。値が 2 から 3 に変わる）で、上から下への矢印が値のコピーを表す。
+// まだ出していないものは、場所を取ったまま隠しておく。
 //
 // 状態:
 //   1: 見出し「引数には、値のコピーが渡る」だけ（シーンの先頭）
@@ -61,29 +61,40 @@ export const MARKS: readonly StateMark[] = [
   { key: "markAdd", line: 4, text: "count + 1", from: 6, to: 7 },
 ];
 
-// 図の寸法。
+// 図の寸法。箱の名前は左から 28、値は右から 24。矢印は、上の箱の下の辺から、下の箱の手前 8 まで。
 const W = 431;
 const H = 270;
-const BOX_X = 1.5;
+const BOX_X = 1;
 const BOX_W = 310;
 const BOX_H = 72;
-const UPPER_Y = 2;
-const LOWER_Y = 196;
-const NAME_X = BOX_X + 22;
-const VALUE_X = BOX_X + BOX_W - 22;
+const UPPER_Y = 1;
+const LOWER_Y = 198;
+const NAME_X = BOX_X + 28;
+const VALUE_X = BOX_X + BOX_W - 24;
 const NOTE_X = BOX_X + BOX_W + 10;
 const ARROW_X = BOX_X + BOX_W / 2;
-const ARROW_FROM = UPPER_Y + BOX_H + 6;
-const ARROW_TO = LOWER_Y - 6;
+const ARROW_FROM = UPPER_Y + BOX_H;
+const ARROW_TO = LOWER_Y - 8;
+const ARROW_HEAD = 10;
 
 // 図の中の 18px の補足。
 const NOTE = { fontSize: 18, fontWeight: 500 } as const;
 
+// 箱の中の文字の色のクラス。補助の箱（fill-accent）と、主役の箱（fill-primary）の上に置くもの。
+type Ink = "fill-accent" | "fill-on";
+
 // 箱の名前（「main の count」の形）。名前はコードの書体にする。
-function Name({ fn, y }: { fn: string; y: number }) {
+// アプリの表示エンジン（WebKit）は、dominantBaseline を text から tspan に引き継がないので、tspan にも付ける。
+function Name({ fn, y, ink }: { fn: string; y: number; ink: Ink }) {
   return (
-    <text x={NAME_X} y={y} dominantBaseline="central">
-      <tspan className="code">{fn}</tspan> の <tspan className="code">count</tspan>
+    <text className={ink} x={NAME_X} y={y} dominantBaseline="central">
+      <tspan className="code" dominantBaseline="central">
+        {fn}
+      </tspan>{" "}
+      の{" "}
+      <tspan className="code" dominantBaseline="central">
+        count
+      </tspan>
     </text>
   );
 }
@@ -91,15 +102,17 @@ function Name({ fn, y }: { fn: string; y: number }) {
 function Value({
   value,
   y,
+  ink,
   t = 1,
 }: {
   value: string;
   y: number;
+  ink: Ink;
   t?: number;
 }) {
   return (
     <text
-      className="code"
+      className={`code ${ink}`}
       x={VALUE_X}
       y={y}
       textAnchor="end"
@@ -148,47 +161,50 @@ export default function CopyView({
           >
             <g style={fade(at("upper", 3))}>
               <rect
-                className="stroke-accent"
+                className="fill-accent stroke-accent"
                 x={BOX_X}
                 y={UPPER_Y}
                 width={BOX_W}
                 height={BOX_H}
                 rx={12}
               />
-              <Name fn="main" y={upperMid} />
-              <Value value="2" y={upperMid} />
+              <Name fn="main" y={upperMid} ink="fill-accent" />
+              <Value value="2" y={upperMid} ink="fill-accent" />
             </g>
             <path
+              className="stroke-accent"
               d={`M ${ARROW_X} ${ARROW_FROM} V ${ARROW_TO}`}
               strokeWidth={3}
               {...drawn(at("line", 5))}
             />
             <path
-              d={`M ${ARROW_X - 8} ${ARROW_TO - 8} L ${ARROW_X} ${ARROW_TO} L ${ARROW_X + 8} ${ARROW_TO - 8}`}
+              className="stroke-accent"
+              d={`M ${ARROW_X - ARROW_HEAD} ${ARROW_TO - ARROW_HEAD} L ${ARROW_X} ${ARROW_TO} L ${ARROW_X + ARROW_HEAD} ${ARROW_TO - ARROW_HEAD}`}
               strokeWidth={3}
               style={fade(at("head", 5))}
             />
             <text
-              x={ARROW_X + 20}
+              className="fill-accent"
+              x={ARROW_X + 16}
               y={(ARROW_FROM + ARROW_TO) / 2}
               dominantBaseline="central"
-              style={fade(at("copyLabel", 5))}
+              style={{ ...NOTE, ...fade(at("copyLabel", 5)) }}
             >
               値のコピー
             </text>
             <g style={fade(at("lower", 5))}>
               <rect
-                className="stroke-primary"
+                className="fill-primary"
+                stroke="none"
                 x={BOX_X}
                 y={LOWER_Y}
                 width={BOX_W}
                 height={BOX_H}
                 rx={12}
-                strokeWidth={3}
               />
-              <Name fn="add_ticket" y={lowerMid} />
-              <Value value="2" y={lowerMid} t={1 - at("oldOut", 6)} />
-              <Value value="3" y={lowerMid} t={at("newIn", 6)} />
+              <Name fn="add_ticket" y={lowerMid} ink="fill-on" />
+              <Value value="2" y={lowerMid} ink="fill-on" t={1 - at("oldOut", 6)} />
+              <Value value="3" y={lowerMid} ink="fill-on" t={at("newIn", 6)} />
             </g>
             <text
               x={NOTE_X}

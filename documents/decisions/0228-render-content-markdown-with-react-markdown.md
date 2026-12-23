@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "ADR 0228"
-description: "教材の Markdown（問題文など）を、react-markdown で HTML の文字列を経ずに React の要素にして表示し、生の HTML は捨て、リンクは文字だけを表示する"
+description: "教材の Markdown（問題文など）を、react-markdown で HTML の文字列を経ずに React の要素にして表示し、生の HTML は捨て、リンクは文字だけを表示する（ADR 0370 で読む構文の範囲を変えた）"
 ---
 
 - 日付: 2026-11-24

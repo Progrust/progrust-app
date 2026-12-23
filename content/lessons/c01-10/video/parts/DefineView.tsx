@@ -117,7 +117,7 @@ export default function DefineView({
                 w={BOX_W}
                 label={
                   <>
-                    型 <tspan className="code">Plant</tspan>
+                    型 <tspan className="code" dominantBaseline="central">Plant</tspan>
                   </>
                 }
                 dashed
@@ -135,7 +135,7 @@ export default function DefineView({
                         ...fade(at("typeName", 4)),
                       }}
                     >
-                      <tspan className="code">char</tspan> の配列
+                      <tspan className="code" dominantBaseline="central">char</tspan> の配列
                     </text>
                   ),
                   (cx, cy) => (
@@ -160,7 +160,7 @@ export default function DefineView({
                 w={BOX_W}
                 label={
                   <>
-                    変数 <tspan className="code">mint</tspan>
+                    変数 <tspan className="code" dominantBaseline="central">mint</tspan>
                   </>
                 }
                 primary={primary}

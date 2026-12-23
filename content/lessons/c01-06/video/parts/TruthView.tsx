@@ -14,7 +14,7 @@
 //   7: ＋ truth-output（z5 の「残りの個数」）
 //   8: 見出しを「bool は、真か偽かを表す型」に入れ替え、マーカーを 6 行目の bool に移す（z6 の「bool」）
 //   9: マーカーを 1 行目の <stdbool.h> に移す（z7 の「1 行目」）
-//  10: マーカーを消し、truth-output を callout B に入れ替える（z8 の「true」）
+//  10: マーカーを消し、truth-output を callout B に入れ替える（z8）
 //
 // 寄せ（Camera）: 1.12 倍（x 32・y -3）。シーンのあいだ動かさない。
 //
@@ -128,9 +128,9 @@ export default function TruthView({ state, p }: { state: number; p?: Prog }) {
             <div className="callout tip" style={reveal(at("calloutB", 10))}>
               <code>true</code> は 1、<code>false</code> は 0 です。
               <br />
-              比べた結果も、
+              キャストしなくても、
               <br />
-              1 か 0 になります。
+              整数として扱われます。
             </div>
           </div>
         </div>
