@@ -8,7 +8,7 @@
 
 ## 決まり
 
-- `documents/conventions/lesson-authoring.md`（教材の作り方）、`.claude/agents/lesson-*.md`、スキル `make-lesson` は、前の仕組み（ディレクターと 5 つの役割）の決まりで、このスクリプトでは使いません。教材の内容のルール（`documents/spec/content-guidelines/`）と形式（`documents/spec/content-format/`）には従います。
+- 教材の内容のルール（`documents/spec/content-guidelines/`）と形式（`documents/spec/content-format/`）には従います。
 - ユーザーはこの会話にいません。ユーザーへの質問、Issue の起票、コミット、push、作業ツリーやブランチを変える git のコマンドはしません。`CLAUDE.md` の「Issue の起票」と「変更の進め方」のコミットの決まりは、このスクリプトの中では、これに置き換えます。見つけた問題は、すべて指摘にします。
 - サブエージェントは使いません。
 - Bash は、1 回に 1 つのコマンドだけを実行します。`cd`、`&&`・`;`・`|` でのつなぎ、`for` の繰り返し、`mkdir`、`python3 -c`・`node -e` は使いません（許可されていないので止められ、やり直しの手数が増えます）。ファイルを読むのは Read、探すのは Grep・Glob、書くのは Write・Edit を使います。コマンドの出力が長いときも、パイプで切らずにそのまま読みます。
