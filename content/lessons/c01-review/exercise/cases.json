@@ -1,0 +1,32 @@
+[
+  {
+    "name": "例: 空いている箱が無くなる",
+    "stdin": "can 300\npaper 1200\ncan 450\nbottle 500\ncloth 900\nbattery 45\nglass 640\ncan 250\n",
+    "expected_stdout": "glass: 空いている箱がありません\n1 番の箱: can 3 回 (平均 333.333333 グラム)\n2 番の箱: paper 1 回 (平均 1200.000000 グラム)\n3 番の箱: bottle 1 回 (平均 500.000000 グラム)\n4 番の箱: cloth 1 回 (平均 900.000000 グラム)\n5 番の箱: battery 1 回 (平均 45.000000 グラム)\n合計: 3 キロ 645 グラム\n"
+  },
+  {
+    "name": "名前が似ている品目がある",
+    "stdin": "paper 1000\npaperbag 60\nbookcover 95\nbook 700\nboot 850\npaper 501\npaperbag 90\nbook 650\n",
+    "expected_stdout": "1 番の箱: paper 2 回 (平均 750.500000 グラム)\n2 番の箱: paperbag 2 回 (平均 75.000000 グラム)\n3 番の箱: bookcover 1 回 (平均 95.000000 グラム)\n4 番の箱: book 2 回 (平均 675.000000 グラム)\n5 番の箱: boot 1 回 (平均 850.000000 グラム)\n合計: 3 キロ 946 グラム\n"
+  },
+  {
+    "name": "20 文字の名前がある",
+    "stdin": "fluorescentlightbulb 150\npen 8\nfluorescentlighttube 210\nfluorescentlightbulb 121\npen 9\n",
+    "expected_stdout": "1 番の箱: fluorescentlightbulb 2 回 (平均 135.500000 グラム)\n2 番の箱: pen 2 回 (平均 8.500000 グラム)\n3 番の箱: fluorescentlighttube 1 回 (平均 210.000000 グラム)\n合計: 0 キロ 498 グラム\n"
+  },
+  {
+    "name": "受け取れない記録が続く",
+    "stdin": "can 200\nbottle 400\npaper 3000\ncloth 650\nbattery 30\nglass 500\nwood 2000\nglass 350\nbattery 25\ncloth 700\n",
+    "expected_stdout": "glass: 空いている箱がありません\nwood: 空いている箱がありません\nglass: 空いている箱がありません\n1 番の箱: can 1 回 (平均 200.000000 グラム)\n2 番の箱: bottle 1 回 (平均 400.000000 グラム)\n3 番の箱: paper 1 回 (平均 3000.000000 グラム)\n4 番の箱: cloth 2 回 (平均 675.000000 グラム)\n5 番の箱: battery 2 回 (平均 27.500000 グラム)\n合計: 5 キロ 5 グラム\n"
+  },
+  {
+    "name": "記録が 1 件だけ",
+    "stdin": "can 1\n",
+    "expected_stdout": "1 番の箱: can 1 回 (平均 1.000000 グラム)\n合計: 0 キロ 1 グラム\n"
+  },
+  {
+    "name": "空の入力",
+    "stdin": "",
+    "expected_stdout": "合計: 0 キロ 0 グラム\n"
+  }
+]
