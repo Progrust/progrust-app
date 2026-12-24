@@ -22,5 +22,5 @@ description: "トップページに表示する項目（環境の警告、次に
 - 分析ファイルのデータは `analysis.md` の frontmatter から取る（[分析ファイル（analysis/analysis.md）](../learning-record-and-analysis/analysis-file.md)）。ただし、復習推奨の `review_due` と学習ペースは、分析ファイルに保存した値を使わず、表示する日の日付で計算し直す（[分析ファイル（analysis/analysis.md）](../learning-record-and-analysis/analysis-file.md)「推移と時間軸（アプリ）」）。
 - 苦手分野・定着度が低下した要素・復習推奨は、1 つの一覧（気をつけたい要素）にまとめて表示する。苦手分野、定着度が低下した要素、復習推奨の順に、それぞれの中は上の表の順で並べる。同じ要素が 2 つ以上に当てはまるときは、最初に出たところに 1 行だけ表示し、その行の印は、最初に当てはまったもの（苦手分野は習熟レベルの表示名、ほかは「定着度が低下」「復習推奨」）にする。
 - 気をつけたい要素が 1 つも無いとき（演習した要素がどれもデータ不足のときなど）は、一覧の代わりに「いまは、気をつけたい要素はありません」と表示する。
-- 学習記録がまだ分析に入っていない場合（`analysis.md` が無いか、`based_on_records` が `0`。[学習記録・分析のコマンド](../architecture/commands/learning-record.md) の `analysis.state` が `none`）、分析に関する項目の代わりに「Rust の演習に正解すると、ここに分析が表示されます」と表示する。
+- 学習記録がまだ分析に入っていない場合（`analysis.md` が無いか、`based_on_records` が `0`。[学習記録・分析のコマンド](../architecture/commands/learning-record.md) の `analysis.state` が `none`）、分析に関する項目の代わりに「演習に正解すると、ここに分析が表示されます」と表示する。
 - `analysis.md` を解析できない場合は、分析に関する項目の代わりに「分析ファイルを読み込めません」と、設定画面の「分析を再構築」への案内を表示する。

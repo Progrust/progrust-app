@@ -34,6 +34,9 @@ export type CodeEditorProps = {
   // 学習者が内容を変えたとき。
   onChange?: (value: string) => void;
   readOnly?: boolean;
+  // 横のスクロールバーを、マウスを重ねていないときも見せるか（横にはみ出す行があるときだけ出る）。
+  // 省略すると、マウスを重ねたときと、動かしている間だけ見せる。
+  showHorizontalScrollbar?: boolean;
   // 文字サイズ（px）。設定の editor_font_size。
   fontSize: number;
   commands?: readonly EditorCommand[];
@@ -83,6 +86,7 @@ export function CodeEditor({
   value,
   onChange,
   readOnly = false,
+  showHorizontalScrollbar = false,
   fontSize,
   commands,
   ariaLabel,
@@ -94,12 +98,16 @@ export function CodeEditor({
   const options = useMemo(
     (): monaco.editor.IStandaloneEditorConstructionOptions => ({
       ...BASE_OPTIONS,
+      scrollbar: {
+        ...BASE_OPTIONS.scrollbar,
+        horizontal: showHorizontalScrollbar ? "visible" : "auto",
+      },
       readOnly,
       fontSize,
       ...(fontFamily !== null && { fontFamily }),
       ...(ariaLabel !== undefined && { ariaLabel }),
     }),
-    [readOnly, fontSize, fontFamily, ariaLabel],
+    [readOnly, showHorizontalScrollbar, fontSize, fontFamily, ariaLabel],
   );
 
   // 登録したコマンドからは、最新の run を呼ぶ。

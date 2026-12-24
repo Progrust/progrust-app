@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: "分析ファイル（analysis/analysis.md）"
-description: "分析ファイル `analysis/analysis.md` の習熟レベル、アプリによる `base_level` の計算、AI による `level` の調整の制約、`trend`・`review_due`・`activity.last_4_weeks`（月曜日に始まる週）などの計算方法と、`review_due`・`last_4_weeks` をトップページが表示する日の日付で計算し直すこと、frontmatter と本文を定める。"
+description: "分析ファイル `analysis/analysis.md` の習熟レベル、アプリによる `base_level` の計算、AI による `level` の調整の制約、`trend`・`review_due`・`activity.last_4_weeks`（月曜日に始まる週）などの計算方法と、`review_due`・`last_4_weeks` をトップページが表示する日の日付で計算し直すこと、frontmatter と本文、要素を持たない C のレッスンの学習記録の扱いを定める。"
 ---
 
 学習者全体の傾向を表す、常に最新状態に保たれるファイル。テンプレートは [analysis.md.tmpl](templates/analysis.md.tmpl)。
@@ -117,3 +117,12 @@ recommended_difficulty: 2
 | 時間軸の分析 | 最近扱っていない分野、復習推奨、学習ペース、定着度が低下した分野 |
 | 演習問題生成への推奨 | 重点要素、推奨難易度、出題の切り口の提案 |
 | 更新履歴 | 直近 5 回分の更新内容（日時、記録 ID、主な変化） |
+
+## C のレッスンの学習記録の扱い
+
+C のレッスンの学習記録は要素を持たない（[学習記録ファイル（records/*.md）](record-file.md)「C のレッスンの学習記録」）。
+
+- `based_on_records`・`last_record_id`・`activity` には、C のレッスンの学習記録も入れる。`elements` には入らない。
+- 本文の「総評」に、C のレッスンの学習状況も書く。「全体に共通する傾向」には、C と Rust のどちらにも当てはまる傾向だけを書く。
+- 「苦手分野」「得意分野」「演習問題生成への推奨」には、C のレッスンの内容を書かない。演習問題生成に渡すセクション（[演習問題生成で AI に渡す入力](../exercise-generation/ai-input.md)）に、C の内容を入れないためである。
+- `elements` が空のとき（C のレッスンの学習記録しか無いとき）は、アプリが `focus_recommendation` を空の配列、`recommended_difficulty` を 2（分析ファイルが無いときの難易度の初期値。[演習問題の生成設定](../exercise-generation/settings.md)）にする。

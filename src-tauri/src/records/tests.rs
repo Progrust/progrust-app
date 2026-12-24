@@ -3,7 +3,7 @@ use std::fs;
 use super::frontmatter;
 use super::output::validate_record_output;
 use super::*;
-use crate::content::Element;
+use crate::content::{Element, Language};
 
 /// record-file.md の「frontmatter」の例と同じ値の記録（本文はテンプレートの見出しだけ）。
 fn example_record() -> Record {
@@ -492,12 +492,12 @@ fn ai_output() -> String {
 }
 
 fn output_reason(output: &str) -> String {
-    validate_record_output(output, &master()).expect_err("失敗するはず")
+    validate_record_output(output, &master(), Language::Rust).expect_err("失敗するはず")
 }
 
 #[test]
 fn a_valid_output_returns_the_ai_fields_and_the_body() {
-    let output = validate_record_output(&ai_output(), &master()).unwrap();
+    let output = validate_record_output(&ai_output(), &master(), Language::Rust).unwrap();
     assert_eq!(output.ai, example_record().ai);
     assert_eq!(output.body, sections_body());
 }
@@ -511,7 +511,7 @@ fn an_output_in_a_code_fence_is_validated_after_removing_the_fence() {
         ("~~~", "~~~"),
     ] {
         let output = format!("\n{open}\n{}{close}\n", ai_output());
-        let validated = validate_record_output(&output, &master()).unwrap();
+        let validated = validate_record_output(&output, &master(), Language::Rust).unwrap();
         assert_eq!(validated.ai, example_record().ai, "{open}");
         assert_eq!(validated.body, sections_body(), "{open}");
     }
@@ -521,7 +521,7 @@ fn an_output_in_a_code_fence_is_validated_after_removing_the_fence() {
 #[test]
 fn code_blocks_inside_the_body_are_kept() {
     let output = format!("{}\n```rust\nlet s = String::new();\n```\n", ai_output());
-    let validated = validate_record_output(&output, &master()).unwrap();
+    let validated = validate_record_output(&output, &master(), Language::Rust).unwrap();
     assert!(
         validated
             .body
@@ -580,7 +580,7 @@ fn deprecated_elements_are_in_the_master() {
         "smooth_elements: [fn.basic]",
         "smooth_elements: [fn.basic, string.basic]",
     );
-    let validated = validate_record_output(&output, &master()).unwrap();
+    let validated = validate_record_output(&output, &master(), Language::Rust).unwrap();
     assert_eq!(validated.ai.smooth_elements, ["fn.basic", "string.basic"]);
 }
 
@@ -604,14 +604,18 @@ fn app_fields_are_not_validated() {
     let output = replace_line("schema_version: 1", "")
         .replace("active_minutes: 18\n", "active_minutes: たくさん\n")
         .replace("kind: lesson\n", "");
-    assert!(validate_record_output(&output, &master()).is_ok());
+    assert!(validate_record_output(&output, &master(), Language::Rust).is_ok());
 }
 
 /// 検証を通った出力にアプリ管理フィールドを合わせて書き出すと、解析できる記録になる。
 #[test]
 fn a_validated_output_with_app_fields_is_a_readable_record() {
-    let output =
-        validate_record_output(&format!("```markdown\n{}```", ai_output()), &master()).unwrap();
+    let output = validate_record_output(
+        &format!("```markdown\n{}```", ai_output()),
+        &master(),
+        Language::Rust,
+    )
+    .unwrap();
     let record = Record {
         app: example_record().app,
         ai: output.ai,
@@ -645,4 +649,28 @@ fn template_dir_reads_the_bundled_templates() {
     );
     let missing = templates::TemplateDir::new("/nonexistent").read(templates::RECORD_TEMPLATE);
     assert!(missing.is_err());
+}
+
+/// C のレッスンでは、`stumbles`・`smooth_elements` の値を読まずに空にする。要素マスタに無い要素 ID、決まった形で
+/// ない値、項目が無いときも、失敗にしない。`outcome` と本文は、Rust のレッスンと同じく確かめる（ADR 0374）。
+#[test]
+fn a_c_lesson_output_never_has_elements() {
+    let head = |ai: &str| format!("---\n{ai}---\n{}", example_record().body);
+    for ai in [
+        "outcome: heavy_struggle\nstumbles:\n  - element: c.pointer\n    severity: major\n    \
+         pattern: null_deref\n    resolved: false\nsmooth_elements: [ownership.move]\n",
+        "outcome: heavy_struggle\nstumbles: [ポインタ]\nsmooth_elements: なし\n",
+        "outcome: heavy_struggle\n",
+    ] {
+        let validated = validate_record_output(&head(ai), &master(), Language::C).unwrap();
+        assert_eq!(validated.ai.outcome, Outcome::HeavyStruggle);
+        assert!(validated.ai.stumbles.is_empty());
+        assert!(validated.ai.smooth_elements.is_empty());
+        assert_eq!(validated.body, example_record().body);
+    }
+    let reason = |text: &str| validate_record_output(text, &master(), Language::C).unwrap_err();
+    assert!(reason(&head("outcome: great\n")).contains("outcome"));
+    let without_section =
+        head("outcome: smooth\n").replace("## 躓いたポイント", "### 躓いたポイント");
+    assert!(reason(&without_section).contains("躓いたポイント"));
 }

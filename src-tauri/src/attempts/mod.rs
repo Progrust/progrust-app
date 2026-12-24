@@ -28,7 +28,7 @@ use crate::storage::{AppDataDir, StorageError};
 pub const SCHEMA_VERSION: u64 = 1;
 
 /// 試行ログを置くディレクトリの、`{app_data_dir}` からの相対パス。
-const ATTEMPTS_DIR: &str = "attempts";
+pub(crate) const ATTEMPTS_DIR: &str = "attempts";
 
 /// `session_id` の先頭の開始日時（`YYYYMMDDTHHMMSS`）の長さ。
 const STAMP_LEN: usize = 15;

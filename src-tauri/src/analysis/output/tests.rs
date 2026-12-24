@@ -324,3 +324,36 @@ recommended_difficulty: 2
     let reparsed = parse_analysis(&render_analysis(&analysis)).unwrap();
     assert_eq!(reparsed, analysis);
 }
+
+/// 集計結果に要素が 1 つも無いとき（C のレッスンの学習記録しか無いとき）は、AI の推奨を使わず、
+/// `focus_recommendation` を空、`recommended_difficulty` を 2 にする（ADR 0374）。組み立てた分析ファイルは解析できる。
+#[test]
+fn without_elements_the_recommendations_are_not_taken_from_the_output() {
+    let mut aggregation = aggregation();
+    aggregation.elements.clear();
+    for elements in [
+        "elements: {}\n",
+        "elements:\n  own.move:\n    level: 1\n    level_reason: \"\"\n",
+        "",
+    ] {
+        let text = output(&format!(
+            "{elements}focus_recommendation: [own.move]\nrecommended_difficulty: 5\n"
+        ));
+        let validated = validate_analysis_output(&text, &aggregation, &master()).unwrap();
+        assert!(validated.levels.is_empty());
+        assert!(validated.ai.focus_recommendation.is_empty());
+        assert_eq!(validated.ai.recommended_difficulty, DEFAULT_DIFFICULTY);
+
+        let analysis = assemble_analysis(
+            &aggregation,
+            validated,
+            "2026-11-20T21:00:00+09:00".into(),
+            "job_20261120T210000_001",
+            date("2026-11-20"),
+        );
+        assert_eq!(
+            parse_analysis(&render_analysis(&analysis)).unwrap(),
+            analysis
+        );
+    }
+}

@@ -6,6 +6,14 @@
   display: flex;
 }
 
+/* チャットパネル。幅は境界のドラッグで変わる。窓を狭めても、動画の側の幅（VideoScreen.tsx の VIDEO_MIN_WIDTH）と
+   境界の取っ手の幅を残す。 */
+.video-screen-row > .pg-chat {
+  width: var(--chat-panel-width);
+  max-width: calc(100% - 494px);
+  flex-shrink: 0;
+}
+
 /* 動画画面の配置（design-system/ui-design/styles/app.css の .pgx-video-main と同じ）。
    ヘッダーの下の残りいっぱいに広がり、上に文脈の行、残りにプレーヤーを置く。 */
 .video-screen {

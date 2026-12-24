@@ -225,6 +225,39 @@ describe("実行", () => {
     expect(error).toHaveClass("pg-out-stderr", "ansi-red", "ansi-bold");
   });
 
+  it("実行・テストは前の出力を消してから始め、提出は前の出力に続けて書く", async () => {
+    const { calls } = setup();
+    const runOnce = async (name: string, text: string) => {
+      await press(name);
+      const id = lastRequestId(calls);
+      await sendOutput(id, [{ stream: "stdout", text: `${text}\n` }]);
+      return id;
+    };
+    const ran = (mode: "main" | "test") => ({
+      kind: "run" as const,
+      run: { mode, status: "success" as const, exit_code: 0 },
+      submit: null,
+    });
+    await sendFinished(await runOnce("実行", "1 回目"), ran("main"));
+    await sendFinished(await runOnce("実行", "2 回目"), ran("main"));
+    expect(output()).not.toHaveTextContent("1 回目");
+    expect(output()).toHaveTextContent("2 回目");
+    expect(output().textContent?.match(/── 実行/g)).toHaveLength(1);
+
+    await sendFinished(await runOnce("提出", "提出の出力"), {
+      kind: "submit",
+      run: null,
+      submit: null,
+    });
+    expect(output()).toHaveTextContent("2 回目");
+    expect(output()).toHaveTextContent("提出の出力");
+
+    await sendFinished(await runOnce("テスト", "テストの出力"), ran("test"));
+    expect(output()).not.toHaveTextContent("2 回目");
+    expect(output()).not.toHaveTextContent("提出の出力");
+    expect(output()).toHaveTextContent("テストの出力");
+  });
+
   it("run_started で入力欄が有効になり、Enter で send_stdin を呼んで入力を表示し、「入力終了」で close_stdin を呼ぶ", async () => {
     const { calls } = setup();
     await press("実行");

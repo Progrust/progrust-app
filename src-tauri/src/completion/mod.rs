@@ -4,11 +4,12 @@
 //!
 //! - 正解の記録は [`AppDataDir::record_pass`]。提出のコマンドが、`submit` イベントを追記した後に呼ぶ。
 //! - セッションの終了は、画面の操作（`end_session`）では [`end_passed_session_of_app`]、アプリの終了と起動時の救済
-//!   では [`end_all_passed_sessions_of_app`]。どちらも、`ended_at` を書く前に、Rust のレッスンと生成問題なら記録
-//!   ジョブを登録し（同じセッションの記録ジョブが既にあれば登録されない。ADR 0291）、下書きを消す。登録に失敗した
+//!   では [`end_all_passed_sessions_of_app`]。どちらも、`ended_at` を書く前に、レッスンと生成問題の記録ジョブ
+//!   を登録し（同じセッションの記録ジョブが既にあれば登録されない。ADR 0291）、下書きを消す。登録に失敗した
 //!   ときは `ended_at` を書かず、次の機会（次の画面の操作、アプリの終了、次の起動）に、もう一度終える。
 //! - 生成問題（`gen-{generation_id}`）の完了の項目と前回の正解コードの試行セッションは、`progress.json` ではなく、
 //!   生成問題の `meta.json` にある（spec/lesson-flow/progress.md、spec/exercise-generation/storage.md）。
+//! - C のレッスンを学習記録の対象にする前に終えた、C の試行セッションの記録ジョブを 1 度だけ補う処理は、[`backfill`]。
 //! - 教材とジョブの登録を引数で受け取る [`AppDataDir::end_passed_session`]・[`AppDataDir::end_all_passed_sessions`]
 //!   は、Tauri の実行時に頼らずに呼べる。
 
@@ -20,11 +21,13 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::attempts::AttemptLog;
 use crate::commands::error::CommandError;
-use crate::content::{ContentDir, ContentError, Language, is_generated_lesson_id};
+use crate::content::{ContentDir, ContentError, is_generated_lesson_id};
 use crate::generation::{GenerationStatus, generation_id_of};
 use crate::jobs::executor::{NewJob, register_job};
 use crate::progress::{LessonProgress, now_string};
 use crate::storage::{AppDataDir, StorageError};
+
+pub mod backfill;
 
 /// `get_passed_code` の戻り値。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -51,7 +54,7 @@ pub struct EndedSessions {
 pub enum EndSessionError {
     /// 試行ログ・下書き・`jobs.json` を読み書きできなかった（記録ジョブを登録できなかった、を含む）。
     Storage(StorageError),
-    /// 教材を読めず、レッスンの言語を決められなかった。
+    /// 教材を読めず、レッスンが教材にあるかを決められなかった。
     Content(ContentError),
 }
 
@@ -122,9 +125,9 @@ pub fn end_all_passed_sessions_of_app<R: Runtime>(app: &AppHandle<R>) -> EndedSe
     })
 }
 
-/// レッスン `lesson_id` の試行セッションを終えるときに、記録ジョブを登録するか。Rust のレッスンなら登録し、C のレッスン
-/// では登録しない（ADR 0265）。教材に無いレッスン（教材の更新で消えた）は、学習記録を作れないので登録しない
-/// （ADR 0304）。教材を読めないときは、決められないので失敗を返す（セッションを終えずに、次の機会にやり直す）。
+/// レッスン `lesson_id` の試行セッションを終えるときに、記録ジョブを登録するか。教材にあるレッスンなら、言語によらず登録する
+/// （ADR 0374）。教材に無いレッスン（教材の更新で消えた）は、学習記録を作れないので登録しない（ADR 0304）。
+/// 教材を読めないときは、決められないので失敗を返す（セッションを終えずに、次の機会にやり直す）。
 ///
 /// 生成問題（`gen-{generation_id}`）は、教材ではなく学習者データの `meta.json` で決める。開ける（`ready` の）生成問題
 /// なら登録する。削除した生成問題（`meta.json` が無いか読み込めない）は、教材に無いレッスンと同じく登録しない
@@ -142,8 +145,8 @@ fn records_lesson(
         return Ok(meta.is_some_and(|meta| meta.status == GenerationStatus::Ready));
     }
     match content.lesson_language(lesson_id) {
-        Ok(Language::Rust) => Ok(true),
-        Ok(Language::C) | Err(ContentError::LessonNotFound { .. }) => Ok(false),
+        Ok(_) => Ok(true),
+        Err(ContentError::LessonNotFound { .. }) => Ok(false),
         Err(error) => Err(error.into()),
     }
 }
@@ -180,11 +183,11 @@ impl AppDataDir {
     }
 
     /// 画面の操作（`end_session`）で呼ぶ。レッスン `lesson_id` の未完了のセッションが正解済みなら終え
-    /// （Rust のレッスンと生成問題なら `register_record_job` で記録ジョブを登録し、そのレッスンの下書きを消し、
+    /// （教材に無いレッスンと削除した生成問題でなければ `register_record_job` で記録ジョブを登録し、そのレッスンの下書きを消し、
     /// `ended_at` を書く）、終えたセッションの ID を返す。正解していないときと、未完了のセッションが無いときは、
     /// 何もせずに `None` を返す。
     ///
-    /// `content` は、レッスンの言語を決めるための教材。`register_record_job` は、試行セッションの ID を受け取り、
+    /// `content` は、レッスンが教材にあるかを確かめるための教材。`register_record_job` は、試行セッションの ID を受け取り、
     /// その記録ジョブを登録する（同じセッションの記録ジョブが既にあれば、登録せずに成功とする）。
     pub fn end_passed_session(
         &self,
@@ -201,7 +204,7 @@ impl AppDataDir {
     }
 
     /// アプリの終了のときと、アプリの起動のとき（異常終了の救済）に呼ぶ。正解済みで終わっていないセッションを、
-    /// すべて終える（Rust のレッスンと生成問題なら記録ジョブを登録し、下書きを消し、`ended_at` を書く）。引数は
+    /// すべて終える（教材に無いレッスンと削除した生成問題でなければ記録ジョブを登録し、下書きを消し、`ended_at` を書く）。引数は
     /// [`AppDataDir::end_passed_session`] と同じ。
     pub fn end_all_passed_sessions(
         &self,
@@ -267,7 +270,7 @@ impl AppDataDir {
         }))
     }
 
-    /// セッションの `ended_at` を書く直前に行うこと。`records` が `true`（Rust のレッスンと、削除していない生成問題）
+    /// セッションの `ended_at` を書く直前に行うこと。`records` が `true`（教材にあるレッスンと、削除していない生成問題）
     /// なら、記録ジョブを `register_record_job` で登録し、それから下書きを消す。どちらかに失敗したら、`ended_at` を
     /// 書かない。
     ///

@@ -4,7 +4,7 @@
 //! 指示文（`{app_resources}/prompts/record.md`）の `{{name}}` に、仕様の入力 2〜7 を埋め込む。
 //!
 //! - `record_template`: 記録テンプレート（`record.md`）の `{{...}}` に、アプリ管理フィールドの値を埋めたもの。
-//! - `lesson_info`: レッスンの情報（問題文、模範解答、テストケース、主要素・副要素と各要素の説明）。
+//! - `lesson_info`: レッスンの情報（言語、問題文、模範解答、テストケース、主要素・副要素と各要素の説明）。
 //! - `existing_patterns`: このレッスンの主要素・副要素ごとの、既存の学習記録で使われた pattern ラベル。
 //! - `error_candidates`: 試行ログに出たエラーコードごとの、要素マスタの `related_errors` から推定した要素。
 //! - `facts`: アプリが計算した事実フィールドの値。
@@ -33,7 +33,7 @@ use crate::attempts::{
 use crate::chat::template::{self, TemplateError};
 use crate::chat::{PromptDir, fenced};
 use crate::content::{
-    ContentDir, ContentError, Element, ExerciseJudge, LessonSource, lesson_source,
+    ContentDir, ContentError, Element, ExerciseJudge, Language, LessonSource, lesson_source,
 };
 use crate::storage::{AppDataDir, StorageError};
 
@@ -105,6 +105,8 @@ impl From<ContentError> for RecordInputError {
 /// タイトルと主要素・副要素は、アプリ管理フィールド（[`AppFields`]）から取る。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LessonInfo {
+    /// レッスンの言語。生成問題は `Rust`。
+    pub language: Language,
     /// 問題文（`exercise/problem.md`）。
     pub problem_md: String,
     /// 模範解答（`exercise/solution/` の全ファイル）。
@@ -118,6 +120,7 @@ impl LessonInfo {
     pub fn read(source: &LessonSource) -> Result<Self, ContentError> {
         let answer = source.exercise_answer()?;
         Ok(Self {
+            language: source.language(),
             problem_md: answer.problem_md,
             solution_files: answer.solution_files,
             judge: source.exercise_judge()?,
@@ -330,10 +333,19 @@ fn element_lines(ids: &[String], elements: &[Element]) -> String {
         .join("\n")
 }
 
+/// レッスンの言語の名前。
+fn language_name(language: Language) -> &'static str {
+    match language {
+        Language::C => "C",
+        Language::Rust => "Rust",
+    }
+}
+
 /// レッスンの情報（入力 3）。
 fn render_lesson_info(lesson: &LessonInfo, app: &AppFields, elements: &[Element]) -> String {
     let mut sections = vec![
         format!("## タイトル\n\n{}", app.title),
+        format!("## 言語\n\n{}", language_name(lesson.language)),
         format!(
             "## 主要素\n\n{}",
             element_lines(&app.primary_elements, elements)

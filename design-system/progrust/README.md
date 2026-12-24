@@ -58,6 +58,7 @@ Progrust は、動画で学び演習で解く Rust の学習アプリ。画面�
 ### コード
 
 - エディタ・コード片・コンソールの色は `code-keyword`・`code-string`・`code-macro`・`code-comment`・`code-type`・`code-function`・`code-line-number`。Monaco Editor のテーマもこのトークンから作る。
+- エディタで選択した範囲は `code-selection` の塗りにする。カーソルのある行の淡い塗りと見分けられるように、灰色ではなく青にし、章の色は使わない。エディタの外にフォーカスがある間は、一段淡い `code-selection-inactive` にする。
 - コンソールの ANSI の色は `ansi-red`・`ansi-yellow`・`ansi-green`・`ansi-blue`・`ansi-magenta`・`ansi-cyan`。
 - C のコード（C の演習のエディタ、コード片、質疑応答の回答の C のコードブロック）の字句は、Rust のコードと同じトークンに次のように当てる。新しいトークンは作らない。
 

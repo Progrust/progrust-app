@@ -220,7 +220,11 @@ describe("標準入力の入力欄", () => {
       <Console log={EMPTY_CONSOLE_LOG} stdin={props} />,
     );
     fireEvent.change(field(), { target: { value: "書きかけ" } });
-    expect(field()).not.toHaveAttribute("placeholder");
+    expect(field()).toHaveAttribute(
+      "placeholder",
+      "ここに入力して、Enter で送信",
+    );
+    expect(screen.getByText("入力できます")).toBeVisible();
     rerender(
       <Console log={EMPTY_CONSOLE_LOG} stdin={{ ...props, enabled: false }} />,
     );

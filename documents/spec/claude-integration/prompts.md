@@ -17,4 +17,4 @@ description: "指示文を `prompts/` に Markdown で置くこと、`{{name}}` 
 | `prompts/chat-video.md` | 動画についての質疑応答 |
 | `prompts/chat-explanation.md` | 解説表示後の質疑応答 |
 
-- 指示文のファイルは、用途ごとに 1 つとし、レッスンの言語（C か Rust）で分けない。質疑応答の C のレッスンと Rust のレッスンで変わる指示（[質疑応答の回答の方針](../qa-chat/answer-policy.md)）は、同じファイルの中に、レッスンの言語に応じた指示として書く。
+- 指示文のファイルは、用途ごとに 1 つとし、レッスンの言語（C か Rust）で分けない。C のレッスンと Rust のレッスンで変わる指示（質疑応答は [質疑応答の回答の方針](../qa-chat/answer-policy.md)、学習記録と分析は [学習記録ファイル（records/*.md）](../learning-record-and-analysis/record-file.md)「C のレッスンの学習記録」と [分析ファイル（analysis/analysis.md）](../learning-record-and-analysis/analysis-file.md)「C のレッスンの学習記録の扱い」）は、同じファイルの中に、レッスンの言語に応じた指示として書く。

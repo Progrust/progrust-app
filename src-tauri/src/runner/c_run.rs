@@ -13,6 +13,7 @@
 //!
 //! [`RunToolchain::Clang`]: super::run::RunToolchain::Clang
 
+use std::ffi::OsString;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -68,7 +69,8 @@ pub(super) fn run_steps(
     );
     spec.stdin = StdinMode::Interactive;
     spec.on_timeout = TimeoutOutput::Discard;
-    // 環境変数は足さず、アプリが受け取ったものをそのまま渡す（`claude` のように絞らない）。
+    // アプリが受け取った環境変数に、malloc の誤りの文を出させるものだけを足す（`claude` のように絞らない）。
+    spec.envs = program_envs();
 
     // ビルドが終わってからプログラムを起動するまでに止める指示が来ていたら、起動しない。
     if job.active.stop_cause().is_some() {
@@ -90,6 +92,14 @@ pub(super) fn run_steps(
         stdout: program.stdout,
         program_stderr: program.stderr,
     })
+}
+
+/// 検査なしで動かす学習者のプログラムに足す環境変数（c-run.md「手順」、ADR 0375）。
+///
+/// macOS の `malloc`・`free` は、誤り（二重の `free` など）を見つけると、文を標準エラー出力に書いてから SIGABRT で
+/// 終わる。ただし、標準エラー出力がターミナルでないと書かない。アプリはパイプで受け取るので、書くように頼む。
+pub(super) fn program_envs() -> Vec<(OsString, OsString)> {
+    vec![("MallocDebugReport".into(), "stderr".into())]
 }
 
 /// プログラムを起動していない結果。
@@ -139,7 +149,9 @@ pub fn signal_message(signal: i32) -> String {
     let meaning = match signal {
         libc::SIGSEGV => Some("不正なメモリアクセス"),
         libc::SIGBUS => Some("不正なアドレスへのアクセス"),
-        libc::SIGABRT => Some("異常終了。abort の呼び出しなど"),
+        libc::SIGABRT => {
+            Some("異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど")
+        }
         libc::SIGFPE => Some("算術演算の例外。整数の 0 での除算など"),
         libc::SIGILL => Some("不正な命令"),
         _ => None,
@@ -214,7 +226,7 @@ mod tests {
             ),
             (
                 libc::SIGABRT,
-                "シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）",
+                "シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）",
             ),
             (
                 libc::SIGFPE,

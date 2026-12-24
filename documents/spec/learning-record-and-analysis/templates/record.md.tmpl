@@ -21,7 +21,7 @@ questions_asked: {{questions_asked}}
 # --- 解釈（AIが記入する） ---
 # outcome: smooth | minor_struggle | struggled_resolved | heavy_struggle
 outcome:
-# 躓きがなければ stumbles: []
+# 躓きがなければ stumbles: []。C のレッスンでは、躓きがあっても stumbles: [] とし、本文に書く
 # severity: minor（1〜2回の試行で自力解決） | major（3回以上の試行、質問が必要、または誤った方法で回避）
 # pattern: 躓きの種類を表す snake_case ラベル。既存ラベル一覧に同じ種類があれば必ず再利用する
 # resolved: 最終コードで正しく解決できていれば true（clone() 等で回避しただけなら false）
@@ -30,7 +30,7 @@ stumbles:
     severity:
     pattern:
     resolved:
-# 躓きなく使えていた要素ID
+# 躓きなく使えていた要素ID（C のレッスンでは常に []）
 smooth_elements: []
 ---
 
@@ -51,7 +51,7 @@ smooth_elements: []
 
 <!--
 躓きごとに見出しを作る。躓きがなければ「特になし」と書く。
-### 躓きの内容（要素ID / severity）
+### 躓きの内容（要素ID / severity）（C のレッスンでは「（severity）」だけにする）
 - 根拠: どの試行から判断したか
 - 原因の推測: 何を誤解していたと考えられるか
 - 解決方法: どのように解決したか（未解決・回避の場合はその旨）
@@ -64,8 +64,8 @@ smooth_elements: []
 ## 最終コードの所見
 
 <!--
-- Rustらしい書き方になっているか
-- 冗長な箇所、不要な clone() や unwrap() などの回避的な実装の有無
+- レッスンの言語（Rust か C）らしい書き方になっているか
+- 冗長な箇所、回避的な実装の有無（Rust では不要な clone() や unwrap() など、C では確保の失敗の見落としや解放の漏れなど）
 - 模範解答との主な違い（優劣ではなく、考え方の違いとして書く）
 -->
 

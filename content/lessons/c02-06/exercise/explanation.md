@@ -166,10 +166,11 @@ main.c:76:34: warning: unused parameter 'spot_count' [-Wunused-parameter]
 
 ### `spots` を先に解放する
 
-`free_spots` で、`free(spots);` を、羽数の領域を解放する繰り返しの前に書いた場合です。警告は出ません。「実行」は、ある 1 回では、正しい出力の後に、次の知らせを出して終わりました。
+`free_spots` で、`free(spots);` を、羽数の領域を解放する繰り返しの前に書いた場合です。警告は出ません。「実行」は、ある 1 回では、正しい出力の後に、次の知らせを出して終わりました（抜粋）。1 行目は `free` が出したエラーで、「`free` に渡したポインタは、確保した領域のものではない」という意味です。
 
 ```
-シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）
+main(3957,0x1fd38d9c0) malloc: *** error for object 0x3: pointer being freed was not allocated
+シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）
 ```
 
 「提出」では、メモリの検査が「解放後の使用（main.c:79）」を報告します（抜粋）。79 行目は、解放した `spots` から `counts` を読むところです。

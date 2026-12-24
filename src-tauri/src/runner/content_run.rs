@@ -41,7 +41,7 @@ use super::build::{
 use super::c_build::{CBuildKind, CBuildOutcome, CBuildSpec, c_build};
 use super::c_judge::{CJudgeRequest, CJudged, judge_c_submission};
 use super::c_project::assemble_c_project;
-use super::c_run::signal_message;
+use super::c_run::{program_envs, signal_message};
 use super::file_path::C_MAIN_FILE;
 use super::judge::{CaseDetail, CaseLimits, CaseResult, CaseStatus, StdoutCase};
 use super::process::{
@@ -547,6 +547,7 @@ fn run_c(options: &ContentRunOptions, report: &mut String) -> Result<(), Content
     );
     spec.stdin = stdin_mode(options);
     spec.on_timeout = TimeoutOutput::Discard;
+    spec.envs = program_envs();
     let program = run_program(spec)?;
     let mut ended = program_end(&program.termination, &limits);
     if let Termination::Signaled(signal) = program.termination {

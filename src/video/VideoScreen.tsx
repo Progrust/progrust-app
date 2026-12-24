@@ -10,6 +10,7 @@ import type { MouseEvent } from "react";
 import { ChapterChip } from "../ChapterChip";
 import { findLesson, numberChapters } from "../chapterNumbers";
 import { ChatPanel } from "../chat/ChatPanel";
+import { CHAT_PANEL_WIDTH, useChatPanelWidth } from "../chat/chatMemory";
 import { useChat } from "../chat/useChat";
 import { getLesson, listChapters } from "../commands/content";
 import type { Chapter, LessonDetail, LessonKind } from "../commands/content";
@@ -22,6 +23,7 @@ import { recoveredDraftToast } from "../notifications/recoveredToasts";
 import { useToasts } from "../notifications/Toasts";
 import { useNavigation } from "../router";
 import { useLessonModal } from "../search/lessonModalContext";
+import { Splitter } from "../Splitter";
 import { lessonVideoOf } from "./lessonVideoData";
 import { currentSentence, sentenceStarts } from "./playerMath";
 import { computeTimeline } from "./timeline";
@@ -41,6 +43,10 @@ import {
   useSaveVideoSettings,
 } from "./videoSettings";
 import "./videoScreen.css";
+
+// チャットパネルを広げても残す、動画の側の幅（px）と、境界の取っ手の幅（videoScreen.css の max-width と同じ）。
+const VIDEO_MIN_WIDTH = 480;
+const SPLIT_V_SIZE = 14;
 
 // 読み込んだもの。
 type Loaded = {
@@ -217,7 +223,7 @@ function VideoScreenBody({
     sentenceId.current = loaded?.initialSentenceId;
   }, [loaded]);
 
-  // 質疑応答。会話は動画画面を開いている間だけ持つ。パネルを閉じても残す。
+  // 質疑応答。会話は、パネルを閉じても、同じレッスンの演習画面と行き来しても残す。
   // 質問に添える文は、送信した瞬間の再生中の文（画面がいま持っている文）にする。
   const [chatOpen, setChatOpen] = useState(false);
   const chat = useChat({
@@ -226,6 +232,8 @@ function VideoScreenBody({
     getSentenceId: () => sentenceId.current ?? null,
   });
   const claude = useEnvironmentStatus()?.claude ?? null;
+  const [chatWidth, setChatWidth] = useChatPanelWidth("video");
+  const rowRef = useRef<HTMLDivElement>(null);
 
   const save = useCallback(
     (trigger: SaveTrigger, id?: string) => {
@@ -340,7 +348,11 @@ function VideoScreenBody({
       : { state: "ready", video: loaded.video };
 
   return (
-    <div className="video-screen-row">
+    <div
+      className="video-screen-row"
+      ref={rowRef}
+      style={{ "--chat-panel-width": `${chatWidth}px` } as object}
+    >
       <main
         className="video-screen"
         data-chapter={found === null ? undefined : found.chapter.color}
@@ -420,13 +432,28 @@ function VideoScreenBody({
         />
       </main>
       {chatOpen && (
-        <ChatPanel
-          chat={chat}
-          title="質問する"
-          placeholder="この動画について質問"
-          claude={claude}
-          onClose={() => setChatOpen(false)}
-        />
+        <>
+          <Splitter
+            orientation="vertical"
+            label="動画と質問パネルの境界"
+            value={chatWidth}
+            min={CHAT_PANEL_WIDTH.video.min}
+            max={() =>
+              (rowRef.current?.clientWidth ?? 0) -
+              SPLIT_V_SIZE -
+              VIDEO_MIN_WIDTH
+            }
+            direction={-1}
+            onChange={setChatWidth}
+          />
+          <ChatPanel
+            chat={chat}
+            title="質問する"
+            placeholder="この動画について質問"
+            claude={claude}
+            onClose={() => setChatOpen(false)}
+          />
+        </>
       )}
     </div>
   );

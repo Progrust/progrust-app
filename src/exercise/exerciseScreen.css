@@ -148,6 +148,13 @@
   min-width: 0;
 }
 
+/* 正解のモーダルのチャットパネル。幅は境界のドラッグで変わる。窓を狭めても、解説の側の幅（PassModal.tsx の
+   PASS_MAIN_MIN_WIDTH）と境界の取っ手の幅を残す。 */
+.pg-pass .pg-pass-body > .pg-chat {
+  width: var(--chat-panel-width);
+  max-width: calc(100% - 434px);
+}
+
 /* コンソールの中の環境の案内（design-system/ui-design/PartsExercise.dc.html のコンソールの案内）。 */
 .exercise-banner {
   margin: 0 var(--space-10) var(--space-8);

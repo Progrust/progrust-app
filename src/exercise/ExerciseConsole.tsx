@@ -185,10 +185,14 @@ export function ExerciseConsole({
         : { type: "started", kind: "run", mode: startKind.mode, requestId: id },
     );
     setProgress(null);
+    // 実行とテスト実行は、前の出力を消してから始める。提出は、直前の実行の出力と見比べられるように、続けて書く（ADR 0376）。
     setLog((current) =>
-      appendLine(current, "system", separatorLine(startKind, startedAt), {
-        blankLineBefore: true,
-      }),
+      appendLine(
+        startKind.kind === "submit" ? current : EMPTY_CONSOLE_LOG,
+        "system",
+        separatorLine(startKind, startedAt),
+        { blankLineBefore: true },
+      ),
     );
 
     const failed = (error: unknown) => {

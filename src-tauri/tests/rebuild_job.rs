@@ -561,7 +561,8 @@ fn the_previous_level_is_the_level_before_the_rebuild() {
     );
 }
 
-/// 解析できない学習記録は、再構築に入らない。C のレッスンの試行ログ（学習記録を作らない）も、分析に入らない。
+/// 解析できない学習記録は、再構築に入らない。試行ログだけがあって学習記録の無いセッション
+/// （C のレッスン）も、分析に入らない。
 #[test]
 fn unreadable_records_and_c_attempt_logs_are_not_rebuilt() {
     let fake = fake_claude(1);

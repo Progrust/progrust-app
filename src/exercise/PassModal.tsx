@@ -10,12 +10,17 @@ import { ChapterChip } from "../ChapterChip";
 import type { ChipChapter } from "../ChapterChip";
 import type { Language } from "../commands/content";
 import type { DraftFiles } from "../commands/progress";
-import { CodeEditor } from "../editor";
+import { CHAT_PANEL_WIDTH, useChatPanelWidth } from "../chat/chatMemory";
 import { ChatPanel } from "../chat/ChatPanel";
+import { Splitter } from "../Splitter";
 import type { UseChat } from "../chat/useChat";
 import type { ClaudeStatus } from "../commands/environment";
 import { Markdown } from "../markdown/Markdown";
-import { tabOrder } from "./fileOps";
+import { ReadonlyCodeFiles } from "./ReadonlyCodeFiles";
+
+// チャットパネルを広げても残す、解説の側の幅（px）と、境界の取っ手の幅（exerciseScreen.css の max-width と同じ）。
+const PASS_MAIN_MIN_WIDTH = 420;
+const SPLIT_V_SIZE = 14;
 
 export type PassTab = "explanation" | "problem" | "code";
 
@@ -38,9 +43,9 @@ export type PassModalProps = {
   problemMd: string;
   // 提出したコード。
   files: DraftFiles;
-  // 演習の言語。C のときは、提出したコードを C の色分けで見せる。
+  // 演習の言語。提出したコードの色分けに使う。
   language: Language;
-  // エディタの文字サイズ（C の色分けのエディタに使う）。
+  // 提出したコードを見せるエディタの文字サイズ。
   fontSize: number;
   // 「次のレッスンへ」に添える、次のレッスンの番号と名前。次のレッスンが無いときは null で、ボタンを出さない。
   nextLabel: string | null;
@@ -74,6 +79,8 @@ export function PassModal({
   onNext,
 }: PassModalProps) {
   const [tab, setTab] = useState<PassTab>("explanation");
+  const [chatWidth, setChatWidth] = useChatPanelWidth("explanation");
+  const bodyRef = useRef<HTMLDivElement>(null);
   const firstTabRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     firstTabRef.current?.focus();
@@ -127,7 +134,11 @@ export function PassModal({
             />
           </button>
         </div>
-        <div className="pg-pass-body">
+        <div
+          className="pg-pass-body"
+          ref={bodyRef}
+          style={{ "--chat-panel-width": `${chatWidth}px` } as object}
+        >
           <div className="pg-pass-main">
             <div className="pg-pass-tabs">
               <div className="pg-tabs" role="tablist" aria-label="正解後の表示">
@@ -149,7 +160,7 @@ export function PassModal({
               </div>
             </div>
             <div
-              className="pg-pass-scroll"
+              className={tab === "code" ? "pg-pass-code" : "pg-pass-scroll"}
               role="tabpanel"
               id="pass-panel"
               aria-labelledby={`pass-tab-${tab}`}
@@ -159,14 +170,30 @@ export function PassModal({
               ) : tab === "problem" ? (
                 <Markdown source={problemMd} onBg />
               ) : (
-                <SubmittedCode
-                  files={files}
-                  language={language}
-                  fontSize={fontSize}
-                />
+                <div className="pg-editor">
+                  <ReadonlyCodeFiles
+                    files={files}
+                    language={language}
+                    fontSize={fontSize}
+                    name="提出したコード"
+                  />
+                </div>
               )}
             </div>
           </div>
+          <Splitter
+            orientation="vertical"
+            label="解説と質問パネルの境界"
+            value={chatWidth}
+            min={CHAT_PANEL_WIDTH.explanation.min}
+            max={() =>
+              (bodyRef.current?.clientWidth ?? 0) -
+              SPLIT_V_SIZE -
+              PASS_MAIN_MIN_WIDTH
+            }
+            direction={-1}
+            onChange={setChatWidth}
+          />
           <ChatPanel
             chat={chat}
             title="解説について質問する"
@@ -215,47 +242,4 @@ export function PassModal({
       </div>
     </div>
   );
-}
-
-// 提出したコード。ファイルごとに、パスとコードを並べる。
-function SubmittedCode({
-  files,
-  language,
-  fontSize,
-}: {
-  files: DraftFiles;
-  language: Language;
-  fontSize: number;
-}) {
-  return (
-    <div className="pg-prose pg-prose--on-bg">
-      {tabOrder(files).map((path) => (
-        <section key={path} aria-label={path}>
-          <h2>{path}</h2>
-          {language === "c" ? (
-            <div
-              className="pass-code-editor"
-              style={{ height: codeEditorHeight(files[path] ?? "", fontSize) }}
-            >
-              <CodeEditor
-                language="c"
-                value={files[path] ?? ""}
-                readOnly
-                fontSize={fontSize}
-                ariaLabel={`提出したコード ${path}`}
-              />
-            </div>
-          ) : (
-            <pre className="pg-code pg-code--on-bg">{files[path]}</pre>
-          )}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-// C の色分けのエディタの高さ（px）。行の高さは文字サイズの 1.7 倍、上下の余白は 12px ずつ（CodeEditor）。
-function codeEditorHeight(code: string, fontSize: number): number {
-  const lines = code.split("\n").length;
-  return Math.ceil(lines * fontSize * 1.7) + 24;
 }

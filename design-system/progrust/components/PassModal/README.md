@@ -4,6 +4,7 @@
 
 - `.pg-scrim` の中に `.pg-pass`（`bg`、`radius-section`、`shadow-pop`）を置く。最大 1160×720px。
 - 見出し（`.pg-pass-head`）は `accent-soft` の面に、`accent` の円の `check`（28px、線幅 3）と「正解」（`accent-ink`）、通ったテストの件数と完了したレッスン。右に章のチップ（生成問題は「生成問題」の Tag）と閉じるボタン。生成問題では墨色になる。
-- 左（`.pg-pass-main`）は Tabs で「解説」「問題文」「提出したコード」を切り替え、本文は `.pg-prose.pg-prose--on-bg`。右に幅 360px の ChatPanel（解説の質問は空の状態から始まる）。
+- 左（`.pg-pass-main`）は Tabs で「解説」「問題文」「提出したコード」を切り替え、「解説」「問題文」の本文は `.pg-prose.pg-prose--on-bg`。右に ChatPanel（初めの幅 360px。解説の質問は空の状態から始まる）を、Splitter を挟んで置く。
+- 「提出したコード」は、`.pg-pass-code` の中に EditorFrame を読み取り専用で置き、領域いっぱいに広げる。スクロールはエディタの中だけにし、横のスクロールバーは、横に長い行があるときいつも見せる。
 - 足元（`.pg-pass-foot`）は左に「閉じてコードを見る」（テキストボタン）、右に「レッスン一覧へ」と主ボタンの「次のレッスンへ」（`pg-btn--accent pg-btn--xl`、次のレッスン名を `.pg-btn-sub` で添える）。生成問題は「生成問題一覧へ」だけ。
 - 閉じたあとは SolvedBar から開き直せる。

@@ -1,8 +1,9 @@
 // 画面を開いている間の質疑応答の会話を持ち、送信・停止・再試行を、コマンドとイベントにつなぐ
 // （documents/spec/qa-chat/history.md、documents/spec/qa-chat/screen.md、
 // documents/spec/architecture/commands/chat.md、ADR 0025、ADR 0254、ADR 0255）。
-// 動画画面と正解のモーダルが使う。会話はメモリにだけ持ち、部品が外れると消える。ファイルにも設定にも残さない。
-import { useEffect, useRef, useState } from "react";
+// 動画画面と正解のモーダルが使う。会話はメモリにだけ持ち、ファイルにも設定にも残さない。部品が外れても、
+// 同じレッスンの動画画面と演習画面を行き来する間は、ChatMemory に残す（ADR 0380）。
+import { useContext, useEffect, useRef, useState } from "react";
 
 import type { AiError } from "../claude/aiErrorMessage";
 import {
@@ -18,6 +19,7 @@ import {
   commandErrorMessage,
   type CommandErrorCode,
 } from "../commands/error";
+import { ChatMemoryContext } from "./chatMemory";
 
 // 往復の状態。answering は回答中、completed は回答が終わった、stopped は「停止」で止めた、error は失敗した。
 export type ChatExchangeStatus =
@@ -113,8 +115,12 @@ export function useChat({
   getSentenceId,
 }: UseChatOptions): UseChat {
   // 会話の正。送信したときの会話履歴を、レンダーを待たずに作るため、ref に持って state に写す。
-  const exchangesRef = useRef<ChatExchange[]>([]);
-  const [exchanges, setExchanges] = useState<ChatExchange[]>([]);
+  // 始まりは、同じレッスンの画面を行き来する前の会話。
+  const memory = useContext(ChatMemoryContext);
+  const [exchanges, setExchanges] = useState<ChatExchange[]>(() => [
+    ...(memory?.load(lessonId, context) ?? []),
+  ]);
+  const exchangesRef = useRef<ChatExchange[]>(exchanges);
   // 動いている送信。送信してから chat_finished が届くか、始められなかったと分かるまである。
   const activeRef = useRef<Active | null>(null);
   // 部品が外れたか。
@@ -124,14 +130,21 @@ export function useChat({
     optionsRef.current = { lessonId, context, getSentenceId };
   });
 
+  const commit = (next: ChatExchange[]) => {
+    exchangesRef.current = next;
+    setExchanges(next);
+    memory?.save(lessonId, context, next);
+  };
+
   const update = (
     requestId: string,
     change: (exchange: ChatExchange) => ChatExchange,
   ) => {
-    exchangesRef.current = exchangesRef.current.map((exchange) =>
-      exchange.requestId === requestId ? change(exchange) : exchange,
+    commit(
+      exchangesRef.current.map((exchange) =>
+        exchange.requestId === requestId ? change(exchange) : exchange,
+      ),
     );
-    setExchanges(exchangesRef.current);
   };
 
   const release = (active: Active) => {
@@ -249,8 +262,7 @@ export function useChat({
       error: null,
       sentenceId: where === "video" ? (sentence?.() ?? null) : null,
     };
-    exchangesRef.current = [...exchangesRef.current, exchange];
-    setExchanges(exchangesRef.current);
+    commit([...exchangesRef.current, exchange]);
     void start(exchange, false);
     return true;
   };
@@ -267,8 +279,7 @@ export function useChat({
       status: "answering",
       error: null,
     };
-    exchangesRef.current = [...exchangesRef.current.slice(0, -1), exchange];
-    setExchanges(exchangesRef.current);
+    commit([...exchangesRef.current.slice(0, -1), exchange]);
     void start(exchange, true);
     return true;
   };
@@ -287,7 +298,8 @@ export function useChat({
     }
   };
 
-  // 部品が外れるとき、回答中なら止めて、受け取りをやめる。
+  // 部品が外れるとき、回答中なら止めて、受け取りをやめる。残す会話では、その往復を「停止」にする
+  // （chat_finished を受け取らないので、回答中のまま残すと、戻ったときに次の質問を送れない）。
   useEffect(() => {
     leftRef.current = false;
     return () => {
@@ -297,9 +309,18 @@ export function useChat({
         cancel(active);
         active.unlisten?.();
         active.unlisten = null;
+        memory?.save(
+          lessonId,
+          context,
+          exchangesRef.current.map((exchange) =>
+            exchange.status === "answering"
+              ? { ...exchange, status: "stopped" }
+              : exchange,
+          ),
+        );
       }
     };
-  }, []);
+  }, [memory, lessonId, context]);
 
   return {
     exchanges,
