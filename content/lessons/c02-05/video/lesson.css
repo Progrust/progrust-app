@@ -1,0 +1,51 @@
+/* c02-05 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72・幅 616、右の列は左端 720・幅 415（右端 1135）。内容の上端は 149（見出し 1 行）。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right {
+  position: absolute;
+  top: 149px;
+}
+
+.pos-code {
+  left: 72px;
+  width: 616px;
+}
+
+.pos-right {
+  left: 720px;
+  width: 415px;
+}
+
+/* 右の列の下の段（図の下の出力と callout）の上端 */
+.pos-right.top-433 {
+  top: 433px;
+}
+
+/* contents の 2 つ目の出力の上端 */
+.pos-right.top-273 {
+  top: 273px;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* callout は置いた列の幅いっぱいにする */
+.video-stage .pos-right .callout {
+  width: 100%;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}

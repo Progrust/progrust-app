@@ -1,0 +1,21 @@
+{
+  "id": "c02-05",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "ヒープと malloc・free",
+  "summary": "実行するまで大きさが分からないデータを、malloc で確保したヒープの領域に置き、使い終わったら free で解放する流れを学ぶ",
+  "tags": ["メモリの確保", "メモリの解放", "heap", "calloc", "sizeof", "NULL", "stdlib.h"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 35,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
