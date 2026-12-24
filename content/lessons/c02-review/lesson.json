@@ -1,0 +1,20 @@
+{
+  "id": "c02-review",
+  "chapter": "c02",
+  "kind": "chapter_review",
+  "title": "C 第2章の復習",
+  "summary": "演習だけのレッスン。伸びる配列・連結リスト・ヒープの文字列を組み合わせて、貨物列車の車両をつなぎ替えるプログラムを書く",
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 75,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

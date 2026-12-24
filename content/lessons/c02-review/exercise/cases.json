@@ -1,0 +1,37 @@
+[
+  {
+    "name": "例: 切り離して、残りをつなぐ",
+    "stdin": "1 east rice 40\n1 west coal 30\n1 east oil 50\n1 west iron 60\n2 west coal\n3 east west\n",
+    "expected_stdout": "west から coal (30 トン) を切り離しました\neast 3 両 150 トン: rice oil iron\nwest 0 両 0 トン:\n"
+  },
+  {
+    "name": "先頭・途中・最後尾を切り離す",
+    "stdin": "1 north coal 10\n1 north wood 20\n1 north coal 31\n1 north salt 40\n1 north coal 52\n2 north coal\n2 north salt\n2 north coal\n2 north coal\n1 north fish 8\n2 north wood\n",
+    "expected_stdout": "north から coal (10 トン) を切り離しました\nnorth から salt (40 トン) を切り離しました\nnorth から coal (31 トン) を切り離しました\nnorth から coal (52 トン) を切り離しました\nnorth から wood (20 トン) を切り離しました\nnorth 1 両 8 トン: fish\n"
+  },
+  {
+    "name": "無い荷物と、似た名前",
+    "stdin": "1 port oil 25\n2 port oilcake\n2 port oil\n2 port oil\n1 porter oilcake 35\n2 porter oil\n1 port oilcake 45\n",
+    "expected_stdout": "port に oilcake の車両はありません\nport から oil (25 トン) を切り離しました\nport に oil の車両はありません\nporter に oil の車両はありません\nport 1 両 45 トン: oilcake\nporter 1 両 35 トン: oilcake\n"
+  },
+  {
+    "name": "0 両の列車とのつなぎ替え",
+    "stdin": "1 red corn 15\n1 red milk 12\n1 blue sand 70\n3 blue red\n3 blue red\n1 red tea 5\n2 blue milk\n1 blue salt 33\n2 red salt\n3 red blue\n3 blue red\n",
+    "expected_stdout": "blue から milk (12 トン) を切り離しました\nred に salt の車両はありません\nred 0 両 0 トン:\nblue 4 両 123 トン: tea sand corn salt\n"
+  },
+  {
+    "name": "列車が多い",
+    "stdin": "1 a rice 1\n1 b rice 2\n1 c rice 3\n1 d rice 4\n1 a coal 5\n1 e rice 6\n1 f rice 7\n1 g rice 8\n1 h rice 9\n1 i rice 10\n1 j rice 11\n1 k rice 12\n1 l rice 13\n1 m rice 14\n1 n rice 15\n1 o rice 16\n1 p rice 17\n1 q rice 18\n1 a oil 19\n3 q a\n2 h rice\n1 h salt 20\n",
+    "expected_stdout": "h から rice (9 トン) を切り離しました\na 0 両 0 トン:\nb 1 両 2 トン: rice\nc 1 両 3 トン: rice\nd 1 両 4 トン: rice\ne 1 両 6 トン: rice\nf 1 両 7 トン: rice\ng 1 両 8 トン: rice\nh 1 両 20 トン: salt\ni 1 両 10 トン: rice\nj 1 両 11 トン: rice\nk 1 両 12 トン: rice\nl 1 両 13 トン: rice\nm 1 両 14 トン: rice\nn 1 両 15 トン: rice\no 1 両 16 トン: rice\np 1 両 17 トン: rice\nq 4 両 43 トン: rice rice coal oil\n"
+  },
+  {
+    "name": "名前の長さと重さの端",
+    "stdin": "1 abcdefghijklmnopqrst a 100\n1 a abcdefghijklmnopqrst 1\n1 abcdefghijklmnopqrst abcdefghijklmnopqrst 100\n1 a b 100\n2 a abcdefghijklmnopqrst\n2 abcdefghijklmnopqrst a\n",
+    "expected_stdout": "a から abcdefghijklmnopqrst (1 トン) を切り離しました\nabcdefghijklmnopqrst から a (100 トン) を切り離しました\nabcdefghijklmnopqrst 1 両 100 トン: abcdefghijklmnopqrst\na 1 両 100 トン: b\n"
+  },
+  {
+    "name": "0 両の列車どうしをつなぐ",
+    "stdin": "1 gold ore 44\n1 silver sugar 21\n2 gold ore\n2 silver sugar\n3 gold silver\n2 gold sugar\n1 silver wheat 9\n3 gold silver\n1 silver paper 6\n",
+    "expected_stdout": "gold から ore (44 トン) を切り離しました\nsilver から sugar (21 トン) を切り離しました\ngold に sugar の車両はありません\ngold 1 両 9 トン: wheat\nsilver 1 両 6 トン: paper\n"
+  }
+]
