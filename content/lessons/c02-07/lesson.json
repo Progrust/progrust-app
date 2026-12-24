@@ -1,0 +1,21 @@
+{
+  "id": "c02-07",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "伸びる配列を作る",
+  "summary": "確保した領域を realloc で後から広げる方法と、ポインタ・長さ・容量の 3 つを持つ構造体で、要素を加えるのに合わせて伸びる配列を作る方法を学ぶ",
+  "tags": ["realloc", "容量", "capacity", "length", "動的配列", "dynamic array"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
