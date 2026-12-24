@@ -1,0 +1,754 @@
+{
+  "t1": {
+    "seconds": 5.674417,
+    "say": "このレッスンでは、いくつ入れるのかが、最後まで分からないデータの扱いかたを学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 6.833938,
+    "say": "確保した領域をあとから広げるリアロックを使って、ようそを加えるのに合わせて伸びる配列を作ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r1": {
+    "seconds": 9.054979,
+    "say": "これまでは、データのかずが決まってから、領域を確保しました。でも、最後まで読まないと、かずが分からないこともあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r2": {
+    "seconds": 9.624542,
+    "say": "例えば、ランニングのいっしゅうごとのタイムを、走り終わるまで記録するときです。そんなときは、確保した領域を、あとから広げます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r3": {
+    "seconds": 6.388917,
+    "say": "これは、ヒープににしゅうぶんの領域を確保し、あとでよんしゅうぶんに広げるプログラムの前半です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r3b": {
+    "seconds": 7.855146,
+    "say": "きゅうぎょうめと十行目で、六十二秒と六十五秒を入れ、じゅういちぎょうめで、領域の先頭のアドレスを出力します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r4": {
+    "seconds": 6.870646,
+    "say": "次は、後半です。十三行目のリアロックが、確保した領域の大きさを変える関数です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r5": {
+    "seconds": 8.371375,
+    "say": "広げたい領域を指すオールドと、広げたあとの大きさを渡します。大きさは、マロックと同じく、バイトすうです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r6": {
+    "seconds": 10.419542,
+    "say": "もとの場所のまま広げられないときなどは、別の場所に、新しい領域が確保されます。そこになかみがコピーされ、もとの領域は解放されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r7": {
+    "seconds": 7.061188,
+    "say": "もどりちは、広げたあとの領域の、先頭のアドレスです。ここでは、ポインタのピーに入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r8": {
+    "seconds": 8.879104,
+    "say": "増えた部分のなかみは、まだ決まっていません。十八行目では、そのひとつめに、さんしゅうめの六十一秒を入れています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r9": {
+    "seconds": 11.093833,
+    "say": "広げられないと、リアロックはヌルを返し、もとの領域はそのまま残ります。そのときは、十五行目で、オールドを使って、もとの領域を解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r10": {
+    "seconds": 9.832646,
+    "say": "出力のいちぎょうめが広げる前、二行目が広げたあとのアドレスです。演習の実行と同じ方法で動かすと、ふたつは同じでした。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r11": {
+    "seconds": 5.488396,
+    "say": "ところが、提出と同じ方法で動かすと、今度は、違うアドレスになりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r12": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r13": {
+    "seconds": 9.799333,
+    "say": "領域が移るかどうかは、動かすまで分かりません。だから、広げたあとは、いつも、古いオールドではなく、返ってきたピーを使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "v1": {
+    "seconds": 8.550354,
+    "say": "ここからは、タイムをいっしゅうぶんずつ加えられる、伸びる配列を作ります。これは、そのための構造体ラップスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "v2": {
+    "seconds": 4.538396,
+    "say": "メンバーのタイムズは、ヒープに置いた、タイムの並びを指すポインタです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "v3": {
+    "seconds": 9.117354,
+    "say": "レングスは、いま入っているタイムのかずで、長さと呼びます。キャパシティは、領域に入れられるタイムのかずで、容量と呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "v4": {
+    "seconds": 9.973354,
+    "say": "例えば、よんしゅうぶんの領域に、さんしゅうぶんのタイムが入っているなら、長さは三、容量はよんです。残りのひとつぶんは、あきです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d1": {
+    "seconds": 9.671854,
+    "say": "これは、タイムをひとつ、末尾に加える関数アッドラップです。加えられたらトゥルーを、領域を広げられなければフォルスを返します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d2": {
+    "seconds": 8.834646,
+    "say": "受け取るのは、十三行目のとおり、ラップスを指すポインタです。関数のなかから、呼び出しもとの構造体を変えるためです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d3": {
+    "seconds": 10.807313,
+    "say": "まず、あきがあるときを見ます。いまは、にしゅうぶんの領域に、いっしゅうめの六十二だけが入っています。長さは一、容量は二です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d4": {
+    "seconds": 11.28975,
+    "say": "じゅうきゅうぎょうめで、そえじがレングスの場所に、新しいタイムの六十五を入れます。そえじはゼロから数えるので、長さが、次に入れる場所のそえじになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d5": {
+    "seconds": 3.534688,
+    "say": "二十行目で、長さを一増やすと、二になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d6": {
+    "seconds": 11.929646,
+    "say": "次に加えるときは、長さと容量が同じなので、あきがありません。じゅうよんぎょうめで確かめて、十五行目で、領域を広げる関数グロウを呼び出してから、加えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g1": {
+    "seconds": 12.421792,
+    "say": "これは、領域を広げる関数グロウの前半です。二十五行目で、新しい容量のエヌを、いまの容量のにばいにします。容量が二なら、エヌはよんです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g2": {
+    "seconds": 9.136375,
+    "say": "二十六行目のイフは、はじめて加えるときのためです。容量がゼロだと、にばいしてもゼロのままなので、エヌを二にします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g3": {
+    "seconds": 6.082979,
+    "say": "にじゅうきゅうぎょうめのリアロックには、いまの領域を指すタイムズと、エヌこぶんの大きさを渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g4": {
+    "seconds": 9.864833,
+    "say": "はじめて加えるとき、タイムズはヌルです。リアロックにヌルを渡すと、マロックと同じ働きをするので、はじめの確保もこのぎょうで済みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g5": {
+    "seconds": 11.045313,
+    "say": "次は、後半です。広げられなければ、三十二行目でフォルスを返します。もとの領域は残っているので、それまでのタイムは失われません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g6": {
+    "seconds": 9.357396,
+    "say": "広げられたら、さんじゅうよんぎょうめで、返ってきたアドレスをタイムズに入れます。三十五行目では、容量を、エヌのよんに変えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g7": {
+    "seconds": 7.456688,
+    "say": "さんじゅうよんぎょうめを忘れると、領域が移ったときに、タイムズは、解放されたもとの領域を指したままになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g8": {
+    "seconds": 9.224438,
+    "say": "容量をにばいにするのは、広げる回数を減らすためです。領域が移ると、そのたびに、なかみが全部コピーされるからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g9": {
+    "seconds": 7.929542,
+    "say": "せんしゅうぶんのタイムを加えるとき、ひとつずつ広げると、せんかいかかります。にばいずつなら、じゅっかいで済みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e1": {
+    "seconds": 9.165958,
+    "say": "これは、標準入力からタイムを読み、ひとつずつ加えていくメインのなかのぎょうです。最後に、長さと容量を出力します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e2": {
+    "seconds": 7.505854,
+    "say": "四十行目では、タイムズをヌルに、長さと容量をゼロにします。まだ、領域が無い状態です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e3": {
+    "seconds": 11.443292,
+    "say": "六十二、六十五、六十一の順に入力してみます。はじめの六十二では、あきが無いので、容量がゼロから二に広がり、長さは一になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e4": {
+    "seconds": 10.790688,
+    "say": "次の六十五は、あきに入り、長さだけが二になります。最後の六十一では、またあきが無いので、容量がよんに、長さが三になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e5": {
+    "seconds": 5.834146,
+    "say": "入力が終わると、四十八行目で、長さの三と、容量のよんが出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e6": {
+    "seconds": 10.421292,
+    "say": "使い終わったら、五十行目で、タイムズの指す領域を解放します。移る前の領域は、リアロックが解放しているので、いっかいだけで済みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "e7": {
+    "seconds": 8.968521,
+    "say": "ポインタ、長さ、容量のみっつを持つかたちは、ラストの文字列でも使われます。詳しくは、所有権の章で学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.252063,
+    "say": "リアロックを使うと、確保した領域を、あとから広げられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 4.687313,
+    "say": "領域は別の場所に移ることがあるので、返ってきたアドレスを使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 5.331479,
+    "say": "伸びる配列は、ポインタ、長さ、容量のみっつを持つ構造体で作ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 4.080333,
+    "say": "あきが無くなったら、容量をにばいに広げてから、加えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
