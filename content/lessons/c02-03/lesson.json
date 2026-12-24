@@ -1,0 +1,21 @@
+{
+  "id": "c02-03",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "ポインタと配列",
+  "summary": "ポインタで配列や文字列をたどる方法と、関数に渡した配列の要素数が分からなくなる理由を学ぶ",
+  "tags": ["ポインタの足し算", "ポインタの引き算", "pointer arithmetic", "要素数", "sizeof", "文字列", "char *"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 30,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

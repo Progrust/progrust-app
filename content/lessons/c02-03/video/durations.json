@@ -1,0 +1,754 @@
+{
+  "t1": {
+    "seconds": 4.079271,
+    "say": "このレッスンでは、シーのポインタと配列の関係を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 7.463375,
+    "say": "ポインタで配列や文字列をたどる方法と、関数に渡した配列のようそすうが分からなくなる理由を見ていきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n1": {
+    "seconds": 6.799667,
+    "say": "これは、いつかかんに釣った魚の数を配列フィッシュに入れて、ポインタを通して読むプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n2": {
+    "seconds": 7.012042,
+    "say": "五行目では、ポインタピーを、配列の名前のフィッシュで初期化しています。アンドは付けていません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n3": {
+    "seconds": 8.646292,
+    "say": "配列の名前は、式の中で使うと、先頭の要素のアドレスになるからです。アンドフィッシュのゼロと書くのと同じです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n4": {
+    "seconds": 11.403708,
+    "say": "右の図では、ピーの箱に、先頭の要素のアドレスのゼロエックスいちゼロゼロゼロが入っています。ピーが指すのは、配列全体ではなく、先頭の要素です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n5": {
+    "seconds": 5.419292,
+    "say": "そのため、六行目のアスタリスクピーを読むと、先頭の要素の十二になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n6": {
+    "seconds": 8.224396,
+    "say": "シーいちのきゅうで、スキャンエフのパーセントエスに、アンドを付けずに配列の名前を渡したのも、名前だけでアドレスが渡るからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n7": {
+    "seconds": 8.817563,
+    "say": "ただし、例外もあります。サイズオブに配列の名前を使うと、アドレスにはならず、配列全体の大きさが分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 8.194583,
+    "say": "同じプログラムの続きです。ななぎょうめでは、ピーにいちを足してから、アスタリスクを付けて、指す先を読んでいます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 8.979646,
+    "say": "ピープラスいちは、次の要素のアドレスです。いちバイトではなく、要素ひとつぶん、この環境のイントならよんバイト進みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 9.235333,
+    "say": "ゼロエックスいちゼロゼロゼロからよんバイト進むと、ゼロエックスいちゼロゼロよんです。そこにある、二番目の要素の二十五が読めます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 8.823563,
+    "say": "八行目のピーの二は、アスタリスクかっこピープラス二と同じ意味です。先頭からふたつ進んだ、三十一を読みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 8.958896,
+    "say": "これまで使ってきたフィッシュの二も、同じ仕組みです。そえじは、先頭からいくつ進むかを表すので、ゼロから始まります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 4.452771,
+    "say": "実行すると、十二、二十五、三十一が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 10.148979,
+    "say": "ピープラスプラスと書けば、ピーを次の要素へ進められます。一方、フィッシュは配列なので、フィッシュプラスプラスと書くとコンパイルエラーになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f1": {
+    "seconds": 8.001354,
+    "say": "これは、配列にサイズオブを使った結果を、メインと、配列を受け取る関数ショーで出力する、プログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f2": {
+    "seconds": 5.927083,
+    "say": "十行目でショーにフィッシュを渡すと、先頭の要素のアドレスだけが、コピーされて渡ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f3": {
+    "seconds": 10.414563,
+    "say": "受け取る側の三行目の、イントバリューズかくかっこは、イントアスタリスクバリューズと同じ意味です。引数のバリューズは、配列ではなく、ポインタです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f4": {
+    "seconds": 6.834604,
+    "say": "要素はコピーされないので、関数の中でバリューズのゼロに代入すると、メインのフィッシュのゼロが変わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f5": {
+    "seconds": 4.006813,
+    "say": "コンパイルすると、クラングは、下のような警告を出します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f6": {
+    "seconds": 6.042854,
+    "say": "よんぎょうめのサイズオブは、配列ではなく、イントを指すポインタの大きさになる、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f7": {
+    "seconds": 8.514021,
+    "say": "実行すると、きゅうぎょうめのサイズオブフィッシュは、配列全体の二十バイトですが、よんぎょうめのサイズオブバリューズは、はちバイトでした。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f8": {
+    "seconds": 8.419458,
+    "say": "はちバイトは、この環境でのポインタの大きさです。要素がいくつあっても変わらないので、ようそすうは計算できません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f9": {
+    "seconds": 6.90175,
+    "say": "だから、配列を関数に渡すときは、シーいちのはちのように、ようそすうも別の引数で渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d1": {
+    "seconds": 6.079,
+    "say": "これは、いちばん多く釣れた日の要素を探して、そのそえじを出力するプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d2": {
+    "seconds": 7.478917,
+    "say": "五行目のベストは、これまででいちばん多い要素を指すポインタです。初めは、先頭の要素を指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d3": {
+    "seconds": 7.071354,
+    "say": "繰り返しの中の八行目では、もっと多い要素が見つかるたびに、ベストの指す先を、その要素に変えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d4": {
+    "seconds": 9.561146,
+    "say": "繰り返しが終わると、ベストは三十一を指しています。そのそえじを求めるのが、じゅういちぎょうめの、ベストからフィッシュを引く計算です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d5": {
+    "seconds": 6.293938,
+    "say": "ポインタどうしを引くと、なんバイト離れているかではなく、要素いくつぶん離れているかが分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d6": {
+    "seconds": 7.490896,
+    "say": "ふたつのアドレスの差は、はちバイトですが、この環境のイントはよんバイトなので、結果は、要素ふたつぶんの二です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d7": {
+    "seconds": 7.364125,
+    "say": "実行すると、二が出力されます。先頭からふたつ進んだ、そえじが二の要素だと分かりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "d8": {
+    "seconds": 10.344208,
+    "say": "引き算ができるのは、同じ配列の中を指すポインタどうしだけです。別々の配列なら、どんな結果になるかを、シーの規格は決めていません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g1": {
+    "seconds": 6.669438,
+    "say": "これは、文字列の文字数を数える関数レングスと、それを呼び出すメインの、プログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g2": {
+    "seconds": 9.524438,
+    "say": "文字列も配列なので、十二行目のように、キャラを指すポインタで扱えます。ネームに入るのは、マグロの先頭の文字のアドレスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g3": {
+    "seconds": 8.862229,
+    "say": "コンストを付けるのは、文字列リテラルを書き換えてはいけないからです。詳しくは、シーにのはち、文字列とヒープで学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g4": {
+    "seconds": 9.414771,
+    "say": "十三行目でネームを渡すと、三行目のエスにも、同じアドレスが入ります。よんぎょうめのピーも、初めは同じ文字を指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g5": {
+    "seconds": 6.911958,
+    "say": "五行目と六行目では、指す先がバックスラッシュゼロでないあいだ、ピーをいちもじずつ、うしろへ進めます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g6": {
+    "seconds": 10.505271,
+    "say": "バックスラッシュゼロまで進んだら、八行目で、ピーから先頭のエスを引きます。これが文字数です。実行すると、六が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g7": {
+    "seconds": 7.5885,
+    "say": "文字列にはバックスラッシュゼロという終わりの印があるので、先頭のアドレスだけを渡せば、どこまで読むかが分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "g8": {
+    "seconds": 6.886583,
+    "say": "ストレンや、プリントエフのパーセントエスも、受け取ったアドレスからバックスラッシュゼロまでを、順にたどっています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 5.045208,
+    "say": "配列の名前は、式の中で使うと、先頭の要素のアドレスになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 7.987542,
+    "say": "ポインタにいちを足すと、次の要素へ進みます。ピーのアイは、アスタリスクかっこピープラスアイと同じ意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 5.485313,
+    "say": "配列を関数に渡すと、アドレスだけが渡るので、ようそすうも一緒に渡します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 5.366729,
+    "say": "同じ配列を指すポインタどうしを引くと、要素いくつぶん離れているかが分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 5.353792,
+    "say": "文字列は、先頭の文字を指すポインタで扱い、バックスラッシュゼロまでたどります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
