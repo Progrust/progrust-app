@@ -385,6 +385,7 @@
 * [ADR 0350](0350-ask-before-commit-then-merge-without-asking.md) - ユーザーのいる会話で作業が終わったら、コミットする前にユーザーに確かめ、コミットした後は確かめずに push・pull request の作成・自動マージの設定まで行う
 * [ADR 0362](0362-make-lessons-in-worktree-and-merge-without-asking.md) - レッスンを作るスクリプト `npm run content:make` は、専用の git worktree で作り、できたらユーザーに尋ねずにコミットからマージまで行って worktree を消し、重い指摘やチェックの失敗が残ったときはマージせずに止まり、Claude の 5 時間の利用の制限で止まったときは解除を待って続け、複数のレッスンは 1 つずつ順番に作る
 * [ADR 0368](0368-remove-make-lesson-skill.md) - スキル `make-lesson` と、そのサブエージェントの定義と、運用ルール「教材の作り方」を消し、レッスンは `npm run content:make` で作る
+* [ADR 0373](0373-fix-lessons-from-user-issues-by-skill.md) - 作成済みのレッスンへのユーザーの指摘を、Issue の番号を受け取るスキル `fix-lessons` で直し、ほかのレッスンの同じ間違いも直して、再発を防ぐ決まりを指摘の種類ごとに教材の作成ルールへ残し、サブエージェントのレビューは 1 回だけにする
 
 # 置き換え済み・廃止
 
