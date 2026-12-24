@@ -1,0 +1,27 @@
+[
+  {
+    "name": "例",
+    "stdin": "mint choco mint\n",
+    "expected_stdout": "mint 2 個\nchoco 1 個\n札: mint+choco (10 文字)\n"
+  },
+  {
+    "name": "1 個だけ",
+    "stdin": "vanilla\n",
+    "expected_stdout": "vanilla 1 個\n札: vanilla (7 文字)\n"
+  },
+  {
+    "name": "同じ味だけ",
+    "stdin": "matcha matcha\nmatcha\n",
+    "expected_stdout": "matcha 3 個\n札: matcha (6 文字)\n"
+  },
+  {
+    "name": "似た名前",
+    "stdin": "mint mintchoco mint lemon melon mintchoco mint\n",
+    "expected_stdout": "mint 3 個\nmintchoco 2 個\nlemon 1 個\nmelon 1 個\n札: mint+mintchoco+lemon+melon (26 文字)\n"
+  },
+  {
+    "name": "10 種類と 20 文字の名前",
+    "stdin": "saltedcaramelbrownie chocolate vanilla strawberry matcha\nmint lemon yogurt rumraisin blueberrycheesecakes\nvanilla saltedcaramelbrownie blueberrycheesecakes\n",
+    "expected_stdout": "saltedcaramelbrownie 2 個\nchocolate 1 個\nvanilla 2 個\nstrawberry 1 個\nmatcha 1 個\nmint 1 個\nlemon 1 個\nyogurt 1 個\nrumraisin 1 個\nblueberrycheesecakes 2 個\n札: saltedcaramelbrownie+chocolate+vanilla+strawberry+matcha+mint+lemon+yogurt+rumraisin+blueberrycheesecakes (105 文字)\n"
+  }
+]
