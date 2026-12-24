@@ -198,5 +198,13 @@
   "sign": "サイン",
   "head": "ヘッド",
   "tail": "テイル",
-  "answer": "アンサー"
+  "answer": "アンサー",
+  "Node": "ノード",
+  "node": "ノード",
+  "number": "ナンバー",
+  "next": "ネクスト",
+  "prev": "プレブ",
+  "target": "ターゲット",
+  "free_list": "フリーリスト",
+  "remove_next": "リムーブネクスト"
 }
