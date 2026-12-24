@@ -1,0 +1,786 @@
+{
+  "t1": {
+    "seconds": 6.213146,
+    "say": "このレッスンでは、文字列をヒープに複製して、書き換えたり、つないだりする方法を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 6.569625,
+    "say": "文字列を写すストラコピー、つなぐストラキャット、比べるストラコンプの、みっつの関数を使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l1": {
+    "seconds": 5.967,
+    "say": "これは、駅の名前のハマの、いちもじめをワイに変えて、出力しようとするプログラムです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l2": {
+    "seconds": 9.467521,
+    "say": "よんぎょうめでは、文字列リテラルのハマを、ポインタのネームで指しています。五行目で、その先頭の文字に、ワイを入れようとしています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l3": {
+    "seconds": 6.935604,
+    "say": "警告は出ませんが、実行すると、なにも出力されずに、シグナル、シグバスで異常終了しました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l4": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l5": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l6": {
+    "seconds": 3.030125,
+    "say": "五行目の書き込みで止まった、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l7": {
+    "seconds": 9.690021,
+    "say": "文字列リテラルは、書き換えてはいけません。書き換えたときに何が起きるかを、シーの規格は決めていないので、いつも止まるとは限りません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l8": {
+    "seconds": 9.655375,
+    "say": "そこで、文字列リテラルを指すポインタには、コンストを付けます。付けておけば、五行目がコンパイルエラーになり、実行する前に気づけます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l9": {
+    "seconds": 9.801708,
+    "say": "なお、シーいちのきゅうの、キャラネームかくかっこのように、文字列リテラルで配列を初期化したときは、文字が配列にコピーされるので、書き換えられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 8.379125,
+    "say": "書き換えたい文字列は、ヒープに領域を確保して、そこに文字を写します。これを、文字列の複製と呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 5.827604,
+    "say": "これは、文字列のネームを複製して、複製のほうだけを書き換えるプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 8.131229,
+    "say": "ななぎょうめで、複製を入れる領域を確保します。大きさは、ストレンで数えた文字数に、一を足したかずです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 9.382354,
+    "say": "ストレンは、終端のバックスラッシュゼロを数えません。ハマはよんもじなので、バックスラッシュゼロの分を足して、ごバイトが必要です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 10.124583,
+    "say": "キャラの大きさは、いつもいちバイトなので、サイズオブは掛けなくてかまいません。八行目では、これまでと同じく、確保できたかを確かめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c6": {
+    "seconds": 11.035438,
+    "say": "じゅういちぎょうめのストラコピーは、文字列を写す関数です。ひとつめに書き込み先、ふたつめに写すもとを渡すと、バックスラッシュゼロまでが順に写されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c7": {
+    "seconds": 9.839625,
+    "say": "ストラコピーの代わりにコピーイコールネームと書いても、複製にはなりません。アドレスがコピーされて、ふたつとも同じ文字列を指すだけです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c8": {
+    "seconds": 10.318854,
+    "say": "複製はヒープの領域にあるので、十二行目のように書き換えられます。出力を見ると、もとのハマは変わらず、複製だけがヤマになっています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c9": {
+    "seconds": 4.396479,
+    "say": "使い終わったら、じゅうよんぎょうめで、複製の領域を解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k1": {
+    "seconds": 9.836229,
+    "say": "ストラコピーは、書き込み先の大きさを確かめません。足りないと、範囲の外にまで書き込んでしまうので、写す前に、自分で確かめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k2": {
+    "seconds": 6.280833,
+    "say": "これは、読んだ駅の名前を、看板の配列サインに入るときだけ写す、プログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k3": {
+    "seconds": 10.444313,
+    "say": "八行目のイフで、写すのに必要な大きさと、書き込み先のサインの大きさを比べます。必要なのは、ここでも、文字数に一を足したかずです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k4": {
+    "seconds": 10.066229,
+    "say": "キタハマと入力してみます。はちもじなので、必要なのはきゅうバイトです。はちバイトのサインには、バックスラッシュゼロが入りません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k5": {
+    "seconds": 5.57125,
+    "say": "そのため、ストラコピーは呼び出されず、十二行目で、入りませんと出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k6": {
+    "seconds": 10.214833,
+    "say": "サインは配列なので、サイズオブで大きさが分かりました。マロックで確保した領域では、ポインタの大きさになるので、この方法は使えません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k7": {
+    "seconds": 4.552542,
+    "say": "確保した大きさは、変数に入れるなどして、自分で覚えておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k8": {
+    "seconds": 6.067688,
+    "say": "範囲の外に書き込むと何が起きるかは、シーさんのに、範囲外アクセスで詳しく学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j1": {
+    "seconds": 8.220542,
+    "say": "次は、文字列をつなぐストラキャットです。これは、キタとハマをつないで、キタハマを作るプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j2": {
+    "seconds": 10.603271,
+    "say": "八行目からのマロックで確保するのは、ふたつの文字数と、バックスラッシュゼロの分のいちを足した大きさです。よんとよんといちで、きゅうバイトになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j3": {
+    "seconds": 8.287271,
+    "say": "十三行目で、まず、ストラコピーでヘッドのキタを写します。バックスラッシュゼロは、キタのすぐ後ろに入ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j4": {
+    "seconds": 7.365271,
+    "say": "じゅうよんぎょうめのストラキャットは、このバックスラッシュゼロを先頭から探し、その場所から、テイルのハマを書き込みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j5": {
+    "seconds": 8.46225,
+    "say": "もとのバックスラッシュゼロはエイチに変わり、最後に、新しいバックスラッシュゼロが付きます。出力は、キタハマです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j6": {
+    "seconds": 10.246271,
+    "say": "確保した直後の領域に、いきなりストラキャットを使ってはいけません。なかみが決まっていないので、バックスラッシュゼロがどこにあるか分からないからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j6b": {
+    "seconds": 3.853646,
+    "say": "だから、はじめのひとつは、ストラコピーで写しておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "j7": {
+    "seconds": 8.031646,
+    "say": "また、ストラキャットも、書き込み先の大きさを確かめません。つないだあとの大きさを、先に計算しておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p1": {
+    "seconds": 9.994375,
+    "say": "最後は、文字列を比べるストラコンプです。これは、読んだ駅の名前が、答えのハマと同じかどうかを出力する、プログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p2": {
+    "seconds": 11.434771,
+    "say": "ハマと入力したとします。八行目のストラコンプは、ふたつの文字列を、先頭の文字から順に比べます。なかみが同じなら、ゼロを返します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p3": {
+    "seconds": 4.245083,
+    "say": "ここでは、もどりちがゼロになるので、正解と出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p4": {
+    "seconds": 6.513396,
+    "say": "ゼロは、ぎなので、イコールイコールゼロを書き忘れると、なかみが違うときに正解になってしまいます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p5": {
+    "seconds": 11.583104,
+    "say": "ストラコンプを使わずに、インプットイコールイコールアンサーと書くと、なかみではなく、アドレスを比べます。置き場所が違うので、同じハマでも、等しくなりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p6": {
+    "seconds": 10.6635,
+    "say": "なかみが違うとき、ストラコンプはゼロ以外を返します。えいこもじの単語なら、ひとつめが辞書の順で前にあるとふ、後ろにあるとせいのあたいです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p7": {
+    "seconds": 9.370458,
+    "say": "例えば、ハマとヤマならふ、逆に渡すとせいです。いくつになるかは環境で違うので、ふか、ゼロか、せいかだけを使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 2.809188,
+    "say": "文字列リテラルは、書き換えてはいけません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 6.160417,
+    "say": "文字列を複製するときは、文字数に一を足した大きさを確保して、ストラコピーで写します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 4.178938,
+    "say": "ストラキャットは、文字列の終わりに、別の文字列をつなぎます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 5.725083,
+    "say": "ストラコピーとストラキャットは、書き込み先の大きさを確かめないので、自分で確かめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 5.685729,
+    "say": "文字列の中身は、ストラコンプで比べます。同じなら、ゼロが返ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}

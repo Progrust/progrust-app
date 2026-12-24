@@ -1,0 +1,74 @@
+/* c02-08 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72・幅 616、右の列は左端 720・幅 415（右端 1135）。内容の上端は 149（見出し 1 行）。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right {
+  position: absolute;
+  top: 149px;
+}
+
+.pos-code {
+  left: 72px;
+  width: 616px;
+}
+
+.pos-right {
+  left: 720px;
+  width: 415px;
+}
+
+/* literal だけは、コードが幅 580、右の列が左端 684・幅 451 */
+.pos-code.narrow {
+  width: 580px;
+}
+
+.pos-right.wide {
+  left: 684px;
+  width: 451px;
+}
+
+/* 右の列の下の段（出力と callout）の上端 */
+.pos-right.top-400 {
+  top: 400px;
+}
+
+.pos-right.top-433 {
+  top: 433px;
+}
+
+/* literal の下の段（出力と callout）。内容の幅いっぱい */
+.pos-bottom {
+  position: absolute;
+  top: 500px;
+  left: 72px;
+  width: 1063px;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* callout は置いた列の幅いっぱいにする */
+.video-stage .pos-right .callout,
+.video-stage .pos-bottom .callout {
+  width: 100%;
+}
+
+/* compare: 表は右の列の幅にする */
+.video-stage .pos-right table {
+  width: 415px;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}

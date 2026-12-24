@@ -1,0 +1,21 @@
+{
+  "id": "c02-08",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "文字列とヒープ",
+  "summary": "文字列をヒープに複製する方法と、文字列を写す・つなぐ・比べる strcpy・strcat・strcmp の使い方、書き込み先の大きさを自分で確かめることを学ぶ",
+  "tags": ["文字列の複製", "strcpy", "strcat", "strcmp", "文字列リテラル", "string literal"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
