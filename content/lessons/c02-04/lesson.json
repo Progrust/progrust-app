@@ -1,0 +1,21 @@
+{
+  "id": "c02-04",
+  "chapter": "c02",
+  "kind": "lesson",
+  "title": "スタックとスタックフレーム",
+  "summary": "関数の呼び出しごとに変数が置かれる場所の仕組みと、再帰の深さ、戻った関数の変数を指すポインタの誤りとその避け方を学ぶ",
+  "tags": ["再帰", "ダングリングポインタ", "ローカル変数", "stack frame", "recursion", "dangling pointer", "スタックオーバーフロー"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 35,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

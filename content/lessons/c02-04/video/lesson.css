@@ -1,0 +1,68 @@
+/* c02-04 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* コードは左端 72、内容の上端 149（見出し 1 行）。右の列は右端 1135。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.pos-code,
+.pos-right,
+.pos-foot {
+  position: absolute;
+  top: 149px;
+}
+
+.pos-code {
+  left: 72px;
+  width: 580px;
+}
+
+.pos-right {
+  left: 684px;
+  width: 451px;
+}
+
+/* 右の列の下の段（図の下の出力と callout）の上端 */
+.pos-right.top-405 {
+  top: 405px;
+}
+
+.pos-right.top-417 {
+  top: 417px;
+}
+
+.pos-right.top-433 {
+  top: 433px;
+}
+
+/* 下の段（幅いっぱい。overflow と dangling の出力と callout） */
+.pos-foot {
+  top: 528px;
+  left: 72px;
+  width: 1063px;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* callout は置いた列の幅いっぱいにする（入れ替えても箱の右端が動かない） */
+.video-stage .pos-right .callout {
+  width: 100%;
+}
+
+/* 表紙: レッスン名（13 字）は 2 行になる。「スタックフレーム」の終わりの 1 字だけが次の行に送られないように、
+   幅を狭めて「スタックとスタック」の後で折り返す */
+.video-stage[data-layout="title"] > h1 {
+  max-width: 600px;
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
