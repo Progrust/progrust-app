@@ -1,0 +1,770 @@
+{
+  "t1": {
+    "seconds": 4.816583,
+    "say": "このレッスンでは、構造体を、ポインタを通して扱う方法を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 5.98875,
+    "say": "メンバーの読み書きから始めて、関数への渡し方と、ヒープに置く方法まで見ていきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 8.506021,
+    "say": "これは、あみものの作品の名前と、あんだ段数を構造体にまとめ、ポインタを通して段数を書き換えるプログラムの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 8.289792,
+    "say": "きゅうぎょうめで、構造体ニットの変数ハットを用意します。名前のネームはハット、段数のロウズは四十です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 6.789958,
+    "say": "十行目では、ハットのアドレスを、ポインタのピーに入れます。ピーは、ニットを指すポインタです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 9.514896,
+    "say": "じゅういちぎょうめのかっこアスタリスクピーは、ピーの指す先の構造体です。その後ろにドットを付けると、ロウズを四十五に変えられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 8.933333,
+    "say": "まるかっこを省くと、ドットがアスタリスクより先に働きます。ポインタのピーにはメンバーが無いので、コンパイルエラーになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 8.631271,
+    "say": "でも、毎回、まるかっことアスタリスクを書くのは手間です。そこでシーには、同じ意味の、短い書き方があります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 10.405104,
+    "say": "十二行目のアローです。ピーアローロウズは、ピーの指す構造体の、ロウズというメンバーを表します。ここでは、五十に変えています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a8": {
+    "seconds": 8.516083,
+    "say": "十三行目でも、アローでメンバーを読んでいます。実行すると、名前のハットと、変えたあとの五十が出力されます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a9": {
+    "seconds": 6.083771,
+    "say": "構造体の変数にはドットを、構造体を指すポインタにはアローを使う、と覚えておきましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p1": {
+    "seconds": 9.293688,
+    "say": "これは、あんだ段数を増やす関数アッドロウズと、それを呼び出すメインです。構造体ニットの定義は、先ほどと同じです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p2": {
+    "seconds": 8.761313,
+    "say": "シーいちのじゅう、構造体では、構造体のあたいを渡したので、関数のなかのコピーだけが変わり、呼び出しもとは変わりませんでした。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p3": {
+    "seconds": 4.918563,
+    "say": "今度は、じゅうよんぎょうめで、アンドを付けて、ハットのアドレスを渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p4": {
+    "seconds": 6.914854,
+    "say": "受け取るのは、八行目の、ニットを指すポインタのピーです。ピーは、メインのハットを指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p5": {
+    "seconds": 6.358708,
+    "say": "きゅうぎょうめでは、アローでハットの段数を読み、エヌの十五を足して、同じハットに書き込みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "p6": {
+    "seconds": 6.9895,
+    "say": "実行すると、五十五が出力されます。関数のなかから、メインのハットを書き換えられました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n1": {
+    "seconds": 6.221146,
+    "say": "これは、作品の名前と段数を出力する関数プリントニットと、それを呼び出すメインです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n2": {
+    "seconds": 7.550125,
+    "say": "この関数は、構造体を読むだけです。それでも、じゅうよんぎょうめでは、ハットのアドレスを渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n3": {
+    "seconds": 8.880479,
+    "say": "理由は、コピーする量です。ハットのあたいを渡すと、ネームの配列も含めて、この環境では二十バイトがコピーされます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n4": {
+    "seconds": 7.735813,
+    "say": "アドレスを渡すなら、コピーされるのは八バイトです。構造体のメンバーが増えても、この量は変わりません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n5": {
+    "seconds": 6.924354,
+    "say": "ただし、アドレスを渡すと、関数のなかから、呼び出しもとの構造体を書き換えることもできてしまいます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n6": {
+    "seconds": 9.9495,
+    "say": "そこで、八行目のように、コンストを付けます。ピーを通してメンバーに代入すると、コンパイルエラーになるので、うっかり書き換えるのを防げます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m1": {
+    "seconds": 7.362479,
+    "say": "ここからは、別の構造体を使います。毎日あんだ段数を記録する、構造体ダイアリーです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m2": {
+    "seconds": 6.914042,
+    "say": "メンバーのデイズはにっすうです。もうひとつのロウズは、毎日の段数の並びを指すポインタです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3": {
+    "seconds": 9.963208,
+    "say": "ロウズを配列にすると、ようそすうを先に決めることになります。ポインタにしておけば、にっすうに合わせた領域を、あとから確保できます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m4": {
+    "seconds": 6.895188,
+    "say": "これは、ダイアリーの変数を用意し、みっかぶんの領域を確保して、いちにちめの段数を入れるメインです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5": {
+    "seconds": 7.219146,
+    "say": "十行目では、デイズに三を入れます。ロウズには、まだ指すものが無いので、ヌルを入れておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m6": {
+    "seconds": 6.557396,
+    "say": "じゅういちぎょうめで、みっかぶんの領域をヒープに確保し、そのアドレスを、ダイアリーのロウズに入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m7": {
+    "seconds": 8.207604,
+    "say": "ダイアリーのなかにあるのは、にっすうとアドレスだけです。段数の並びは、構造体のそとの、ヒープにあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m8": {
+    "seconds": 10.432583,
+    "say": "十五行目のダイアリードットロウズのゼロは、ロウズの指す並びの、先頭の要素です。ここにいちにちめの二十を入れて、十六行目で出力します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m9": {
+    "seconds": 12.771854,
+    "say": "ダイアリーはローカル変数なので、自動で消えます。しかし、ヒープの領域は、自動では解放されません。そのため、じゅうななぎょうめで、ロウズの指す領域を解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h1": {
+    "seconds": 10.074563,
+    "say": "構造体そのものも、ヒープに置けます。関数から戻ったあとも使いたいときや、必要なかずが、実行するまで分からないときに役立ちます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h2": {
+    "seconds": 5.152938,
+    "say": "これは、先ほどのダイアリーを、構造体ごとヒープに置くメインの前半です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h3": {
+    "seconds": 8.967125,
+    "say": "十行目で、マロックにサイズオブダイアリーを渡して、構造体ひとつぶんの領域を確保し、そのアドレスを、ポインタのダイアリーに入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h4": {
+    "seconds": 9.300875,
+    "say": "この領域には、変数の名前がありません。じゅうよんぎょうめのように、ポインタのダイアリーを通して、アローでメンバーにあたいを入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h5": {
+    "seconds": 6.794313,
+    "say": "十五行目では、段数の並びの領域を別に確保し、そのアドレスを、メンバーのロウズに入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h6": {
+    "seconds": 6.962792,
+    "say": "これで、ポインタのダイアリーが構造体を指し、構造体のロウズが段数の並びを指すかたちになりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h7": {
+    "seconds": 6.896417,
+    "say": "ふたつめの確保に失敗したときは、先に確保した構造体を、じゅうななぎょうめで解放してから終わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h8": {
+    "seconds": 8.194917,
+    "say": "次は、メインの後半です。二十行目で、いちにちめの段数の二十を入れ、にじゅういちぎょうめで出力します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h9": {
+    "seconds": 11.582854,
+    "say": "使い終わったら、ふたつの領域を、両方とも解放します。先に、二十二行目でロウズの指す領域を、次に、二十三行目で構造体を解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "h10": {
+    "seconds": 10.058396,
+    "say": "構造体を先に解放すると、そのなかのロウズは、もう使えません。段数の並びを解放するためのアドレスが、分からなくなってしまいます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.124979,
+    "say": "構造体を指すポインタからは、アローでメンバーを読み書きします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 5.2845,
+    "say": "アドレスを渡すと、関数のなかから、呼び出しもとの構造体を書き換えられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 4.642354,
+    "say": "読むだけの関数でも、アドレスを渡すと、コピーする量を減らせます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 3.839979,
+    "say": "ポインタのメンバーが指す先は、構造体のそとにあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 5.193792,
+    "say": "ヒープに置いた構造体は、メンバーの指す先を解放してから、解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
