@@ -1,0 +1,834 @@
+{
+  "t1": {
+    "seconds": 6.672813,
+    "say": "このレッスンでは、データをひとつずつ別の場所に置き、ポインタでつないでいく、連結リストを学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 6.565458,
+    "say": "かずの書かれたカードの山を例に、つなぐ、たどる、抜く、解放する、の順に見ていきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "i1": {
+    "seconds": 3.768438,
+    "say": "カードの山を、上から順に、配列に入れたとします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "i2": {
+    "seconds": 10.501667,
+    "say": "途中の三を抜くと、空いた場所を詰めるために、後ろのなな、に、ごを、ひとつずつ前にずらすことになります。カードが多いほど、手間も増えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "i3": {
+    "seconds": 9.762729,
+    "say": "そこで、カードをいちまいずつ別の場所に置き、それぞれに、次のカードを指すポインタを持たせます。この形を、連結リストと呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "i4": {
+    "seconds": 3.100646,
+    "say": "つながっているひとつひとつは、ノードと呼びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "i5": {
+    "seconds": 8.668438,
+    "say": "三を抜くときは、ひとつ前のきゅうのポインタを、三の次のななに向け直します。ほかのノードは、動かさずに済みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n1": {
+    "seconds": 10.121313,
+    "say": "これは、カードいちまい分のノードを表す、構造体ノードの定義です。メンバーは、カードのかずのナンバーと、次のノードを指すネクストです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n2": {
+    "seconds": 8.15225,
+    "say": "六行目のネクストは、ストラクトノードを指すポインタです。自分と同じかたを指すポインタを、メンバーに持っています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n3": {
+    "seconds": 6.272438,
+    "say": "これまでのタイプデフと違って、よんぎょうめのストラクトの後ろにも、ノードという名前を付けています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n4": {
+    "seconds": 10.667333,
+    "say": "ななぎょうめで付けるノードという短い名前は、その前の六行目では、まだ使えません。そこで、よんぎょうめの名前を使って、ストラクトノードと書きます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n5": {
+    "seconds": 11.404521,
+    "say": "アスタリスクを付けずに、ストラクトノードそのものをメンバーにすることはできません。ノードの中にノードが入り、その中にもまた入って、大きさが決まらないからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n6": {
+    "seconds": 4.16,
+    "say": "ポインタなら、入れるのはアドレスだけなので、大きさが決まります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n7": {
+    "seconds": 6.869354,
+    "say": "最後のノードには、次がありません。そこで、ネクストにヌルを入れて、終わりの印にします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 7.413167,
+    "say": "これは、標準入力からかずを読み、カードをいちまいずつ、山のいちばん上に重ねていくメインの中のぎょうです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 7.9445,
+    "say": "二十八行目のヘッドは、先頭のノードを指すポインタです。はじめは、カードがいちまいも無いので、ヌルです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 9.097167,
+    "say": "なな、三、きゅうの順に入力します。ななを読むと、三十行目で、ノードひとつ分の領域を、ヒープに確保します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 10.422542,
+    "say": "確保に失敗したら、三十二行目の関数フリーリストで、それまでのノードを全部解放して終わります。フリーリストのなかみは、最後に見ます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 11.851479,
+    "say": "三十五行目で、ナンバーにななを入れます。三十六行目では、ネクストに、いまのヘッドを入れます。ここではヌルなので、ななが最後のノードになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 7.2355,
+    "say": "さんじゅうななぎょうめで、ヘッドが、新しいノードを指すようにします。これで、ななが先頭です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 9.834854,
+    "say": "次の三では、三十六行目で、三のネクストが、いまの先頭のななを指します。さんじゅうななぎょうめで、ヘッドが三を指します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a8": {
+    "seconds": 7.534938,
+    "say": "きゅうも同じです。先頭に加えていくので、並びは、入力とは逆のきゅう、三、ななになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a9": {
+    "seconds": 10.285042,
+    "say": "三十六行目とさんじゅうななぎょうめは、逆にしてはいけません。先にヘッドを変えると、それまでの先頭のアドレスが、どこにも残らないからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w1": {
+    "seconds": 6.954375,
+    "say": "カードのかずを、上から順に出力してみましょう。これは、先ほどのメインの続きのぎょうです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w2": {
+    "seconds": 7.318625,
+    "say": "さんじゅうきゅうぎょうめのポインタのピーは、いま見ているノードを指します。はじめは、先頭のきゅうです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w3": {
+    "seconds": 4.879271,
+    "say": "よんじゅういちぎょうめで、ピーの指すノードのナンバー、つまりきゅうを出力します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w4": {
+    "seconds": 8.314146,
+    "say": "四十二行目では、ピーに、ピーのネクストを入れます。ネクストは次のノードのアドレスなので、ピーは三に進みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w5": {
+    "seconds": 8.517833,
+    "say": "同じようにななまで進みます。ななのネクストはヌルなので、ピーもヌルになり、四十行目の条件がぎになって終わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w6": {
+    "seconds": 4.41625,
+    "say": "このように、ネクストを使って順に進むことを、たどると言います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w7": {
+    "seconds": 9.547333,
+    "say": "ヘッドのほうを進めると、先頭のアドレスが分からなくなります。そのため、さんじゅうきゅうぎょうめで、別のポインタのピーを用意しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "w8": {
+    "seconds": 9.039208,
+    "say": "配列なら、そえじで、途中の要素をすぐに読めます。連結リストでは、途中のノードを読むときも、先頭からたどります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r1": {
+    "seconds": 8.272188,
+    "say": "次は、途中のカードを抜きます。これは、渡されたノードの、次のノードを取り除く関数リムーブネクストです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r2": {
+    "seconds": 9.022479,
+    "say": "先頭のきゅうのアドレスを渡すと、プレブがきゅうを指します。十行目のターゲットには、次のノードの、三のアドレスを入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r3": {
+    "seconds": 5.55075,
+    "say": "次のノードが無ければ、抜くものが無いので、十二行目で、なにもせずに戻ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r4": {
+    "seconds": 8.439271,
+    "say": "じゅうよんぎょうめで、きゅうのネクストに、三のネクストを入れます。これで、きゅうの次が、三を飛ばしてななになりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r5": {
+    "seconds": 8.596354,
+    "say": "三のノードは、つながりから外れただけで、まだヒープに残っています。十五行目で、ターゲットを使って解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r6": {
+    "seconds": 8.487542,
+    "say": "先に三を解放してはいけません。解放した領域のネクストは、もう読めないので、ななの場所が分からなくなります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r7": {
+    "seconds": 9.889083,
+    "say": "書き換えるのは、ひとつ前のノードのネクストです。抜くノードを探しながらたどるときは、ひとつ前のノードも、別のポインタで覚えておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "r8": {
+    "seconds": 8.140396,
+    "say": "先頭のノードには、ひとつ前がありません。先頭を抜くときは、代わりに、ヘッドが次のノードを指すようにします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f1": {
+    "seconds": 8.141,
+    "say": "最後に、残ったノードを、すべて解放します。ノードはひとつずつ確保したので、解放もひとつずつです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f2": {
+    "seconds": 5.279583,
+    "say": "これは、先頭から順に、すべてのノードを解放する関数フリーリストです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f3": {
+    "seconds": 6.639271,
+    "say": "二十行目で、先頭を解放する前に、次のノードのアドレスを、変数のネクストに入れておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f4": {
+    "seconds": 7.972667,
+    "say": "にじゅういちぎょうめで、先頭のきゅうを解放します。二十二行目で、覚えておいたななに、ヘッドを進めます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f5": {
+    "seconds": 5.020021,
+    "say": "ななも同じように解放すると、ヘッドがヌルになって、繰り返しが終わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f6": {
+    "seconds": 8.898271,
+    "say": "次を覚えずに解放すると、解放した領域から、次のアドレスを読むことになります。これは、してはいけない誤りです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "f7": {
+    "seconds": 7.237896,
+    "say": "先頭だけを解放するのも誤りです。残りのノードにたどり着けなくなり、メモリリークになります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.635604,
+    "say": "連結リストは、次のノードを指すポインタで、ノードをつないだものです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 3.588229,
+    "say": "先頭からたどり、ネクストがヌルのノードで終わります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 5.299542,
+    "say": "先頭に加えるときは、新しいノードのネクストをつないでから、ヘッドを変えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 4.683938,
+    "say": "途中のノードを抜くときは、ひとつ前のノードのネクストをつなぎ直します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 5.09925,
+    "say": "すべて解放するときは、次のノードを覚えてから、ひとつずつ解放します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}

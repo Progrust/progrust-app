@@ -1,0 +1,32 @@
+[
+  {
+    "name": "例: 先頭と最後の予約を取り消す",
+    "stdin": "1 14 mori\n1 9 mori\n1 11 sato\n2 mori\n",
+    "expected_stdout": "予約 1 件: 14時(mori)\n予約 2 件: 9時(mori) 14時(mori)\n予約 3 件: 9時(mori) 11時(sato) 14時(mori)\n予約 1 件: 11時(sato)\n"
+  },
+  {
+    "name": "いろいろな順に加える",
+    "stdin": "1 12 sato\n1 9 aoki\n1 18 mori\n1 10 kato\n1 17 aoki\n1 8 ito\n",
+    "expected_stdout": "予約 1 件: 12時(sato)\n予約 2 件: 9時(aoki) 12時(sato)\n予約 3 件: 9時(aoki) 12時(sato) 18時(mori)\n予約 4 件: 9時(aoki) 10時(kato) 12時(sato) 18時(mori)\n予約 5 件: 9時(aoki) 10時(kato) 12時(sato) 17時(aoki) 18時(mori)\n予約 6 件: 8時(ito) 9時(aoki) 10時(kato) 12時(sato) 17時(aoki) 18時(mori)\n"
+  },
+  {
+    "name": "続いて並ぶ予約を取り消す",
+    "stdin": "1 8 aoki\n1 9 mori\n1 10 mori\n1 11 mori\n1 12 sato\n2 mori\n",
+    "expected_stdout": "予約 1 件: 8時(aoki)\n予約 2 件: 8時(aoki) 9時(mori)\n予約 3 件: 8時(aoki) 9時(mori) 10時(mori)\n予約 4 件: 8時(aoki) 9時(mori) 10時(mori) 11時(mori)\n予約 5 件: 8時(aoki) 9時(mori) 10時(mori) 11時(mori) 12時(sato)\n予約 2 件: 8時(aoki) 12時(sato)\n"
+  },
+  {
+    "name": "全部取り消してから加える",
+    "stdin": "1 10 kato\n1 11 kato\n2 kato\n1 15 ito\n1 13 kato\n2 ito\n",
+    "expected_stdout": "予約 1 件: 10時(kato)\n予約 2 件: 10時(kato) 11時(kato)\n予約 0 件:\n予約 1 件: 15時(ito)\n予約 2 件: 13時(kato) 15時(ito)\n予約 1 件: 13時(kato)\n"
+  },
+  {
+    "name": "無い名前と、似た名前",
+    "stdin": "2 sato\n1 16 satoshi\n2 sato\n1 7 sato\n2 sato\n",
+    "expected_stdout": "予約 0 件:\n予約 1 件: 16時(satoshi)\n予約 1 件: 16時(satoshi)\n予約 2 件: 7時(sato) 16時(satoshi)\n予約 1 件: 16時(satoshi)\n"
+  },
+  {
+    "name": "時刻と名前の長さの端",
+    "stdin": "1 23 a\n1 0 abcdefghijklmnopqrst\n1 1 a\n2 abcdefghijklmnopqrst\n",
+    "expected_stdout": "予約 1 件: 23時(a)\n予約 2 件: 0時(abcdefghijklmnopqrst) 23時(a)\n予約 3 件: 0時(abcdefghijklmnopqrst) 1時(a) 23時(a)\n予約 2 件: 1時(a) 23時(a)\n"
+  }
+]
