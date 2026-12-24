@@ -735,7 +735,7 @@ describe("質問のチャットパネル", () => {
     expect(sent[1]).toMatchObject({ sentence_id: "a3" });
   });
 
-  it("画面を離れて開き直すと、会話は消えている", async () => {
+  it("画面の外に会話を残す入れ物が無ければ、開き直すと会話は消えている", async () => {
     const first = setup("ch04-02");
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "質問する" }));
@@ -746,6 +746,30 @@ describe("質問のチャットパネル", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "質問する" }));
     expect(screen.queryByText("消える質問")).not.toBeInTheDocument();
+  });
+
+  it("動画との境界の矢印キーで幅が変わり、動画の再生位置は動かない", async () => {
+    const { container } = setup("ch04-02", {
+      progress: { last_sentence_id: "a1" },
+    });
+    await ready();
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "質問する" }));
+    const row = container.querySelector<HTMLElement>(".video-screen-row");
+    vi.spyOn(row!, "clientWidth", "get").mockReturnValue(1280);
+    const width = () => row!.style.getPropertyValue("--chat-panel-width");
+    expect(width()).toBe("340px");
+    const time = () => container.querySelector(".pg-video-time")?.textContent;
+    const before = time();
+    const splitter = screen.getByRole("separator", {
+      name: "動画と質問パネルの境界",
+    });
+    fireEvent.keyDown(splitter, { key: "ArrowLeft", code: "ArrowLeft" });
+    expect(width()).toBe("356px");
+    fireEvent.keyDown(splitter, { key: "ArrowRight", code: "ArrowRight" });
+    expect(width()).toBe("340px");
+    expect(before).toBeDefined();
+    expect(time()).toBe(before);
   });
 
   it("パネルを閉じても、会話は残る", async () => {

@@ -911,8 +911,27 @@ mod macos {
         assert_eq!(finished.status(), "runtime_error");
         assert_eq!(
             finished.system_chunks(),
-            ["シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）"]
+            [
+                "シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）"
+            ]
         );
+    }
+
+    /// `free` の誤りで止まったときは、macOS の `malloc` が書く誤りの文が、標準エラー出力として画面に出る（ADR 0375）。
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn malloc_errors_show_the_message() {
+        let fx = fixture();
+        let code = "#include <stdlib.h>\nint main(void) {\n    int x = 1;\n    int *p = &x;\n    free(p);\n    return 0;\n}\n";
+        fx.run_code("r1", "main", &[("main.c", code)]).unwrap();
+        let finished = fx.wait_finished("r1");
+        assert_eq!(finished.status(), "runtime_error");
+        let stderr = finished.text("stderr");
+        assert!(
+            stderr.contains("pointer being freed was not allocated"),
+            "{stderr}"
+        );
+        assert_eq!(finished.system_chunks().len(), 1);
     }
 
     /// 実行ではメモリの検査をしない。解放後の使用と範囲外アクセスがあっても、メモリの誤りとして扱わない。

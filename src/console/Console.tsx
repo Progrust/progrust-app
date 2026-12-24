@@ -83,7 +83,14 @@ export function Console({ log, stdin, actions, banner }: ConsoleProps) {
 
   useLayoutEffect(() => {
     const out = outRef.current;
-    if (out !== null && stickRef.current) {
+    if (out === null) {
+      return;
+    }
+    // 前の出力を消して、スクロールするほどの長さが無くなったら、また一番下を追う。
+    if (out.scrollHeight <= out.clientHeight) {
+      stickRef.current = true;
+    }
+    if (stickRef.current) {
       out.scrollTop = out.scrollHeight;
     }
   }, [log]);
@@ -162,15 +169,22 @@ function StdinField({ stdin }: { stdin: ConsoleStdin }) {
   };
 
   return (
-    <label className="pg-stdin">
-      <span>&gt;</span>
+    <label className={enabled ? "pg-stdin pg-stdin--ready" : "pg-stdin"}>
+      {/* プログラムが読み取りを待っているかどうかは、アプリからは分からないので、「入力できます」と書く（ADR 0377）。 */}
+      {enabled ? (
+        <span className="pg-stdin-label">入力できます</span>
+      ) : (
+        <span>&gt;</span>
+      )}
       <input
         aria-label="標準入力"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
         disabled={!enabled}
-        placeholder={enabled ? undefined : "実行中だけ入力できます"}
+        placeholder={
+          enabled ? "ここに入力して、Enter で送信" : "実行中だけ入力できます"
+        }
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"

@@ -151,8 +151,11 @@ mint 3 個
 札: mint (4 文字)
 ```
 
+続けて、次の知らせが出ました（抜粋）。1 行目は `free` が出したエラーで、「`free` に渡したポインタは、確保した領域のものではない」という意味です。
+
 ```
-シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）
+main(3932,0x1fd38d9c0) malloc: *** error for object 0x16f195ee0: pointer being freed was not allocated
+シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）
 ```
 
 「提出」では、メモリの検査が「確保していない領域の解放（main.c:89）」を報告します（抜粋）。89 行目の `free` に渡った `word` は、`main` の配列で、`malloc` で確保した領域ではありません。

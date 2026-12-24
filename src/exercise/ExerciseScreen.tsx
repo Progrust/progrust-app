@@ -74,7 +74,7 @@ import {
   shortcutForKey,
 } from "./shortcuts";
 import type { ShortcutAction } from "./shortcuts";
-import { Splitter } from "./Splitter";
+import { Splitter } from "../Splitter";
 import "./exerciseScreen.css";
 
 export { MAIN_FILE };
@@ -511,8 +511,8 @@ function ExerciseWorkspace({
   const [passed, setPassed] = useState<Passed | null>(null);
   const [passOpen, setPassOpen] = useState(false);
   const [prevCodeOpen, setPrevCodeOpen] = useState(false);
-  // 解説についての質疑応答。会話は演習画面を開いている間だけ持ち、正解のモーダルを閉じても残す。
-  // 画面を離れる（このコンポーネントが外れる）と消え、回答中なら中断する。
+  // 解説についての質疑応答。会話は、正解のモーダルを閉じても、動画画面と行き来しても残す（useChat）。
+  // 画面を離れる（このコンポーネントが外れる）とき、回答中なら中断する。
   const chat = useChat({ lessonId, context: "explanation" });
   const claude = useEnvironmentStatus()?.claude ?? null;
   const handleSubmitFinished = (finished: SubmitFinished) => {

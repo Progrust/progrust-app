@@ -21,6 +21,8 @@
 //! - `focus_recommendation` のうち、要素マスタに無い要素 ID（文字列でないものを含む）と、重なった ID を除き、
 //!   最大 5 件にする。廃止した要素（`deprecated`）も、要素マスタにある要素として扱う（ADR 0006）。
 //! - `recommended_difficulty` は、整数に丸めてから 1〜5 に収める。
+//! - 集計結果に要素が 1 つも無いとき（C のレッスンの学習記録しか無いとき。ADR 0374）は、`focus_recommendation` を空、
+//!   `recommended_difficulty` を分析ファイルが無いときの難易度の初期値（[`DEFAULT_DIFFICULTY`]）にする。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,6 +56,10 @@ const MAX_LEVEL: u8 = 4;
 /// 生成問題の推奨難易度の範囲（1〜5）。
 const MIN_DIFFICULTY: f64 = 1.0;
 const MAX_DIFFICULTY: f64 = 5.0;
+
+/// 難易度の判断材料になる Rust の演習の学習記録が無いとき（分析ファイルが無いか解析できないときを含む）の、生成問題の
+/// 難易度の初期値（spec/exercise-generation/settings.md）。
+pub const DEFAULT_DIFFICULTY: u8 = 2;
 
 /// 検証と補正を通った AI の出力。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,10 +136,17 @@ pub fn validate_analysis_output(
         })
         .collect();
 
-    let ai = AiFields {
+    let mut ai = AiFields {
         focus_recommendation: focus_recommendation(&fields, &known_elements(elements))?,
         recommended_difficulty: recommended_difficulty(&fields)?,
     };
+    // Rust の演習の学習記録が 1 件も無いときは、C のレッスンの学習記録から、問題生成の推奨を決めさせない（ADR 0374）。
+    if aggregation.elements.is_empty() {
+        ai = AiFields {
+            focus_recommendation: Vec::new(),
+            recommended_difficulty: DEFAULT_DIFFICULTY,
+        };
+    }
 
     let headings = frontmatter::headings(document.body, 2);
     let missing: Vec<String> = ANALYSIS_SECTIONS

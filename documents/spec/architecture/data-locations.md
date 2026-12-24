@@ -25,6 +25,7 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
 ├── generated/                      # 生成問題（spec/exercise-generation/storage.md）
 │   └── {generation_id}/
 ├── jobs.json                       # AI ジョブキュー（spec/claude-integration/job-queue.md）
+├── c-record-backfill.json          # C のレッスンの過去の記録ジョブを補い終えた印（spec/learning-record-and-analysis/attempt-log.md）
 ├── workspace/                      # ビルド・実行用の作業領域（spec/exercise-runner/crates-and-workspace.md）
 └── logs/                           # アプリのログ（spec/non-functional/logging.md）
 ```
@@ -72,4 +73,4 @@ description: "学習者データ（`{app_data_dir}`）とアプリ同梱デー�
   - `{YYYYMMDDTHHMMSS}` は、退避したときの現地時刻である。同じ名前のファイルが既にある場合は、`.md` の前に `-2`、`-3`…を付けて（例: `analysis_20261123T142500-2.md`）、既にあるファイルを上書きしない。
   - 直近の 20 件を残すとき（[学習記録・分析の AI ジョブ](../learning-record-and-analysis/ai-jobs.md)「分析セッション」）は、名前の日時と、付けた番号（付けていないものは 1）で新しさを比べる。名前がこの形に合わないファイルは、数えず、消さない。
 - 生成問題の `meta.json`（`generated/{generation_id}/meta.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、退避も作り直しもせず、その生成問題を無いものとして扱う（[生成問題の保存](../exercise-generation/storage.md)）。
-- 下書き（`drafts/*.json`）と試行ログ（`attempts/*.json`）も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、同じく `.broken-{日時}` を付けて退避する。ただし、作り直さずに、そのファイルが無いものとして扱う（[演習コードの下書き](../lesson-flow/drafts.md)、[試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「読み込めない試行ログ」）。下書きを退避したときはトーストで知らせ、試行ログを退避したときはログにだけ記録する。
+- 下書き（`drafts/*.json`）と試行ログ（`attempts/*.json`）と `c-record-backfill.json` も `schema_version` を持つ。読み込めない場合（上と同じ条件）は、同じく `.broken-{日時}` を付けて退避する。ただし、作り直さずに、そのファイルが無いものとして扱う（[演習コードの下書き](../lesson-flow/drafts.md)、[試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「読み込めない試行ログ」「C のレッスンの過去の試行セッション」）。下書きを退避したときはトーストで知らせ、試行ログと `c-record-backfill.json` を退避したときはログにだけ記録する。

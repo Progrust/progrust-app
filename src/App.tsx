@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { AppHeader, BareHeader } from "./AppHeader";
+import { ChatMemory, ChatMemoryContext } from "./chat/chatMemory";
 import { getSettings, updateSettings } from "./commands/settings";
 import type { Settings } from "./commands/settings";
 import { ExerciseScreen } from "./exercise/ExerciseScreen";
@@ -95,14 +96,27 @@ function StartScreen() {
 
 function MainApp() {
   const [route, setRoute] = useState<Route>({ name: "home" });
-  const navigation = useMemo(() => ({ route, navigate: setRoute }), [route]);
+  // 質疑応答の会話とチャットパネルの幅。画面を移っても残すため、画面の外で持つ。
+  const [chatMemory] = useState(() => new ChatMemory());
+  const navigation = useMemo(
+    () => ({
+      route,
+      navigate: (next: Route) => {
+        chatMemory.enter(next);
+        setRoute(next);
+      },
+    }),
+    [route, chatMemory],
+  );
   return (
     <NavigationContext value={navigation}>
-      <JobsProvider>
-        <LessonModalProvider>
-          <AppFrame route={route} />
-        </LessonModalProvider>
-      </JobsProvider>
+      <ChatMemoryContext value={chatMemory}>
+        <JobsProvider>
+          <LessonModalProvider>
+            <AppFrame route={route} />
+          </LessonModalProvider>
+        </JobsProvider>
+      </ChatMemoryContext>
     </NavigationContext>
   );
 }

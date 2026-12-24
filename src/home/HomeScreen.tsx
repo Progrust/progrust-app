@@ -24,7 +24,7 @@ import { Markdown } from "../markdown/Markdown";
 import { useNavigation } from "../router";
 import "./home.css";
 
-const EMPTY_ANALYSIS = "Rust の演習に正解すると、ここに分析が表示されます";
+const EMPTY_ANALYSIS = "演習に正解すると、ここに分析が表示されます";
 const UNREADABLE_ANALYSIS = "分析ファイルを読み込めません";
 
 // ダッシュボードと章の並びを読み込んで、トップページを表示する。

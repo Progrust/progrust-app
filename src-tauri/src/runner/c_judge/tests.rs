@@ -246,7 +246,7 @@ fn leak_check_timeout_and_nonzero_exits_are_decided_before_the_report() {
         Some(result(
             CaseStatus::RuntimeError,
             Some(stderr(
-                "シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）"
+                "シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）"
             ))
         ))
     );

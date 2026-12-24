@@ -88,6 +88,8 @@
   --code-type: #A35A00;
   --code-function: #1F4FA3;
   --code-line-number: #A1A9B6;
+  --code-selection: #B2D5FC;
+  --code-selection-inactive: #D9E6F5;
   --ansi-red: var(--danger-ink);
   --ansi-yellow: var(--warning);
   --ansi-green: var(--code-string);
@@ -188,6 +190,8 @@
   --code-type: #F0B064;
   --code-function: #93B6FF;
   --code-line-number: #5F6878;
+  --code-selection: #264F78;
+  --code-selection-inactive: #29394D;
   --ansi-red: var(--danger-ink);
   --ansi-yellow: var(--warning);
   --ansi-green: var(--code-string);

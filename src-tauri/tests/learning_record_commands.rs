@@ -457,7 +457,7 @@ fn old_record() -> String {
 }
 
 #[test]
-fn a_c_lesson_attempt_without_a_learning_record_leaves_the_analysis_none() {
+fn a_c_lesson_attempt_without_a_learning_record_yet_leaves_the_analysis_none() {
     let content = make_content_with_elements();
     let data = tempfile::tempdir().unwrap();
     // C のレッスンに正解した試行ログ。学習記録（`records/`）と `analysis.md` は、まだ無い。
@@ -478,6 +478,42 @@ fn a_c_lesson_attempt_without_a_learning_record_leaves_the_analysis_none() {
     );
     let (_app, window) = app_with(content.path(), data.path());
     assert_eq!(get_dashboard(&window)["analysis"], empty_analysis());
+}
+
+/// C のレッスンだけを学んでいて、分析に要素が 1 つも無いときも、総評と学習ペースを返す。要素の配列は空になる。
+#[test]
+fn an_analysis_of_only_c_records_has_the_summary_and_pace_without_elements() {
+    let content = make_content_with_elements();
+    let data = tempfile::tempdir().unwrap();
+    let now = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    let record = READABLE_RECORD
+        .replace("2026-10-31T13:02:00+09:00", &now)
+        .replace("2026-10-31T13:25:00+09:00", &now)
+        .replace("lesson_id: \"ch04-04\"", "lesson_id: \"c01-1\"")
+        .replace("[\"ownership.move\"]", "[]");
+    write(data.path(), "records/2026-10-31_c01-1_01.md", &record);
+    let text = analysis_file(1, ANALYSIS_BODY);
+    let elements_start = text.find("elements:\n").unwrap();
+    let ai_start = text.find("focus_recommendation:").unwrap();
+    let ai_end = ai_start + text[ai_start..].find('\n').unwrap();
+    let c_only = format!(
+        "{}elements: {{}}\nfocus_recommendation: []{}",
+        &text[..elements_start],
+        &text[ai_end..]
+    );
+    write(data.path(), "analysis/analysis.md", &c_only);
+    let (_app, window) = app_with(content.path(), data.path());
+    assert_eq!(
+        get_dashboard(&window)["analysis"],
+        json!({
+            "state": "ok",
+            "weak_elements": [],
+            "review_due_elements": [],
+            "regressed_elements": [],
+            "last_4_weeks": [0, 0, 0, 1],
+            "summary_md": "所有権でよく間違えます。",
+        })
+    );
 }
 
 #[test]

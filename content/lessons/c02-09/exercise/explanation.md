@@ -236,7 +236,7 @@ main.c:115:15: runtime error: member access within null pointer of type 'const B
 126 行目と 127 行目を入れ替えた場合です。`free(head);` の後の `free(head->name);` は、解放した領域から `name` を読みます。「例」の入力の「実行」は、ある 1 回では、正しい 4 行を出力した後に、次のように異常終了しました。
 
 ```
-シグナル SIGABRT で終了しました（異常終了。abort の呼び出しなど）
+シグナル SIGABRT で終了しました（異常終了。free の誤り、配列の範囲外への書き込み、abort の呼び出しなど）
 ```
 
 「提出」では、「解放後の使用（main.c:127）」が報告されます（抜粋）。

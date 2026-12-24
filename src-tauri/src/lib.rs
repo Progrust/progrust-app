@@ -136,9 +136,13 @@ pub fn run() {
             }
             app.manage(search);
             app.manage(content);
-            // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材でレッスンの言語を決め、
-            // Rust のレッスンと生成問題なら記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。
+            // 正解した後に終わっていないセッション（前回、異常終了したときのもの）を終える。教材にあるレッスンと
+            // 生成問題の記録ジョブを登録するので、上の AppDataDir と ContentDir を置いた後に行う。
             // 画面がレッスンを開く前に終えるように、ここで待って行う。終えられなくても、起動は止めない。
+            // その前に、C のレッスンを学習記録の対象にする前に終えたセッションの記録ジョブを、1 度だけ補う（ADR 0374）。
+            for error in completion::backfill::backfill_c_records_of_app(app.handle()).errors {
+                eprintln!("起動時に C のレッスンの過去の記録ジョブを登録できなかった: {error}");
+            }
             report_session_errors(
                 "起動時",
                 completion::end_all_passed_sessions_of_app(app.handle()),
@@ -195,7 +199,7 @@ pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
     end_sessions_on_exit(app);
 }
 
-/// アプリを終了するときに、正解済みで終わっていないセッションを終える（Rust のレッスンと生成問題なら記録ジョブを
+/// アプリを終了するときに、正解済みで終わっていないセッションを終える（教材にあるレッスンと生成問題の記録ジョブを
 /// 登録する。登録したジョブは、次の起動で実行する）。
 fn end_sessions_on_exit<R: Runtime>(app: &AppHandle<R>) {
     report_session_errors("終了時", completion::end_all_passed_sessions_of_app(app));

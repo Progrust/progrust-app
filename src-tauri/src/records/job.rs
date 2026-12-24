@@ -140,10 +140,10 @@ impl RecordJobHandler {
                 JobFailure::other(format!("試行ログ {session_id} が無いか、読めません。"))
             })?;
         // 生成問題（`gen-{generation_id}`）の定義は、学習者データの `generated/{generation_id}/lesson.json` から読む。
-        let lesson = lesson_source(&content, &data_dir, &log.lesson_id)
-            .and_then(|source| source.definition())
+        let (lesson, language) = lesson_source(&content, &data_dir, &log.lesson_id)
+            .and_then(|source| Ok((source.definition()?, source.language())))
             .map_err(|error| error.to_string())
-            .and_then(|value| LessonDefinition::from_value(&value))
+            .and_then(|(value, language)| Ok((LessonDefinition::from_value(&value)?, language)))
             .map_err(|reason| {
                 JobFailure::other(format!("レッスン {} を読めません: {reason}", log.lesson_id))
             })?;
@@ -177,8 +177,8 @@ impl RecordJobHandler {
             ClaudeOutcome::Failed(error) => return Err(Halt::Failed(error.into())),
             ClaudeOutcome::Cancelled => return Err(Halt::Stopped),
         };
-        let output =
-            validate_record_output(&text, &elements).map_err(JobFailure::invalid_output)?;
+        let output = validate_record_output(&text, &elements, language)
+            .map_err(JobFailure::invalid_output)?;
 
         let record = Record {
             app: app_fields,

@@ -33,7 +33,7 @@ description: "`jobs.json` の項目、ジョブの種類・状態・登録（同
 | `type` | `record` / `analysis` / `rebuild` / `generate` |
 | 対象 | `record` は `session_id`、`analysis` は `record_id`、`generate` は `generation_id` を持つ |
 | `status` | `pending` / `running` / `done` / `failed` |
-| 登録 | `record` は、同じ `session_id` の `record` のジョブが `jobs.json` に既にあるとき（状態を問わない）は登録しない |
+| 登録 | `record` は、同じ `session_id` の `record` のジョブが `jobs.json` に既にあるとき（状態を問わない）は登録しない。登録する時は [試行ログ（attempts/*.json）](../learning-record-and-analysis/attempt-log.md)「試行セッションのライフサイクル」に定める |
 | 実行順 | 1 件ずつ直列に実行する。`pending` のジョブのうち、`next_attempt_at` が `null` か、その時刻を過ぎたものから、優先度（`generate` > `record` > `analysis` > `rebuild`）の高いもの、同じ優先度では登録の古いものを選ぶ |
 | 依存 | `analysis` は対応する `record` が `done` になってから登録する |
 | リトライ | 失敗したら、最大 3 回まで再実行する（最初の実行と合わせて 4 回）。失敗のたびに `attempts` を 1 増やし、`pending` に戻して、`next_attempt_at` に次に実行してよい時刻（失敗してから、1 回目の再実行は 30 秒後、2 回目は 2 分後、3 回目は 10 分後）を書く。待つ間は、ほかのジョブを実行する。3 回目の再実行も失敗したら `failed` にする |

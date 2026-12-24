@@ -26,6 +26,8 @@ export const THEME_VARIABLES = [
   "--code-type",
   "--code-function",
   "--code-line-number",
+  "--code-selection",
+  "--code-selection-inactive",
 ] as const;
 
 export type ThemeVariable = (typeof THEME_VARIABLES)[number];
@@ -95,8 +97,8 @@ const EDITOR_COLORS: readonly (readonly [string, ThemeVariable])[] = [
   ["editorCursor.foreground", "--ink"],
   ["editor.lineHighlightBackground", "--panel"],
   ["editor.lineHighlightBorder", "--panel"],
-  ["editor.selectionBackground", "--chart-bar"],
-  ["editor.inactiveSelectionBackground", "--line"],
+  ["editor.selectionBackground", "--code-selection"],
+  ["editor.inactiveSelectionBackground", "--code-selection-inactive"],
   ["editor.selectionHighlightBackground", "--field"],
   ["editor.wordHighlightBackground", "--field"],
   ["editor.wordHighlightStrongBackground", "--field"],

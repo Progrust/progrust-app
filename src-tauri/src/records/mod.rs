@@ -349,9 +349,14 @@ fn parse_app_fields(fields: &Fields<'_>) -> Result<AppFields, String> {
     })
 }
 
+/// AI 管理フィールドの `outcome` を読む。
+pub(crate) fn parse_outcome(fields: &Fields<'_>) -> Result<Outcome, String> {
+    choice(fields, "outcome")
+}
+
 /// AI 管理フィールドを読む。学習記録の解析と、AI の出力の検証の両方で使う。
 pub(crate) fn parse_ai_fields(fields: &Fields<'_>) -> Result<AiFields, String> {
-    let outcome = choice(fields, "outcome")?;
+    let outcome = parse_outcome(fields)?;
     let stumbles = fields
         .get("stumbles")?
         .as_array()

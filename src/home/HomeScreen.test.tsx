@@ -109,9 +109,7 @@ it("学習記録がない状態でも、エラーにならず、分析の欄に�
   );
   for (const panel of panels) {
     expect(
-      within(panel).getByText(
-        "Rust の演習に正解すると、ここに分析が表示されます",
-      ),
+      within(panel).getByText("演習に正解すると、ここに分析が表示されます"),
     ).toBeInTheDocument();
   }
 });
@@ -267,7 +265,7 @@ it("C の章のレッスンは「C 第1章」「C1-4」の形で表示し、章�
   // C のレッスンを学んでいても、学習記録がない状態の文言は変わらない。
   expect(
     within(screen.getByRole("region", { name: "総評" })).getByText(
-      "Rust の演習に正解すると、ここに分析が表示されます",
+      "演習に正解すると、ここに分析が表示されます",
     ),
   ).toBeInTheDocument();
 });

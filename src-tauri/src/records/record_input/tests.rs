@@ -540,6 +540,7 @@ fn error_candidates_come_from_related_errors() {
 
 fn lesson_info() -> LessonInfo {
     LessonInfo {
+        language: Language::Rust,
         problem_md: "# 問題\n\nPROBLEM_MARKER を出力する。\n".into(),
         solution_files: files("fn main() { SOLUTION_MARKER(); }\n"),
         judge: ExerciseJudge::Stdout {
@@ -589,6 +590,7 @@ fn input_contains_all_parts() {
         filled.as_str(),
         // レッスン情報
         "## タイトル\n\n所有権のムーブ",
+        "## 言語\n\nRust",
         "## 主要素\n\n- `ownership.move`（ownership.moveの名前）: ownership.moveの説明",
         "- `string.basic`（string.basicの名前）: string.basicの説明",
         "PROBLEM_MARKER",
@@ -646,6 +648,50 @@ fn test_mode_lesson_info_has_hidden_tests() {
         "{text}"
     );
     assert!(text.contains("- `adds`: 足し算"), "{text}");
+}
+
+/// C のレッスンでは、言語を C と渡し、要素・pattern ラベル・要素の候補を「なし」にする。模範解答は C のコードとして渡す。
+#[test]
+fn a_c_lesson_is_given_with_its_language_and_no_elements() {
+    let lesson = LessonInfo {
+        language: Language::C,
+        solution_files: BTreeMap::from([(
+            "main.c".to_string(),
+            "int main(void) { return 0; }\n".to_string(),
+        )]),
+        ..lesson_info()
+    };
+    let app = AppFields {
+        primary_elements: Vec::new(),
+        secondary_elements: Vec::new(),
+        error_codes: Vec::new(),
+        ..app_fields()
+    };
+    let input = render_record_input(
+        RECORD_PROMPT_TEXT,
+        RECORD_TMPL,
+        &lesson,
+        &master(),
+        &[record_with(vec![stumble(
+            "ownership.move",
+            "PATTERN_MARKER",
+        )])],
+        &session_log(),
+        &app,
+    )
+    .unwrap();
+    for part in [
+        "# C のレッスン（「言語」が C）",
+        "## 言語\n\nC\n",
+        "## 主要素\n\nなし",
+        "## 副要素\n\nなし",
+        "### main.c\n\n```c\nint main(void) { return 0; }\n```",
+        "# 要素ごとの既存の pattern ラベル\n\nなし",
+        "# エラーコードから推定した要素の候補\n\nなし",
+    ] {
+        assert!(input.contains(part), "入力に次のものが無い:\n{part}");
+    }
+    assert!(!input.contains("PATTERN_MARKER"));
 }
 
 // --- ファイルから読んで組み立てる ---

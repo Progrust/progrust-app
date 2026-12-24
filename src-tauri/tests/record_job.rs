@@ -26,6 +26,7 @@ use progrust_lib::attempts::{BuildOutput, SessionKind, SubmitRecord, SubmitStatu
 use progrust_lib::chat::PromptDir;
 use progrust_lib::chat::answering::{CHAT_FINISHED, Chats};
 use progrust_lib::claude::{ClaudeEnv, ENV_VAR_NAMES};
+use progrust_lib::completion::backfill::backfill_c_records_of_app;
 use progrust_lib::completion::end_all_passed_sessions_of_app;
 use progrust_lib::content::ContentDir;
 use progrust_lib::environment::{
@@ -708,13 +709,51 @@ fn a_session_is_not_ended_when_its_record_job_cannot_be_registered() {
     assert_eq!(fixture.jobs().len(), 1);
 }
 
-/// C のレッスンに正解するとレッスンが完了になり、`progress.json` に記録される。「次のレッスンへ」で `ended_at` が
-/// 記録されるが、記録ジョブは登録されず、学習記録も分析ファイルも作られない。正解後にアプリが止まって再起動しても、
-/// 記録ジョブは登録されない。
+/// C のレッスンの試行セッションと、その学習記録の `record_id`。
+const C_SESSION: &str = "20261031T130000_c01-02";
+const C_RECORD_ID: &str = "2026-10-31_c01-02_01";
+
+/// 分析セッションの、C のレッスンの学習記録しか無いときの AI の出力。要素を持たない集計結果に合わない推奨を書く。
+fn c_analysis_output() -> String {
+    format!(
+        "---\nelements: {{}}\nfocus_recommendation: [own.move]\nrecommended_difficulty: 5\n---\n{ANALYSIS_BODY}"
+    )
+}
+
+/// 正解して終わっている、レッスン `lesson_id` の試行ログ。`passed_at` は 2026-10-`day` の 13:10。
+fn ended_attempt(session_id: &str, lesson_id: &str, day: u32) -> Value {
+    let mut attempt = c_attempt(session_id);
+    attempt["lesson_id"] = json!(lesson_id);
+    attempt["started_at"] = json!(format!("2026-10-{day:02}T13:00:00+09:00"));
+    attempt["passed_at"] = json!(format!("2026-10-{day:02}T13:10:00+09:00"));
+    attempt["ended_at"] = json!(format!("2026-10-{day:02}T13:15:00+09:00"));
+    attempt
+}
+
+impl Fixture {
+    fn job_sessions(&self) -> Vec<String> {
+        self.jobs()
+            .into_iter()
+            .filter(|job| job.job_type == JobType::Record)
+            .filter_map(|job| job.session_id)
+            .collect()
+    }
+
+    fn backfill_mark(&self) -> PathBuf {
+        self.data.path().join("c-record-backfill.json")
+    }
+}
+
+/// C のレッスンに正解するとレッスンが完了になり、「次のレッスンへ」で `ended_at` が記録され、記録ジョブが登録される。
+/// 記録ジョブが学習記録を保存し、続けて分析ジョブが分析ファイルを保存する。AI が要素 ID を書いても、学習記録の
+/// `stumbles`・`smooth_elements` は空になり、分析の要素と問題生成の推奨には C が入らない（ADR 0374）。
 #[test]
-fn c_lessons_complete_and_end_without_record_jobs() {
+fn a_c_lesson_is_recorded_and_analyzed_without_elements() {
     let fake = FakeClaude::new();
-    fake.write_beside("stdout", job_result(&ai_output()));
+    // 要素マスタに無い要素 ID を書いても、失敗にしない。
+    let record_output = ai_output().replace("element: own.move", "element: c.pointer");
+    fake.set_stdout_for_call(1, &job_result(&record_output));
+    fake.set_stdout_for_call(2, &job_result(&c_analysis_output()));
     let fixture = Fixture::with_claude(Some(fake.path()));
     fixture.start_jobs();
 
@@ -727,7 +766,7 @@ fn c_lessons_complete_and_end_without_record_jobs() {
                 at: "2026-11-28T10:00:00+09:00".into(),
                 files: [(
                     "main.c".to_string(),
-                    "int main(void) { return 0; }\n".to_string(),
+                    "int main(void) { /* C_CODE_MARKER */ return 0; }\n".to_string(),
                 )]
                 .into(),
                 status: SubmitStatus::Passed,
@@ -748,29 +787,224 @@ fn c_lessons_complete_and_end_without_record_jobs() {
         serde_json::to_value(&progress).unwrap()["status"],
         "completed"
     );
-    let saved: Value = serde_json::from_str(
-        &fs::read_to_string(fixture.data.path().join("progress.json")).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(saved["lessons"][C_LESSON]["status"], "completed");
 
     assert_eq!(fixture.end_session(C_LESSON).unwrap(), Value::Null);
     assert!(is_rfc3339(&fixture.attempt(&session_id)["ended_at"]));
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], session_id);
+    assert_eq!(registered["target_title"], "C の演習");
+    fixture.expect_update("record", "running");
+    // 記録ジョブが終わる前に、分析ジョブを登録する。
+    fixture.expect_update("analysis", "pending");
+    fixture.expect_update("record", "done");
+    fixture.expect_update("analysis", "running");
+    fixture.expect_update("analysis", "done");
 
-    // 正解した後に止まった、別の C のセッションを、起動時の救済で終える。
-    fixture.write_attempt(c_attempt("20261031T130000_c01-02"));
+    let names = fixture.record_names();
+    assert_eq!(names.len(), 1, "{names:?}");
+    let elements = ContentDir::new(fixture._content.path()).elements().unwrap();
+    let text = fs::read_to_string(fixture.records_dir().join(&names[0])).unwrap();
+    let record = parse_record(&text, &elements).unwrap();
+    assert_eq!(record.app.lesson_id, C_LESSON);
+    assert_eq!(record.app.session_id, session_id);
+    assert!(record.app.primary_elements.is_empty());
+    assert!(record.app.secondary_elements.is_empty());
+    assert_eq!(record.ai.outcome.as_str(), "struggled_resolved");
+    assert!(record.ai.stumbles.is_empty());
+    assert!(record.ai.smooth_elements.is_empty());
+    assert!(record.body.contains("BODY_MARKER"));
+
+    let saved = fs::read_to_string(fixture.data.path().join("analysis/analysis.md")).unwrap();
+    let analysis = parse_analysis(&saved).unwrap();
+    assert_eq!(analysis.app.based_on_records, 1);
+    assert_eq!(analysis.app.activity.total_records, 1);
+    assert!(analysis.elements.is_empty());
+    assert!(analysis.ai.focus_recommendation.is_empty());
+    assert_eq!(analysis.ai.recommended_difficulty, 2);
+    assert_eq!(analysis.body, ANALYSIS_BODY);
+
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 2);
+    let record_input = calls[0].stdin.as_deref().unwrap();
+    assert!(record_input.contains("## 言語\n\nC\n"));
+    assert!(record_input.contains("## 主要素\n\nなし"));
+    assert!(record_input.contains("C_CODE_MARKER"));
+    let analysis_input = calls[1].stdin.as_deref().unwrap();
+    assert!(analysis_input.contains("BODY_MARKER"));
+    assert!(analysis_input.contains("elements: {}"));
+}
+
+/// C のレッスンの正解後にアプリが止まり、再起動したときの救済でも、記録ジョブが登録され、`ended_at` が書かれる。
+#[test]
+fn restarting_after_passing_a_c_lesson_registers_its_record_job() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(c_attempt(C_SESSION));
+
     let ended = end_all_passed_sessions_of_app(fixture.handle());
     assert!(ended.errors.is_empty(), "{:?}", ended.errors);
-    assert_eq!(ended.ended, ["20261031T130000_c01-02"]);
-    assert!(is_rfc3339(
-        &fixture.attempt("20261031T130000_c01-02")["ended_at"]
-    ));
+    assert_eq!(ended.ended, [C_SESSION]);
+    let registered = fixture.expect_update("record", "pending");
+    assert_eq!(registered["session_id"], C_SESSION);
+    assert!(is_rfc3339(&fixture.attempt(C_SESSION)["ended_at"]));
+    assert_eq!(fixture.job_sessions(), [C_SESSION]);
+}
 
-    fixture.assert_no_update();
+/// C のレッスンを対象にする前に終えた、C の試行セッションの記録ジョブを、正解した日時の古い順に登録する。Rust の
+/// セッション、教材に無いレッスンのセッション、正解していないセッション、終えていないセッションには登録しない。
+#[test]
+fn ended_c_sessions_are_backfilled_in_the_order_they_were_passed() {
+    let fixture = Fixture::bare();
+    // ID の順（開始した順）と、正解した順が違う。
+    let first = "20261003T130000_c01-02";
+    let second = "20261002T130000_c01-02";
+    fixture.write_attempt(ended_attempt(second, C_LESSON, 20));
+    fixture.write_attempt(ended_attempt(first, C_LESSON, 5));
+    fixture.write_attempt(ended_attempt("20261001T130000_ch01-01", RUST, 1));
+    fixture.write_attempt(ended_attempt("20261001T130000_c09-09", "c09-09", 1));
+    let mut unpassed = c_attempt("20261004T130000_c01-02");
+    unpassed["passed_at"] = Value::Null;
+    fixture.write_attempt(unpassed);
+    fixture.write_attempt(c_attempt(C_SESSION));
+
+    let backfilled = backfill_c_records_of_app(fixture.handle());
+    assert!(backfilled.errors.is_empty(), "{:?}", backfilled.errors);
+    assert_eq!(backfilled.registered, [first, second]);
+    assert_eq!(fixture.job_sessions(), [first, second]);
+    assert_eq!(
+        fixture.expect_update("record", "pending")["session_id"],
+        first
+    );
+    assert_eq!(
+        fixture.expect_update("record", "pending")["session_id"],
+        second
+    );
+
+    // 終えていないセッションは、続く起動時の救済が登録する。
+    let ended = end_all_passed_sessions_of_app(fixture.handle());
+    assert_eq!(ended.ended, [C_SESSION]);
+    assert_eq!(fixture.job_sessions(), [first, second, C_SESSION]);
+}
+
+/// 補うのは 1 度だけ。`done` のジョブが消え、学習記録を手で消しても、次の起動で登録し直さない。
+#[test]
+fn the_backfill_runs_only_once() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(ended_attempt(C_SESSION, C_LESSON, 31));
+    assert_eq!(
+        backfill_c_records_of_app(fixture.handle()).registered,
+        [C_SESSION]
+    );
+    let mark: Value =
+        serde_json::from_str(&fs::read_to_string(fixture.backfill_mark()).unwrap()).unwrap();
+    assert_eq!(mark["schema_version"], 1);
+    assert!(is_rfc3339(&mark["completed_at"]));
+
+    fs::remove_file(fixture.data.path().join("jobs.json")).unwrap();
+    let again = backfill_c_records_of_app(fixture.handle());
+    assert!(again.registered.is_empty() && again.errors.is_empty());
     assert!(fixture.jobs().is_empty());
-    assert!(!fixture.records_dir().exists());
-    assert!(!fixture.data.path().join("analysis").exists());
-    assert!(fake.calls().is_empty());
+}
+
+/// 補う対象が無くても、済んだことにする（新しく使い始めた学習者の、手で消した学習記録を作り直さない）。
+#[test]
+fn a_backfill_without_sessions_is_also_done() {
+    let fixture = Fixture::bare();
+    let backfilled = backfill_c_records_of_app(fixture.handle());
+    assert!(backfilled.registered.is_empty() && backfilled.errors.is_empty());
+    assert!(fixture.backfill_mark().exists());
+    assert!(!fixture.data.path().join("jobs.json").exists());
+}
+
+/// 記録ジョブ（`failed` を含む、状態を問わない）か学習記録（解析できないものを含む）のあるセッションには登録しない。
+#[test]
+fn sessions_with_a_job_or_a_record_are_not_backfilled() {
+    let fixture = Fixture::bare();
+    let with_job = "20261001T130000_c01-02";
+    let with_unreadable_record = "20261002T130000_c01-02";
+    for (session_id, day) in [(with_job, 1), (with_unreadable_record, 2), (C_SESSION, 31)] {
+        fixture.write_attempt(ended_attempt(session_id, C_LESSON, day));
+    }
+    let now = chrono::DateTime::parse_from_rfc3339("2026-10-31T14:00:00+09:00").unwrap();
+    fixture
+        .data_dir()
+        .register_record_job(with_job, now)
+        .unwrap();
+    let jobs_file = fixture.data.path().join("jobs.json");
+    let failed = fs::read_to_string(&jobs_file)
+        .unwrap()
+        .replace("\"pending\"", "\"failed\"");
+    assert!(failed.contains("\"failed\""));
+    fs::write(&jobs_file, failed).unwrap();
+    write(
+        fixture.data.path(),
+        "records/2026-10-02_c01-02_01.md",
+        &format!("---\nsession_id: \"{with_unreadable_record}\"\n壊れた記録"),
+    );
+    write(
+        fixture.data.path(),
+        &format!("records/{C_RECORD_ID}.md"),
+        &record_file(C_RECORD_ID, C_SESSION),
+    );
+
+    let backfilled = backfill_c_records_of_app(fixture.handle());
+    assert!(backfilled.errors.is_empty(), "{:?}", backfilled.errors);
+    assert!(backfilled.registered.is_empty());
+    assert_eq!(fixture.job_sessions(), [with_job]);
+    fixture.assert_no_update();
+}
+
+/// 登録できなかったときと、教材を読めなかったときは、済んだことにせず、次の起動でやり直す。
+#[test]
+fn a_failed_backfill_is_retried_on_the_next_start() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(ended_attempt(C_SESSION, C_LESSON, 31));
+    let chapters = fixture._content.path().join("chapters.json");
+    let original = fs::read_to_string(&chapters).unwrap();
+    fs::write(&chapters, "壊れた JSON").unwrap();
+    assert_eq!(backfill_c_records_of_app(fixture.handle()).errors.len(), 1);
+    assert!(!fixture.backfill_mark().exists());
+    fs::write(&chapters, original).unwrap();
+
+    // jobs.json を読めないようにする（同じ名前のディレクトリを置く）。
+    let jobs_file = fixture.data.path().join("jobs.json");
+    fs::create_dir(&jobs_file).unwrap();
+    let failed = backfill_c_records_of_app(fixture.handle());
+    assert!(failed.registered.is_empty());
+    assert_eq!(failed.errors.len(), 1, "{:?}", failed.errors);
+    assert!(!fixture.backfill_mark().exists());
+    fs::remove_dir(&jobs_file).unwrap();
+
+    assert_eq!(
+        backfill_c_records_of_app(fixture.handle()).registered,
+        [C_SESSION]
+    );
+    assert!(fixture.backfill_mark().exists());
+}
+
+/// 「学習履歴をすべてリセット」の後の起動でも、「分析のみリセット」の後の起動でも、記録ジョブを登録し直さない。
+#[test]
+fn resets_do_not_bring_back_backfilled_records() {
+    let fixture = Fixture::bare();
+    fixture.write_attempt(ended_attempt(C_SESSION, C_LESSON, 31));
+    backfill_c_records_of_app(fixture.handle());
+    assert_eq!(fixture.job_sessions(), [C_SESSION]);
+
+    invoke(&fixture.window, LOCAL_URL, "reset_analysis", json!({})).unwrap();
+    assert!(
+        backfill_c_records_of_app(fixture.handle())
+            .registered
+            .is_empty()
+    );
+    assert_eq!(fixture.job_sessions(), [C_SESSION]);
+
+    invoke(&fixture.window, LOCAL_URL, "reset_all", json!({})).unwrap();
+    assert!(fixture.backfill_mark().exists());
+    assert!(
+        backfill_c_records_of_app(fixture.handle())
+            .registered
+            .is_empty()
+    );
+    assert!(fixture.jobs().is_empty());
 }
 
 /// 動画のみのレッスンを開いて完了しても、試行ログと学習記録が作られず、記録ジョブも登録されない。
@@ -1113,7 +1347,7 @@ fn a_session_of_a_lesson_not_in_the_content_ends_without_a_record_job() {
     fixture.assert_no_update();
 }
 
-/// 教材を読めず、レッスンの言語を決められないときは、セッションを終えずに残す（次の機会にやり直す）。
+/// 教材を読めず、レッスンが教材にあるかを決められないときは、セッションを終えずに残す（次の機会にやり直す）。
 #[test]
 fn a_session_is_not_ended_when_the_content_cannot_be_read() {
     let fixture = Fixture::bare();

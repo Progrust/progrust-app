@@ -87,7 +87,7 @@
 * [ADR 0190](0190-ignore-lint-disable-comments-in-video-code.md) - 動画のコードの lint では、コードの中の lint を止めるための指定（eslint-disable・stylelint-disable などのコメント）に従わない
 * [ADR 0198](0198-find-comma-pauses-by-matching-silences-to-punctuation.md) - 「、」にあたる無音を、−50dBFS より小さい音が 0.2 秒以上続く無音と、say の文の途中の句読点を前から順に対応づけて見つけ、数が合わない文はエラーにする
 * [ADR 0264](0264-number-chapters-per-language-and-c-chapter-ids.md) - C の章の ID を `c{NN}` にし、章の番号と章カラーを同じ言語の章の中での位置で決め、レッスン一覧を「C 言語編」「Rust 編」に区切る
-* [ADR 0265](0265-c-lessons-without-elements-records-and-generation.md) - C のレッスンに要素を持たせず、学習記録・分析・演習問題生成の対象にしないが、試行セッションは作って試行ログを残す
+* [ADR 0265](0265-c-lessons-without-elements-records-and-generation.md) - C のレッスンに要素を持たせず、学習記録・分析・演習問題生成の対象にしないが、試行セッションは作って試行ログを残す（ADR 0374 で、C のレッスンも学習記録と分析の対象にし、学習記録がまだないときのトップページの文言を戻した）
 * [ADR 0270](0270-highlight-c-code-in-editor-videos-and-chat.md) - エディタ・動画・質疑応答の回答で C のコードも色分けし、動画では clang の診断とメモリの検査の報告も色付けし、字句の区分と色をデザインシステムに足すことは未決事項に残す
 * [ADR 0346](0346-do-not-override-video-design-system-components-in-lesson-css.md) - レッスン専用の CSS で、動画のデザインシステムの部品の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きせず、配置だけを変えてよいとし、見た目が足りないときはデザインシステムに部品か種類を足す
 * [ADR 0351](0351-word-timing-from-pause-edges-and-reading-length.md) - ナレーションの言葉の位置を、音声を作るときに実測した句読点の無音の端と声の出始め・出終わりの間を、読みの長さ（漢字 1 字 1.75）の割合で按分して求め、`timing.json` に記録し、`at` にそのまま書ける秒に換算して出す
@@ -195,6 +195,8 @@
 * [ADR 0288](0288-collapse-repeated-frames-in-sanitizer-report.md) - C の演習の提出の memory_error の report で、` in ` から後ろが同じフレームの行が 3 行以上続くところを、最初の行と、残りの回数を伝える 1 行にまとめる
 * [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
 * [ADR 0339](0339-remove-old-target-when-rustc-changes.md) - 初回準備を始めるときの prepared.json の rustc の版が今の rustc と異なれば、手順の初めに target/ を消す。target-std/・target-std-validate/ は消さず、初回準備を始める直前の状態が ready のときも消さない
+* [ADR 0375](0375-show-malloc-error-messages-on-c-run.md) - C の演習の実行で、macOS の malloc が出す誤りのメッセージを、環境変数 MallocDebugReport=stderr を付けてコンソールに表示し、SIGABRT の意味の文に free の誤りと配列の範囲外への書き込みを加える
+* [ADR 0377](0377-show-stdin-field-ready-while-running.md) - 標準入力の欄は、プログラムが動いている間、色と「入力できます」の印で入力できることを示し、プログラムが入力を待っているかどうかは見分けない
 
 # レッスン進行・進捗管理
 
@@ -222,7 +224,7 @@
 
 # 質疑応答
 
-* [ADR 0025](0025-chat-history-only-while-open.md) - 質疑応答の会話履歴を、画面を開いている間だけ保持する
+* [ADR 0025](0025-chat-history-only-while-open.md) - 質疑応答の会話履歴を、画面を開いている間だけ保持する（ADR 0380 で、同じレッスンの動画画面と演習画面を行き来する間は残すように変えた）
 * [ADR 0072](0072-do-not-pause-video-on-question.md) - 質問を送信しても、動画を一時停止しない
 * [ADR 0254](0254-do-not-log-chat-retry.md) - 質疑応答のエラーの後の「再試行」で送り直した質問は、試行ログの `chat` イベントに記録しない
 * [ADR 0255](0255-include-stopped-turns-in-chat-history.md) - 回答を途中で止めた往復は、止めるまでに表示した回答で会話履歴に含め、エラーになった往復は会話履歴に含めない
@@ -231,6 +233,8 @@
 * [ADR 0267](0267-pass-c-lesson-titles-and-summaries-to-chat.md) - 質疑応答で、C のレッスンには既習の C のレッスンのタイトルと概要を渡し、Rust のレッスンにも C の章で学んだ内容として同じものを渡し、指示文のファイルは言語で分けない
 * [ADR 0284](0284-pass-terms-table-to-ai.md) - 訳語の表を質疑応答と演習問題生成の AI に渡し、回答と生成問題で教材と同じ語を使わせる
 * [ADR 0363](0363-send-chat-with-enter.md) - 質疑応答の入力欄は、Enter で送信し、Ctrl+Enter で改行する。Cmd+Enter での送信と、Shift+Enter・Option+Enter での改行も使えるようにする
+* [ADR 0380](0380-keep-chat-between-video-and-exercise.md) - 質疑応答の会話を、同じレッスンの動画画面と演習画面を行き来する間は残し、ほかの画面かレッスンに移ると消す
+* [ADR 0381](0381-resizable-chat-panel.md) - 動画画面と正解のモーダルのチャットパネルの幅を、境界のドラッグで変えられるようにし、変えた幅はアプリを終了するまで保って、設定には保存しない
 
 # 学習記録・分析
 
@@ -246,7 +250,7 @@
 * [ADR 0110](0110-record-session-log-diff-base-and-new-pattern-labels.md) - 試行ログの差分の基準を圧縮で残したイベントのうち直前のものとし、新しい種類の躓きの pattern ラベルが呼び出しごとに揺れることは許す
 * [ADR 0206](0206-attempt-log-exit-code-same-as-run-finished.md) - 試行ログの `run` の `exit_code` を、`run_finished` の `run.exit_code` と同じ値（学習者のプログラム、テスト実行では `cargo test` の終了コード。起動していないときとシグナルで終わったときは `null`）にする
 * [ADR 0212](0212-attempt-session-id-collision-and-append-target.md) - 試行セッションの ID が既にある試行ログと重なるときは ID の日時を 1 秒ずつ進め、未完了のセッションが複数あるときは最後に始めたものを続け、実行・提出のイベントはレッスンの未完了のセッションに追記し（無ければ新しく始める）、画面を離れて止めた実行は追記し終えてからセッションを終了し、`passed_at` は最初に正解した日時を残す
-* [ADR 0291](0291-register-record-job-before-ended-at-without-backfill.md) - 記録ジョブは試行セッションの ended_at を書く前に登録し、同じセッションの記録ジョブが既にあれば登録しない。ended_at が既にあるセッションには、後から記録ジョブを登録しない（学習記録を作る前に終えたセッションをさかのぼらない）
+* [ADR 0291](0291-register-record-job-before-ended-at-without-backfill.md) - 記録ジョブは試行セッションの ended_at を書く前に登録し、同じセッションの記録ジョブが既にあれば登録しない。ended_at が既にあるセッションには、後から記録ジョブを登録しない（学習記録を作る前に終えたセッションをさかのぼらない）（ADR 0374 で、C のレッスンの過去の試行セッションだけ、記録ジョブを 1 度補うようにした）
 * [ADR 0292](0292-count-first-interval-of-active-minutes-up-to-30-minutes.md) - 学習記録の active_minutes で、試行セッションの開始から最初のイベントまでの区間（動画の視聴と最初のコードを書く時間）は、10 分を超えても除かずに、30 分を上限として数える
 * [ADR 0293](0293-recompute-review-due-and-pace-on-display.md) - トップページの復習推奨（review_due）と学習ペース（last_4_weeks）は、分析ファイルに保存した値ではなく、表示する日の日付で計算し直し、学習ペースの週を月曜日に始まる 7 日とする
 * [ADR 0294](0294-rebuild-analysis-in-working-copy-and-restart-on-failure.md) - 分析の再構築では、10 件ずつの学習記録を全文のまま古い順に渡し、集計結果をそのまとまりの最後の記録までで計算し、作業用の分析ファイルで組み立てて最後にだけ analysis.md を保存し、途中で失敗したら analysis/ を変えずに最初のまとまりからやり直す
@@ -259,6 +263,7 @@
 * [ADR 0306](0306-analysis-output-validation-details.md) - 分析セッションの出力の検証で、elements が無いときと要素の値が読めないときは出力しなかった要素として base_level にし、elements が別の形のときは出力不正にし、理由の無い level の変更は制約の違反とし、focus_recommendation は文字列でないものと重なりを除いて最大 5 件にし、recommended_difficulty は整数に丸めてから 1〜5 に収め、focus_recommendation が配列でないときと recommended_difficulty が数でないときは出力不正にする
 * [ADR 0307](0307-analysis-job-rerun-skips-saved-analysis.md) - 分析ジョブの再実行で、分析ファイルの last_job_id が実行中のジョブの job_id と同じなら claude -p を呼ばず analysis/ も変えずに成功として終え、保存するときに last_job_id を書く
 * [ADR 0308](0308-rebuild-chunk-previous-level-and-rerun-skip.md) - 分析の再構築で、まとまりごとの集計結果の previous_level を作業用の分析ファイルの level にし、保存した後に止まった rebuild ジョブの再実行では、analysis.md の last_job_id が同じなら claude -p を呼ばず analysis/ も変えずに成功として終える
+* [ADR 0374](0374-record-and-analyze-c-lessons-without-elements.md) - C のレッスンも学習記録と分析の対象にし、要素は持たせずに躓きを学習記録の本文に書く。対象にする前に終えた C の試行セッションの記録ジョブは、起動のときに 1 度だけ補う。演習問題生成の対象にはしない
 
 # 演習問題生成
 
@@ -293,7 +298,7 @@
 * [ADR 0042](0042-ink-accent-outside-chapters.md) - 章に属さない画面のアクセントを墨色にする
 * [ADR 0043](0043-lucide-icons.md) - アイコンに Lucide を使う
 * [ADR 0044](0044-design-system-as-source-of-visuals.md) - 画面の見た目の値はデザインシステムを唯一の定義とし、仕様書には書かない
-* [ADR 0045](0045-judge-result-above-problem-collapsed.md) - 判定結果をコンソールから分けて問題文の上に表示し、不正解の詳細は既定で畳む
+* [ADR 0045](0045-judge-result-above-problem-collapsed.md) - 判定結果をコンソールから分けて問題文の上に表示し、不正解の詳細は既定で畳む（ADR 0376 で、「実行」「テスト」を押したときに、それまでの実行の出力と提出の経過を消すように変えた）
 * [ADR 0046](0046-explanation-in-pass-modal.md) - 正解したら、解説・質疑応答・次へ進むボタンをまとめたモーダルを開く
 * [ADR 0052](0052-chapter-8-sky-blue-no-gray.md) - 第8章の章カラーを鉄灰から空色に変え、章カラーに灰色を使わない
 * [ADR 0067](0067-captions-as-app-feature.md) - 字幕を動画の中に置かず、アプリの機能として表示できるようにする
@@ -339,6 +344,9 @@
 * [ADR 0364](0364-fix-header-and-scroll-lesson-list-panes-separately.md) - ヘッダーを画面の上に固定してその下だけをスクロールし、レッスン一覧では見出しも固定して、章の目次とレッスンの一覧を別々にスクロールする
 * [ADR 0365](0365-align-top-page-columns-with-chapter-tiles.md) - トップページの「次のレッスン」と「総評」を、章ごとの完了率のタイルの 3 枚分と 2 枚分の幅にして縦の線をそろえ、その下の段も同じ幅にする
 * [ADR 0366](0366-thin-scrollbars.md) - アプリのスクロールバーを、macOS の既定の見た目から、幅 8px の淡いつまみだけのものに変え、エディタのスクロールバーも同じ幅にする
+* [ADR 0376](0376-clear-console-on-run-and-test.md) - 演習画面のコンソールは、「実行」「テスト」を押すたびにそれまでの出力を消し、提出では消さずに続けて表示する
+* [ADR 0378](0378-blue-selection-color-in-editor.md) - エディタで選択した範囲の色を、灰色から、カーソルのある行の塗りと見分けられる青にし、そのためのトークンをデザインシステムに足す
+* [ADR 0379](0379-show-submitted-code-in-one-editor.md) - 正解のモーダルの「提出したコード」と「前回の正解コードを見る」を、領域いっぱいの読み取り専用のエディタ 1 つで表示し、スクロールをエディタの中だけにして、横のスクロールバーをいつも見せる
 
 # 非機能要件
 

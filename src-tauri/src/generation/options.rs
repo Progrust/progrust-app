@@ -5,6 +5,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::analysis::aggregate::review_due;
+use crate::analysis::output::DEFAULT_DIFFICULTY;
 use crate::analysis::{Analysis, LoadedAnalysis};
 use crate::content::{ChapterList, Element, Language};
 
@@ -12,8 +13,6 @@ use crate::content::{ChapterList, Element, Language};
 const MAX_FOCUS_ELEMENTS: usize = 5;
 /// 「苦手分野を中心にする」の初期値に入れる習熟レベルの上限。
 const WEAK_LEVEL: u8 = 2;
-/// 分析ファイルが無いか解析できないときの、難易度の初期値。
-const DEFAULT_DIFFICULTY: u8 = 2;
 
 /// `get_generation_options` の戻り値。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

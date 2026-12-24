@@ -9,9 +9,8 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import type { Language } from "../commands/content";
 import { getPassedCode } from "../commands/progress";
 import type { PassedCode } from "../commands/progress";
-import { CodeEditor } from "../editor";
 import { passedAtText } from "./judgeResult";
-import { mainFileFor, tabOrder } from "./fileOps";
+import { ReadonlyCodeFiles } from "./ReadonlyCodeFiles";
 
 type State =
   | { state: "loading" }
@@ -30,7 +29,6 @@ export function PassedCodeModal({
   onClose: () => void;
 }) {
   const [state, setState] = useState<State>({ state: "loading" });
-  const [selected, setSelected] = useState(mainFileFor(language));
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -69,9 +67,6 @@ export function PassedCodeModal({
   };
 
   const code = state.state === "ready" ? state.code : null;
-  const paths = code === null ? [] : tabOrder(code.files);
-  const active =
-    code !== null && selected in code.files ? selected : (paths[0] ?? null);
 
   return (
     <div
@@ -110,36 +105,13 @@ export function PassedCodeModal({
           </button>
         </div>
         <div className="pg-editor">
-          {code !== null && active !== null ? (
-            <>
-              <div
-                className="pg-editor-bar"
-                role="tablist"
-                aria-label="前回の正解コードのファイル"
-              >
-                {paths.map((path) => (
-                  <button
-                    key={path}
-                    type="button"
-                    className="pg-filetab"
-                    role="tab"
-                    aria-selected={path === active}
-                    onClick={() => setSelected(path)}
-                  >
-                    {path}
-                  </button>
-                ))}
-              </div>
-              <div className="exercise-editor">
-                <CodeEditor
-                  language={language}
-                  value={code.files[active] ?? ""}
-                  readOnly
-                  fontSize={fontSize}
-                  ariaLabel={`前回の正解コード ${active}`}
-                />
-              </div>
-            </>
+          {code !== null ? (
+            <ReadonlyCodeFiles
+              files={code.files}
+              language={language}
+              fontSize={fontSize}
+              name="前回の正解コード"
+            />
           ) : (
             <div className="exercise-message">
               {state.state === "failed" ? (
