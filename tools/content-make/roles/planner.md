@@ -25,7 +25,7 @@
 計画を作る前に読みます。レビューでは、会話に残っているものは読み直さなくてよいです。
 
 - `npm run content:context -- --lesson {ID}` の出力（最初に実行する）と、そこに挙がった前のレッスンの設計メモ（少なくとも同じ章のもの）。同じ章の直前のレッスンの台本（`video/script.json`）。言い回しと画面の量をそろえるために見る。
-- 内容のルール: `documents/spec/content-guidelines/` の `target-learner.md`・`curriculum.md`・`no-unseen-elements.md`・`terms.md`・`tags.md`・`design-notes.md`・`review-checklist.md`。C の章のレッスンでは `c-lessons.md`、Rust のレッスンでは `practice.md`。動画を作るレッスンでは `video.md`・`phrases.md` と `content/phrases.md`。演習を作るレッスンでは `exercise.md` と `documents/spec/curriculum/exercise-constraints.md`。
+- 内容のルール: `documents/spec/content-guidelines/` の `target-learner.md`・`curriculum.md`・`no-unseen-elements.md`・`terms.md`・`tags.md`・`design-notes.md`・`cautions.md`・`review-checklist.md`。C の章のレッスンでは `c-lessons.md`、Rust のレッスンでは `practice.md`。動画を作るレッスンでは `video.md`・`phrases.md` と `content/phrases.md`。演習を作るレッスンでは `exercise.md` と `documents/spec/curriculum/exercise-constraints.md`。
 - 形式: `documents/spec/content-format/lesson-json.md`。動画を作るレッスンでは `documents/spec/content-format/video/` の `script-json.md`・`code-display.md`・`scenes.md`・`timeline-and-cues.md`。演習を作るレッスンでは `documents/spec/content-format/exercise.md`。
 - 画面の量と動き（動画を作るレッスン）: `design-system/progrust-video/README.md` の「動画の原則」。
 - 章とレッスンの一覧: `documents/spec/curriculum/chapters/` の、このレッスンの章のファイル。

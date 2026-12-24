@@ -23,7 +23,7 @@
 - 計画 `src-tauri/target/lesson-plan/{ID}/plan.md`（特に「演習」「取り決め」）、`content/lessons/{ID}/design.md`（特に「演習との関係」）、`lesson.json`、計画が挙げた `code/exercise/` の初期コードと模範解答の案。
 - `npm run content:context -- --lesson {ID}` の出力（最初に実行する）。章末復習レッスンでは、前提の「章末復習の対象」と、その章のレッスンの設計メモ・台本・演習。
 - 演習のルール（アプリの問題生成と同じ文書）: `documents/spec/content-guidelines/exercise.md`、`documents/spec/curriculum/exercise-constraints.md`。Rust のレッスンでは `documents/spec/content-guidelines/practice.md`、C の章のレッスンでは `documents/spec/content-guidelines/c-lessons.md`。
-- そのほかの内容のルール: `documents/spec/content-guidelines/` の `target-learner.md`・`no-unseen-elements.md`・`terms.md`。
+- そのほかの内容のルール: `documents/spec/content-guidelines/` の `target-learner.md`・`no-unseen-elements.md`・`terms.md`・`cautions.md`。
 - 形式: `documents/spec/content-format/exercise.md`、`documents/spec/content-format/lesson-json.md`。要素は `content/elements.json`。
 - 道具: `documents/spec/content-guidelines/run-tool.md`、`documents/spec/content-guidelines/check-tool.md`。
 

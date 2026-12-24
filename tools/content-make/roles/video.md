@@ -25,7 +25,7 @@
 - 計画 `src-tauri/target/lesson-plan/{ID}/plan.md`（「演習」は読まなくてよい）、台本 `content/lessons/{ID}/video/script.json`、`content/lessons/{ID}/design.md`。
 - `npm run content:context -- --lesson {ID}` の出力。同じ章の前のレッスンの台本（`video/script.json`）があれば、言い回しと画面の量をそろえるために見る。
 - 最初に、Skill ツールで `remotion-best-practices` を読む。その中の個別の文書は、使う機能のものだけを読む。
-- 内容のルール: `documents/spec/content-guidelines/` の `video.md`（全部）・`readings.md`・`terms.md`・`phrases.md`・`no-unseen-elements.md`。C の章のレッスンでは `c-lessons.md` の「動画」と「Rust に触れるとき」、Rust のレッスンでは `practice.md`。
+- 内容のルール: `documents/spec/content-guidelines/` の `video.md`（全部）・`readings.md`・`terms.md`・`phrases.md`・`no-unseen-elements.md`・`cautions.md`。C の章のレッスンでは `c-lessons.md` の「動画」と「Rust に触れるとき」、Rust のレッスンでは `practice.md`。
 - 形式: `documents/spec/content-format/video/` のすべて。
 - 見た目と動き: `design-system/progrust-video/README.md`（全部）と、使う部品の `design-system/progrust-video/components/` の README（使わない部品の README は読まない）。同じ章の前のレッスンの見た目の部品とシーン（`content/lessons/{前の ID}/video/`）があれば、書き方の手本にする。
 - 道具: `documents/spec/content-guidelines/` の `run-tool.md`・`stills-tool.md`・`check-tool.md`。
