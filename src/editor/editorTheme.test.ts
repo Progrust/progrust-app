@@ -7,6 +7,7 @@ import {
   readThemeValues,
   THEME_VARIABLES,
   toHexColor,
+  translucentOver,
   type ThemeValues,
 } from "./editorTheme";
 
@@ -83,6 +84,34 @@ describe("readThemeValues", () => {
   });
 });
 
+describe("translucentOver", () => {
+  it("地より暗い色は暗い半透明の色に、明るい色は明るい半透明の色にする", () => {
+    expect(translucentOver("#808080", "#FFFFFF")).toBe("#0000007F");
+    expect(translucentOver("#808080", "#000000")).toBe("#FFFFFF80");
+  });
+
+  it("地と同じ色は、完全に透明にする", () => {
+    expect(translucentOver("#13161D", "#13161D")).toBe("#13161D00");
+  });
+});
+
+// "#RRGGBB" か "#RRGGBBAA" の成分（0〜255）。
+function rgb(hex: string): number[] {
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+}
+
+// 半透明の色を、不透明な色の上に塗った色。
+function paint(color: string, under: string): number[] {
+  const alpha = Number.parseInt(color.slice(7, 9), 16) / 255;
+  const base = rgb(under);
+  return rgb(color).map((c, i) => base[i] + (c - base[i]) * alpha);
+}
+
+// 2 つの色の、いちばん離れた成分の差。
+function distance(a: readonly number[], b: readonly number[]): number {
+  return Math.max(...a.map((c, i) => Math.abs(c - b[i])));
+}
+
 describe("buildEditorTheme", () => {
   it("ライトはデザインシステムのライトの値から、Monaco のライトのテーマを土台に作る", () => {
     const theme = buildEditorTheme("light", tokenValues("light"));
@@ -126,6 +155,36 @@ describe("buildEditorTheme", () => {
       }
       for (const rule of theme.rules) {
         expect(rule.foreground).toMatch(/^[0-9A-F]{6}$/);
+      }
+    }
+  });
+
+  // 語の一部だけを選択すると、語全体に付く塗りが、選択した範囲の上に重なる。
+  it("選択した範囲に重ねて塗る色は半透明で、地の上では CSS 変数の値と同じに見え、選択の色は残る", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const values = tokenValues(mode);
+      const { colors } = buildEditorTheme(mode, values);
+      for (const [key, name] of [
+        ["editor.selectionHighlightBackground", "--field"],
+        ["editor.wordHighlightBackground", "--field"],
+        ["editor.wordHighlightStrongBackground", "--field"],
+        ["editor.wordHighlightTextBackground", "--field"],
+        ["editor.findMatchHighlightBackground", "--mark"],
+      ] as const) {
+        const label = `${mode} ${key}`;
+        expect(colors[key], label).toMatch(/^#[0-9A-F]{8}$/);
+        expect(
+          distance(paint(colors[key], values["--bg"]), rgb(values[name])),
+          label,
+        ).toBeLessThanOrEqual(1);
+        // 選択していないところとの差が、はっきり残る。
+        expect(
+          distance(
+            paint(colors[key], values["--code-selection"]),
+            rgb(values[name]),
+          ),
+          label,
+        ).toBeGreaterThan(40);
       }
     }
   });

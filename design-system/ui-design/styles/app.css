@@ -62,6 +62,10 @@
 .pgx-home-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-10); }
 .pgx-home-row > :first-child { grid-column: span 3; }
 .pgx-home-row > :last-child { grid-column: span 2; }
+/* 上の段。高さは 200px で、次のレッスンの欄がそれより高いときだけ伸びる。総評は、長い分を中でスクロールする */
+.pgx-home-top { grid-auto-rows: minmax(200px, auto); }
+.pgx-summary { contain: size; }
+.pgx-summary-body { flex: 1; min-height: 0; overflow-y: auto; margin-right: calc(-1 * var(--space-14)); padding-right: var(--space-14); }
 .pgx-home-row--fill { flex: 1; min-height: 0; }
 .pgx-panel-head { display: flex; align-items: baseline; gap: var(--space-10); }
 .pgx-panel-head h2 { font-size: 14px; font-weight: 800; line-height: 1.5; }

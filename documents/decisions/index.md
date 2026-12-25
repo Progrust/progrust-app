@@ -264,6 +264,7 @@
 * [ADR 0307](0307-analysis-job-rerun-skips-saved-analysis.md) - 分析ジョブの再実行で、分析ファイルの last_job_id が実行中のジョブの job_id と同じなら claude -p を呼ばず analysis/ も変えずに成功として終え、保存するときに last_job_id を書く
 * [ADR 0308](0308-rebuild-chunk-previous-level-and-rerun-skip.md) - 分析の再構築で、まとまりごとの集計結果の previous_level を作業用の分析ファイルの level にし、保存した後に止まった rebuild ジョブの再実行では、analysis.md の last_job_id が同じなら claude -p を呼ばず analysis/ も変えずに成功として終える
 * [ADR 0374](0374-record-and-analyze-c-lessons-without-elements.md) - C のレッスンも学習記録と分析の対象にし、要素は持たせずに躓きを学習記録の本文に書く。対象にする前に終えた C の試行セッションの記録ジョブは、起動のときに 1 度だけ補う。演習問題生成の対象にはしない
+* [ADR 0383](0383-keep-analysis-summary-short.md) - 分析ファイルの総評を、2〜3 文（120 字以内）の 1 段落にし、更新のたびに書き足さずに書き直させる
 
 # 演習問題生成
 
@@ -347,6 +348,7 @@
 * [ADR 0376](0376-clear-console-on-run-and-test.md) - 演習画面のコンソールは、「実行」「テスト」を押すたびにそれまでの出力を消し、提出では消さずに続けて表示する
 * [ADR 0378](0378-blue-selection-color-in-editor.md) - エディタで選択した範囲の色を、灰色から、カーソルのある行の塗りと見分けられる青にし、そのためのトークンをデザインシステムに足す
 * [ADR 0379](0379-show-submitted-code-in-one-editor.md) - 正解のモーダルの「提出したコード」と「前回の正解コードを見る」を、領域いっぱいの読み取り専用のエディタ 1 つで表示し、スクロールをエディタの中だけにして、横のスクロールバーをいつも見せる
+* [ADR 0382](0382-fix-summary-panel-height.md) - トップページの総評の欄の高さを、文章の長さによらず固定し、長い分は欄の中でスクロールする
 
 # 非機能要件
 
