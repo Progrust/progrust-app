@@ -1,0 +1,21 @@
+{
+  "id": "c03-03",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "解放後の使用",
+  "summary": "free した領域を使うと何が起きるかと、ポインタに NULL を入れる習慣とその限界を学ぶ",
+  "tags": ["ダングリングポインタ", "free", "NULL", "メモリの解放", "use after free", "dangling pointer"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

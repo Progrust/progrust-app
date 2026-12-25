@@ -223,5 +223,9 @@
   "guest": "ゲスト",
   "staff": "スタッフ",
   "SIGABRT": "シグアボート",
-  "stack-buffer-overflow": "スタックバッファオーバーフロー"
+  "stack-buffer-overflow": "スタックバッファオーバーフロー",
+  "heap-use-after-free": "ヒープユーズアフターフリー",
+  "WRITE": "ライト",
+  "spring": "スプリング",
+  "summer": "サマー"
 }
