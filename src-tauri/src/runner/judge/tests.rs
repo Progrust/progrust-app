@@ -1,7 +1,9 @@
 //! `stdout` 方式の判定の部品のテスト。結果の決め方と正規化は作った値で、判定の全体は実物の `cargo`（このテストを
 //! 動かしている cargo）でビルドしたプログラムで確かめる。
 
-use std::{collections::BTreeMap, time::Instant};
+use std::{
+    collections::BTreeMap, fs, os::unix::fs::PermissionsExt, process::Command, time::Instant,
+};
 
 use super::*;
 use crate::runner::{
@@ -486,4 +488,113 @@ fn a_missing_executable_is_an_error() {
     let mut progress = Vec::new();
     assert!(judge_stdout(&spec, &Stopper::new(), |step| progress.push(step)).is_err());
     assert!(progress.is_empty());
+}
+
+// ---- 最初の起動のやり直し（submit.md「stdout 方式」。ADR 0391） ----
+
+/// ビルドした実行ファイルの代わりで、起動のやり直しを確かめるもの。起動するたびに、標準入力の内容を `runs.txt` に
+/// 足す。標準入力の内容で動きを変える。
+///
+/// - `slow`: 1 回目の起動だけ、止まらなくなる。2 回目からは入力を書く。
+/// - `hang`: 標準エラー出力に何回目の起動かを書いて、止まらなくなる。
+/// - `wrong`: 違う出力を書く。
+/// - そのほか: 入力を書く。
+const FAKE_PROGRAM: &str = r#"#!/bin/sh
+input=$(cat)
+echo "$input" >> runs.txt
+case "$input" in
+  slow)
+    if [ ! -e slow-started ]; then
+      : > slow-started
+      echo 途中の出力
+      exec sleep 60
+    fi
+    echo "$input" ;;
+  hang)
+    echo "run-$(grep -c . runs.txt)" >&2
+    exec sleep 60 ;;
+  wrong) echo different ;;
+  *) echo "$input" ;;
+esac
+"#;
+
+/// やり直しを確かめるときの、1 テストケースの実行時間の制限。止まらない起動のほかは、`/bin/sh` のスクリプトがすぐに
+/// 終わるので、負荷があっても間に合う長さにする。
+const RETRY_CASE_TIME: Duration = Duration::from_secs(3);
+
+/// [`FAKE_PROGRAM`] で判定する。判定結果、進み具合、起動ごとの標準入力の内容を返す。
+fn judge_fake(cases: Vec<StdoutCase>) -> (JudgeResult, Vec<JudgeProgress>, String) {
+    let temp = tempfile::tempdir().unwrap();
+    // 書くために開いたファイルをこのプロセスから実行すると、ETXTBSY で失敗することがある。書くのは別のプロセス（cp）に
+    // 任せる。
+    let draft = temp.path().join("draft.txt");
+    fs::write(&draft, FAKE_PROGRAM).unwrap();
+    let executable = temp.path().join("program");
+    let copied = Command::new("cp")
+        .arg(&draft)
+        .arg(&executable)
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+    let spec = StdoutJudgeSpec {
+        executable,
+        project_dir: temp.path().to_path_buf(),
+        envs: Vec::new(),
+        cases,
+        limits: CaseLimits {
+            time: RETRY_CASE_TIME,
+            ..CaseLimits::default()
+        },
+    };
+    let mut progress = Vec::new();
+    let result = judge_stdout(&spec, &Stopper::new(), |step| progress.push(step)).unwrap();
+    let runs = fs::read_to_string(temp.path().join("runs.txt")).unwrap();
+    (result, progress, runs)
+}
+
+#[test]
+fn the_first_launch_is_retried_once_after_a_timeout() {
+    let (result, progress, runs) = judge_fake(vec![case("1", "slow", "slow\n")]);
+    // 1 回目の起動が書いた「途中の出力」は、やり直した起動の出力に混ざらない。
+    assert_eq!(statuses(&result), [("1", CaseStatus::Pass)], "{result:?}");
+    assert_eq!(result.status, JudgeStatus::Passed);
+    assert_eq!(runs, "slow\nslow\n");
+    // やり直しは、進み具合の数に入れない。
+    assert_eq!(
+        progress,
+        [JudgeProgress {
+            completed: 1,
+            total: 1
+        }]
+    );
+}
+
+#[test]
+fn a_first_launch_that_times_out_twice_is_a_timeout_with_the_retried_stderr() {
+    let (result, _, runs) = judge_fake(vec![case("1", "hang", "x\n")]);
+    assert_eq!(statuses(&result), [("1", CaseStatus::Timeout)]);
+    assert_eq!(result.cases[0].detail, stderr_detail("run-2\n"));
+    assert_eq!(runs, "hang\nhang\n");
+}
+
+#[test]
+fn later_launches_and_other_results_are_not_retried() {
+    let (result, _, runs) = judge_fake(vec![
+        // 最初の起動でも、時間切れでなければやり直さない。
+        case("1", "wrong", "x\n"),
+        // 最初の起動ではないので、時間切れでもやり直さない。
+        case("2", "slow", "slow\n"),
+        case("3", "ok", "ok\n"),
+    ]);
+    assert_eq!(
+        statuses(&result),
+        [
+            ("1", CaseStatus::Fail),
+            ("2", CaseStatus::Timeout),
+            ("3", CaseStatus::Pass),
+        ],
+        "{result:?}"
+    );
+    assert_eq!(runs, "wrong\nslow\nok\n");
 }

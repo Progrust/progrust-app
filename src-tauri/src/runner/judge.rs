@@ -5,6 +5,9 @@
 //!   子プロセスの部品（[`super::process`]）で起動し、テストケースの結果を決めて、判定結果（[`JudgeResult`]）を返す。
 //!   テストケースは `cases.json` の順に 1 件ずつ実行し、1 件終わるたびに進み具合（[`JudgeProgress`]）を知らせる。
 //!   1 件失敗しても、残りをすべて実行する。
+//! - 最初のテストケースの起動が、1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
+//!   （[`collect_retrying_first_launch`]。ADR 0391）。macOS がビルドしたばかりの実行ファイルの最初の起動を待たせて、
+//!   正しいコードが時間切れになるのを防ぐ。C の演習の判定も、同じ関数でやり直す（ADR 0289）。
 //! - 出力の比較の前に、標準出力と期待値の両方を [`normalize`] で正規化する。
 //! - 判定結果（[`JudgeResult`]）は、spec/exercise-runner/submit.md「判定結果」の形（`detail` は ADR 0216）で JSON にできる。
 //!   `test` 方式の判定（[`super::judge_test`]）と C の演習の判定（[`super::c_judge`]）も、同じ判定結果と進み具合を
@@ -17,8 +20,8 @@ use std::{ffi::OsString, io, path::PathBuf, time::Duration};
 use serde::{Deserialize, Serialize};
 
 use super::process::{
-    CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode, Stopper, Termination,
-    TimeoutOutput,
+    CollectStdout, Collected, CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode,
+    Stopper, Termination, TimeoutOutput,
 };
 use super::sanitizer_report::MemoryError;
 
@@ -209,9 +212,16 @@ where
 {
     let total = spec.cases.len();
     let mut results = Vec::with_capacity(total);
-    for case in &spec.cases {
-        let collected = stop.collect_output(case_process(spec, case))?;
-        let Some(result) = case_result(case, &collected) else {
+    for (index, case) in spec.cases.iter().enumerate() {
+        // 最初のテストケースの起動は、ビルドしたばかりの実行ファイルの最初の起動である。
+        let collected = collect_retrying_first_launch(
+            stop,
+            index == 0,
+            CollectStdout::Keep,
+            || case_process(spec, case),
+            || Ok(()),
+        )?;
+        let Some(result) = case_result(case, &collected.output) else {
             return Ok(JudgeResult::stopped());
         };
         results.push(result);
@@ -221,6 +231,30 @@ where
         });
     }
     Ok(JudgeResult::from_cases(results))
+}
+
+/// `process` のプロセスを起動して、終わるまで待つ。`first_launch` が真（ビルドしたばかりの実行ファイルの最初の
+/// 起動）で、1 テストケースの実行時間の制限で止めたときは、`clear` で前の起動が残したものを消してから、1 回だけ
+/// 起動し直し、その結果を返す（spec/exercise-runner/submit.md「stdout 方式」、c-submit.md「手順」の、5 の後の項目。
+/// ADR 0289、ADR 0391）。
+///
+/// macOS は、ビルドしたばかりの実行ファイルを最初に起動するとき、動き出す前に検査して待たせる。止めても待ちは裏で
+/// 進むので、起動し直すと、待ちの残りだけを待つ（documents/verification/issue-352-relaunch-after-first-launch-wait.md）。
+/// 検査をする macOS のプロセスが途中で落ちて、待ちが終わらなくなったときも、起動し直すと検査が始め直される。
+pub(super) fn collect_retrying_first_launch(
+    stop: &Stopper,
+    first_launch: bool,
+    stdout: CollectStdout,
+    process: impl Fn() -> ProcessSpec,
+    clear: impl FnOnce() -> io::Result<()>,
+) -> io::Result<Collected> {
+    let collected = stop.collect(process(), stdout)?;
+    if !first_launch || collected.output.termination != Termination::TimedOut {
+        return Ok(collected);
+    }
+    clear()?;
+    // 止める指示が先に来ていたときは、起動せずに止めた結果が返る。
+    stop.collect(process(), stdout)
 }
 
 /// テストケース 1 件を動かすプロセス。
