@@ -133,7 +133,7 @@
 * [ADR 0344](0344-keep-lesson-design-notes.md) - レッスンごとに、台本や動画のコード・JSON に入らない意図を短い設計メモ（`content/lessons/{lesson_id}/design.md`）に残してレッスンの完成後も保ち、動画の計画（プラン）は全部は残さない
 * [ADR 0347](0347-how-to-choose-lesson-search-tags.md) - レッスンの検索ワード（`tags`）には、主に扱う語・コードに出る名前・英語の呼び名・初めて説明するエラーのコードを、3〜8 語を目安に大事な順に書き、タイトルにある語・多くのレッスンに当てはまる語・予告するだけの語・1 文字の記号・表記の違いだけの語を書かない
 * [ADR 0348](0348-use-actual-program-output-in-rust-videos.md) - Rust のレッスンの動画に載せるプログラムの実行結果も、コンパイラの出力と同じく、実際に実行して得た出力を使い、行を省くことだけを認める
-* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする（ADR 0359 でシーンの最後の文の終わりとして撮るフレームを変えた）
+* [ADR 0352](0352-save-video-stills-with-separate-command.md) - 教材の動画の静止画を、教材チェックツールに入れず、描画の仕組みを使い回す別のコマンド `npm run content:stills` で保存し、各文の終わり（次の文の開始の 1 つ前）をライトで、各シーンの最後をダークでも撮り、時間を使わずに状態の番号から画面を返す見た目の部品（`video/parts/`）を状態ごとに撮れるようにする（ADR 0359 でシーンの最後の文の終わりとして撮るフレームを、ADR 0385 で描画に使うブラウザを変えた）
 * [ADR 0353](0353-run-content-code-with-app-runner.md) - 教材の動画に載せるコンパイラの出力・実行結果・メモリの検査の報告を、想像で書かず、アプリの実行・提出と同じバックエンドの部品でビルド・実行して得る別のコマンド `npm run content:run`（feature `content-check` のときだけビルドするプログラム `progrust-run`）で得られるようにし、作業領域を `src-tauri/target/content-run/` に分ける（ADR 0372 で起動のしかたを変えた）
 * [ADR 0354](0354-print-lesson-context-with-separate-command.md) - 教材を作る AI のために、作るレッスンの前提（学習順での位置、使ってよい範囲、後で学ぶこと、前のレッスンの設計メモ、ディレクトリの状態）を、文書から手で組み立てさせず、教材チェックツールに入れない別のコマンド `npm run content:context` で Markdown にして出す
 * [ADR 0355](0355-create-lesson-scaffold-with-separate-command.md) - レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から機械的に決まる欄だけを書いて作る別のコマンド `npm run content:new` を用意し、人や AI が決める欄には仮の値を入れず、ディレクトリがすでにあれば上書きせずにエラーにする
@@ -143,6 +143,7 @@
 * [ADR 0371](0371-read-kata-alone-and-gata-in-type-names.md) - ナレーションの「型」を、単体では「かた」、「整数型」「int 型」のように型の名前や種類の後ろに付くときは「がた」と読み、「型」と、行番号の 9 と、小数の 7 を、漢字でなくかなで `say` に書く
 * [ADR 0372](0372-run-private-copy-of-cargo-built-tools.md) - 教材チェックツールの判定のプログラム `progrust-judge` と、教材のコードを動かすプログラム `progrust-run` を、`cargo run` でなく、`cargo build` でビルドした実行ファイルを自分だけの一時ディレクトリに写して起動し、並べて動かしたときに macOS に SIGKILL で止められないようにする
 * [ADR 0384](0384-skip-unchanged-lessons-in-content-check.md) - 教材チェックツールの判定と描画を、バンドラーが記録した読んだファイルなど、結果を決めるものが前に通ったときから何も変わっていないレッスンでは省き、いまの教材の検査を時間の上限のある自動テストから `npm run check` の 1 つの手順に移し、描画を並べて行う
+* [ADR 0385](0385-take-video-stills-with-webkit.md) - 教材の動画の静止画を、画面なしの Chrome ではなく、アプリと同じ macOS の WebKit（`WKWebView`）で、アプリと同じ書体と Vite のまとめ方を使って撮り、教材チェックツールの「描画」は Chrome のままにする
 
 # コード実行・判定
 

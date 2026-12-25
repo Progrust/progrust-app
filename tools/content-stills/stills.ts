@@ -1,10 +1,10 @@
 // 教材の動画の静止画を保存するツール（documents/spec/content-guidelines/stills-tool.md）の本体。
-// 教材チェックツールの描画（tools/content-check/render.ts）と同じ仕組み（入口のバンドル・画面なしの Chrome）で、
-// レッスンの動画のシーンか、見た目の部品を描画し、PNG で保存する。音声は鳴らさない。
+// レッスンの動画のシーンか、見た目の部品を 1 フレームずつ表示するページをまとめ（bundle.ts）、
+// アプリと同じ macOS の WebKit で開いて（capture.ts）、PNG で保存する。音声は鳴らさない。
 //
 // - レッスンの全シーン: 各文の終わりをライトで、各シーンの最後をダークでも撮る（plan.ts の lessonShots）。
 // - --at: 合図 at と同じ位置を 1 枚撮る（plan.ts の atShots）。
-// - --part: 見た目の部品を、状態の番号ごとに撮る（plan.ts の partShots、part-entry.tsx）。
+// - --part: 見た目の部品を、状態の番号ごとに撮る（plan.ts の partShots、part-page.tsx）。
 //
 // 描画のエラー（例外と、ブラウザの console のエラー）は報告する。撮れたものは保存する。
 import {
@@ -15,9 +15,7 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { HeadlessBrowser } from "@remotion/renderer";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type {
   Chapter,
   LessonDefinition,
@@ -36,21 +34,15 @@ import {
   readLessonJson,
   type LessonEntry,
 } from "../content-check/lesson-files.ts";
-import {
-  LESSON_MODULE,
-  readChapters,
-  type RenderProps,
-} from "../content-check/render.ts";
-import {
-  bundleLesson,
-  firstLine,
-  openRenderBrowser,
-} from "../content-check/render-setup.ts";
+import { LESSON_MODULE, readChapters } from "../content-check/render.ts";
+import { firstLine } from "../content-check/render-setup.ts";
 import {
   isRecord,
   readJsonFile,
   videoPath,
 } from "../content-check/video-files.ts";
+import { bundlePage, servePage, type PageName } from "./bundle.ts";
+import { openCapture, type Capture } from "./capture.ts";
 import {
   atShots,
   lessonShots,
@@ -61,19 +53,26 @@ import {
   type Theme,
 } from "./plan.ts";
 
-const SCENE_ENTRY = fileURLToPath(
-  new URL("../content-check/render-entry.tsx", import.meta.url),
-);
-const PART_ENTRY = fileURLToPath(new URL("./part-entry.tsx", import.meta.url));
-// part-entry.tsx が読み込む、見た目の部品の名前（part-module.d.ts）。
+// part-page.tsx が読み込む、見た目の部品の名前（part-module.d.ts）。
 const PART_MODULE = "progrust-stills-part";
-// part-entry.tsx が、見た目の部品で合図を使ったときに出すエラーの文言の始まり。
+// part-page.tsx が、見た目の部品で合図を使ったときに出すエラーの文言の始まり。
 const CUES_IN_PART = "見た目の部品では合図（useCues）を使わない";
 
-// part-entry.tsx の PartProps と同じ形。
-type PartProps = {
-  state: number;
-  states: number;
+// scene-page.tsx の SceneInput と同じ形。
+type SceneInput = {
+  sceneId: string;
+  script: Script;
+  durations: Durations;
+  cueReference: CueReference;
+  lesson: LessonDefinition;
+  chapters: Chapter[];
+  theme: Theme;
+  frame: number;
+};
+
+// part-page.tsx の PartInput と同じ形。
+type PartInput = {
+  state: number | null;
   theme: Theme;
   codeBlocks: CodeBlockData[];
   lesson: LessonDefinition;
@@ -195,71 +194,55 @@ function prepareOutDir(dir: string) {
   }
 }
 
-// 1 枚を描画して保存する。描画できなかったときと、console にエラーが出たときは、エラーの文言を返す
+// ページを開いて、1 枚を保存する。描画できなかったときと、console にエラーが出たときは、エラーの文言を返す
 // （console のエラーのときも、画像は保存する）。
-async function renderOne(
-  serveUrl: string,
-  browser: HeadlessBrowser,
-  compositionId: string,
-  inputProps: Record<string, unknown>,
-  frame: number,
+async function takeOne(
+  capture: Capture,
+  url: string,
   output: string,
 ): Promise<{ saved: boolean; errors: string[] }> {
-  const { renderStill, selectComposition } = await import("@remotion/renderer");
-  const logs: { type: string; text: string }[] = [];
-  try {
-    const composition = await selectComposition({
-      serveUrl,
-      id: compositionId,
-      inputProps,
-      puppeteerInstance: browser,
-      logLevel: "error",
-    });
-    await renderStill({
-      composition,
-      serveUrl,
-      frame,
-      output,
-      imageFormat: "png",
-      inputProps,
-      puppeteerInstance: browser,
-      logLevel: "error",
-      onBrowserLog: (log) => logs.push({ type: log.type, text: log.text }),
-    });
-  } catch (e) {
-    return { saved: false, errors: [`描画に失敗した: ${errorText(e)}`] };
+  const { saved, page, error } = await capture.take(url, output);
+  const failure = page === null ? error : page.failure;
+  if (failure !== null) {
+    return { saved, errors: [`描画に失敗した: ${errorText(failure)}`] };
   }
   return {
-    saved: true,
-    errors: logs
-      .filter((log) => log.type === "error")
-      .map((log) => `ブラウザの console のエラー: ${errorText(log.text)}`),
+    saved,
+    errors: (page?.consoleErrors ?? []).map(
+      (text) => `ブラウザの console のエラー: ${errorText(text)}`,
+    ),
   };
 }
 
-async function withBundle<T>(
+// ページをまとめて配り、use に、撮るものの指定からページの URL を作る関数を渡す。
+async function withPage<T>(
   input: LessonInput,
-  entryPoint: string,
-  alias: { [name: string]: string },
-  use: (serveUrl: string) => Promise<T>,
+  page: PageName,
+  aliases: { [name: string]: string },
+  use: (url: (input: unknown) => string) => Promise<T>,
 ): Promise<T> {
-  const work = mkdtempSync(join(tmpdir(), "progrust-content-stills-"));
+  const work = realpathSync(
+    mkdtempSync(join(tmpdir(), "progrust-content-stills-")),
+  );
   try {
-    let serveUrl: string;
     try {
-      serveUrl = await bundleLesson({
-        entryPoint,
-        videoDir: realpathSync(videoPath(input.entry, "")),
-        lessonId: input.entry.id,
-        aliases: alias,
-        workDir: work,
+      await bundlePage({
+        page,
+        lessonsDir: dirname(realpathSync(input.entry.dir)),
+        aliases,
+        outDir: work,
       });
     } catch (e) {
       throw new InputError(
         `レッスン ${input.entry.id} の動画のコードをバンドルできない: ${firstLine(e)}`,
       );
     }
-    return await use(serveUrl);
+    const server = await servePage(page, work);
+    try {
+      return await use(server.url);
+    } finally {
+      server.close();
+    }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -315,36 +298,38 @@ function prepareJob(args: StillsArgs, input: LessonInput): Job {
 // シーンを撮る（レッスンの全シーンか、--at の 1 枚）。
 async function takeSceneStills(
   job: Extract<Job, { kind: "scene" }>,
-  browser: HeadlessBrowser,
+  capture: Capture,
   result: StillsResult,
 ) {
   const { input, durations, cueReference, shots } = job;
   prepareOutDir(input.outDir);
   const videoDir = realpathSync(videoPath(input.entry, ""));
-  await withBundle(
+  await withPage(
     input,
-    SCENE_ENTRY,
+    "scene",
     { [LESSON_MODULE]: join(videoDir, "index.tsx") },
-    async (serveUrl) => {
-      for (const shot of shots) {
-        const inputProps: RenderProps = {
-          sceneId: shot.sceneId,
-          script: input.script,
-          durations,
-          cueReference,
-          lesson: input.lesson,
-          chapters: input.chapters,
-          theme: shot.theme,
-        };
-        const output = join(input.outDir, shot.file);
-        const { saved, errors } = await renderOne(
-          serveUrl,
-          browser,
-          "Scene",
-          inputProps,
-          shot.frame,
-          output,
-        );
+    async (url) => {
+      const taken = await Promise.all(
+        shots.map(async (shot) => {
+          const sceneInput: SceneInput = {
+            sceneId: shot.sceneId,
+            script: input.script,
+            durations,
+            cueReference,
+            lesson: input.lesson,
+            chapters: input.chapters,
+            theme: shot.theme,
+            frame: shot.frame,
+          };
+          const output = join(input.outDir, shot.file);
+          return {
+            shot,
+            output,
+            ...(await takeOne(capture, url(sceneInput), output)),
+          };
+        }),
+      );
+      for (const { shot, output, saved, errors } of taken) {
         if (saved) result.files.push(output);
         for (const message of errors) {
           result.errors.push(
@@ -360,65 +345,58 @@ async function takeSceneStills(
 async function takePartStills(
   args: StillsArgs,
   job: Extract<Job, { kind: "part" }>,
-  browser: HeadlessBrowser,
+  capture: Capture,
   result: StillsResult,
 ) {
   const { input, path, relPath } = job;
   const { entry } = input;
   const name = partName(path);
   const requested = args.mode.kind === "part" ? args.mode.state : undefined;
-  const baseProps: PartProps = {
-    state: 1,
-    states: 0,
-    theme: "light",
+  const partInput = (state: number | null, theme: Theme): PartInput => ({
+    state,
+    theme,
     codeBlocks: input.script.code_blocks ?? [],
     lesson: input.lesson,
     chapters: input.chapters,
-  };
+  });
   prepareOutDir(input.outDir);
-  await withBundle(
+  await withPage(
     input,
-    PART_ENTRY,
+    "part",
     { [PART_MODULE]: realpathSync(path) },
-    async (serveUrl) => {
-      // 状態の数を、部品の states から読む（part-entry.tsx の calculateMetadata）。
-      const { selectComposition } = await import("@remotion/renderer");
-      let states: number;
-      try {
-        const composition = await selectComposition({
-          serveUrl,
-          id: "Part",
-          inputProps: baseProps,
-          puppeteerInstance: browser,
-          logLevel: "error",
-        });
-        states = Number(composition.props.states);
-      } catch (e) {
+    async (url) => {
+      // 状態の数を、部品の states から読む。
+      const { page, error } = await capture.take(
+        url(partInput(null, "light")),
+        null,
+      );
+      const failure = page === null ? error : page.failure;
+      if (failure !== null) {
         throw new InputError(
-          `レッスン ${entry.id} の ${relPath} を描画できない: ${errorText(e)}`,
+          `レッスン ${entry.id} の ${relPath} を描画できない: ${errorText(failure)}`,
         );
       }
       let shots;
       try {
-        shots = partShots(name, states, requested, args.themes);
+        shots = partShots(name, Number(page?.value), requested, args.themes);
       } catch (e) {
         throw new InputError(`レッスン ${entry.id}: ${firstLine(e)}`);
       }
-      for (const shot of shots) {
-        const inputProps: PartProps = {
-          ...baseProps,
-          state: shot.state,
-          theme: shot.theme,
-        };
-        const output = join(input.outDir, shot.file);
-        const { saved, errors } = await renderOne(
-          serveUrl,
-          browser,
-          "Part",
-          inputProps,
-          0,
-          output,
-        );
+      const taken = await Promise.all(
+        shots.map(async (shot) => {
+          const output = join(input.outDir, shot.file);
+          return {
+            shot,
+            output,
+            ...(await takeOne(
+              capture,
+              url(partInput(shot.state, shot.theme)),
+              output,
+            )),
+          };
+        }),
+      );
+      for (const { shot, output, saved, errors } of taken) {
         if (saved) result.files.push(output);
         for (const message of errors) {
           const hint = message.includes(CUES_IN_PART)
@@ -447,13 +425,12 @@ export async function takeStills(args: StillsArgs): Promise<StillsResult> {
   }
   if (jobs.length === 0) return result;
 
-  let browser: HeadlessBrowser;
+  let capture: Capture;
   try {
-    // 画面なしの Chrome（Chrome Headless Shell）が無ければ、ダウンロードする。
-    browser = await openRenderBrowser();
+    capture = await openCapture();
   } catch (e) {
     result.errors.push(
-      `画面なしの Chrome を用意できないので、描画できない: ${firstLine(e)}`,
+      `WebKit で撮る準備ができないので、描画できない: ${firstLine(e)}`,
     );
     return result;
   }
@@ -461,9 +438,9 @@ export async function takeStills(args: StillsArgs): Promise<StillsResult> {
     for (const job of jobs) {
       try {
         if (job.kind === "part") {
-          await takePartStills(args, job, browser, result);
+          await takePartStills(args, job, capture, result);
         } else {
-          await takeSceneStills(job, browser, result);
+          await takeSceneStills(job, capture, result);
         }
       } catch (e) {
         if (!(e instanceof InputError)) throw e;
@@ -471,7 +448,7 @@ export async function takeStills(args: StillsArgs): Promise<StillsResult> {
       }
     }
   } finally {
-    await browser.close({ silent: true });
+    await capture.close();
   }
   return result;
 }

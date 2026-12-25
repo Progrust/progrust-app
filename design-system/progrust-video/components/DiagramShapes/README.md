@@ -4,7 +4,7 @@
 
 - **svg**: `<svg viewBox="0 0 W H" width="W" height="H" role="img" aria-label="図の要点">`。W は内容の幅まで（1 倍で 1136。寄せたときは README「1 画面に載せる量」）。`role`・`aria-label` を付けることは仕様の `content-format/video/scenes.md` に従う。
 - 下の例は SVG の属性名で書いている。TSX では `className`・`strokeWidth`・`strokeDasharray`・`textAnchor`・`dominantBaseline`・`fontSize`・`fontWeight` と書く。
-- **文字**: `text` の既定は 20px・太さ 700（`video-fig-label`）。補足は `font-size="18" font-weight="500"`（`video-fig-note`）。18 未満にしない。18px の補足は、1.12 倍以上に寄せた画面で読ませる（README「文字の最小サイズ」）。変数名・型名・値は `class="code"`。中央に置くときは `text-anchor="middle" dominant-baseline="central"`。`text` の中に `tspan` を入れるときは、`tspan` にも同じ `dominant-baseline="central"` を書く。アプリの表示エンジン（WebKit）は `text` の指定を `tspan` に引き継がず、`tspan` の文字だけが上にずれるためである（Chrome で描く静止画では、ずれない）。
+- **文字**: `text` の既定は 20px・太さ 700（`video-fig-label`）。補足は `font-size="18" font-weight="500"`（`video-fig-note`）。18 未満にしない。18px の補足は、1.12 倍以上に寄せた画面で読ませる（README「文字の最小サイズ」）。変数名・型名・値は `class="code"`。中央に置くときは `text-anchor="middle" dominant-baseline="central"`。`text` の中に `tspan` を入れるときは、`tspan` にも同じ `dominant-baseline="central"` を書く。アプリの表示エンジン（WebKit）は `text` の指定を `tspan` に引き継がず、`tspan` の文字だけが上にずれるためである。
 - **箱**（変数・値）: 高さ 72〜80、角丸 `rx="12"`、線 2（既定）。名前は左から 28、補足は右から 20〜24 で右寄せ。
 - **主役の箱**: `class="fill-primary" stroke="none"`、中の文字は `fill-on`。1 つの図に 1〜2 個。
 - **補助の箱・セル**: `class="fill-accent stroke-accent"`、文字は `fill-accent`。

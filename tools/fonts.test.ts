@@ -41,6 +41,11 @@ it("main.tsx が fonts.css を読み込む", () => {
   expect(main).toContain('import "./fonts/fonts.css";');
 });
 
+it("静止画を撮るページが、アプリと同じ fonts.css を読み込む", () => {
+  const page = readFileSync(here("content-stills/page.tsx"), "utf8");
+  expect(page).toContain('import "../../src/fonts/fonts.css";');
+});
+
 it.each([
   ["murecho/Murecho[wght].ttf", "150ce1d5b141bb6eace70e61ce0c3c26de3475f3"],
   ["murecho/OFL.txt", "925c52898c469117dc14c175a4a16d0de6ca88be"],
