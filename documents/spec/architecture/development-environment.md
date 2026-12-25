@@ -13,7 +13,7 @@ description: "アプリの開発に要るもの（Node.js、npm、Rust ツール
 | Node.js | 25.9 系 | フロントエンドのビルド、Node.js で動く開発用ツール |
 | npm | 11.12 系 | パッケージマネージャー（「パッケージマネージャー」） |
 | Rust ツールチェーン（rustup の stable） | 学習者の環境に必要な rustc の最低バージョン以上（[対応環境](../non-functional/environments.md)） | バックエンドのビルドとテスト |
-| Xcode Command Line Tools | 作者の Mac の macOS で入るもの | Tauri のビルド。C の演習のビルドと判定を確かめるテストと、教材チェックツールの C のレッスンの判定（`clang`。[C のツール（clang）への依存](c-toolchain.md)） |
+| Xcode Command Line Tools | 作者の Mac の macOS で入るもの | Tauri のビルド。C の演習のビルドと判定を確かめるテストと、教材チェックツールの C のレッスンの判定（`clang`。[C のツール（clang）への依存](c-toolchain.md)）。教材の動画の静止画を保存するツールの、WebKit で撮るプログラムのコンパイル（`swiftc`。[教材の動画の静止画を保存するツール](../content-guidelines/stills-tool.md)） |
 | gitleaks | 8.30.1 | 秘密の情報の検査（「秘密の情報の検査」） |
 
 - バックエンドのビルドには、学習者のプログラムのビルドに使うもの（[外部ツール（cargo・claude）への依存](external-tools.md)）と同じ Rust ツールチェーンを使う。リポジトリに、ツールチェーンの版を固定するファイル（`rust-toolchain.toml`）を置かない。`src-tauri/Cargo.toml` の `rust-version` には、学習者の環境に必要な rustc の最低バージョンを書く。
@@ -152,7 +152,7 @@ Remotion のスキル（`remotion-best-practices`）は、git に入れない（
 | `npm run content:check` | 教材チェックツール（[教材チェックツール](../content-guidelines/check-tool.md)）。`content/` のすべての教材を検査する。判定と描画は、前に通ったときから変わっていないレッスンでは省く。`npm run content:check -- --all` で、省かずにすべて検査し直す。CI では実行しない |
 | `npm run runner:lock` | 許可クレートの `Cargo.lock`（`runner/Cargo.lock`）を、`runner/allowed-crates.toml` から作り直す（[許可クレートと作業領域](../exercise-runner/crates-and-workspace.md)「許可クレート」）。クレートの索引を読むので、ネットワークが要ることがある |
 | `npm run content:voice` | 音声を作るツール（[動画の音声](../content-format/video/voice.md)）。作者の環境の VOICEPEAK と ffmpeg を使う。`--where` で、ナレーションの言葉の位置を出す |
-| `npm run content:stills` | 教材の動画の静止画を保存するツール（[教材の動画の静止画を保存するツール](../content-guidelines/stills-tool.md)）。CI では実行しない |
+| `npm run content:stills` | 教材の動画の静止画を保存するツール（[教材の動画の静止画を保存するツール](../content-guidelines/stills-tool.md)）。macOS でだけ動く。CI では実行しない |
 | `npm run content:run` | 教材のコードを、アプリの実行・提出と同じ方法でビルド・実行して出力を得るツール（[教材のコードを動かすツール](../content-guidelines/run-tool.md)）。CI では実行しない |
 | `npm run content:context` | 教材を作る AI のための、作るレッスンの前提を出すツール（[教材のレッスンの前提を出すツール](../content-guidelines/context-tool.md)）。`--lesson` でレッスンを指定する（`--next` で、まだディレクトリの無い最初のレッスンを選ぶ）。CI では実行しない |
 | `npm run content:new` | レッスンのディレクトリと `lesson.json`・`design.md` のひな形を、一覧から作るツール（[教材のレッスンのひな形を作るツール](../content-guidelines/new-lesson-tool.md)）。`--lesson` でレッスンを指定する。CI では実行しない |

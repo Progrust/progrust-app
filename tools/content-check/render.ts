@@ -74,15 +74,14 @@ export const LESSON_MODULE = "progrust-render-check-lesson";
 const TITLE_COUNT =
   /^progrust-render-check:lesson-title frame=(\d+) count=(-?\d+)$/;
 
-// render-entry.tsx の RenderProps と同じ形。theme は、静止画を保存するツール（tools/content-stills/）だけが渡す。
-export type RenderProps = {
+// scene-frame.tsx の SceneProps と同じ形。
+type RenderProps = {
   sceneId: string;
   script: Script;
   durations: Durations;
   cueReference: CueReference;
   lesson: LessonDefinition;
   chapters: Chapter[];
-  theme?: "light" | "dark";
 };
 
 interface Target {

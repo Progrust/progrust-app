@@ -20,7 +20,10 @@
     "content/lessons/*/video/**/*.tsx",
     "tools/content-check/render-entry.tsx",
     "tools/content-check/render-lesson.d.ts",
-    "tools/content-stills/part-entry.tsx",
+    "tools/content-check/scene-frame.tsx",
+    "tools/content-stills/page.tsx",
+    "tools/content-stills/part-page.tsx",
+    "tools/content-stills/scene-page.tsx",
     "tools/content-stills/part-module.d.ts"
   ]
 }

@@ -1,9 +1,10 @@
 // 教材の動画の静止画を保存するツール（documents/spec/content-guidelines/stills-tool.md）の、描画のテスト。
 // テスト用のレッスンは tools/fixtures/content-stills/content/lessons/demo/ にある。
-// 描画には画面なしの Chrome を使う。無ければ、はじめにダウンロードする（数分かかることがある）。
+// 描画には macOS の WebKit を使うので、macOS のときだけ実行する。
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -24,7 +25,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const contentDir = join(root, "tools/fixtures/content-stills/content");
 const lessonDir = join(contentDir, "lessons/demo");
 
-const RENDER_TIMEOUT = 600_000;
+const onMac = describe.skipIf(process.platform !== "darwin");
+const RENDER_TIMEOUT = 60_000;
 const dirs: string[] = [];
 
 function tempDir(): string {
@@ -71,7 +73,7 @@ function topLeftPixel(path: string): [number, number, number] {
 
 const brightness = ([r, g, b]: [number, number, number]) => r + g + b;
 
-describe("レッスンの全シーン", () => {
+onMac("レッスンの全シーン", () => {
   let out: string;
   let result: StillsResult;
 
@@ -111,13 +113,19 @@ describe("レッスンの全シーン", () => {
     );
   });
 
+  it("画面の解像度によらず、動画の基準サイズの画像にする", () => {
+    const png = readFileSync(join(out, "demo/01-title-t1-light.png"));
+    // IHDR の幅と高さ。
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 720]);
+  });
+
   it("前に撮った画像は消し、ほかのファイルは残す", () => {
     expect(existsSync(join(out, "demo/old.png"))).toBe(false);
     expect(existsSync(join(out, "demo/memo.txt"))).toBe(true);
   });
 });
 
-describe("シーンの描画のエラー", () => {
+onMac("シーンの描画のエラー", () => {
   it(
     "描画できないシーンはエラーにし、console のエラーが出た画像と、ほかのシーンの画像は保存する",
     async () => {
@@ -149,9 +157,45 @@ describe("シーンの描画のエラー", () => {
     },
     RENDER_TIMEOUT,
   );
+
+  it(
+    "動画のコードを読み込むときの例外と、バンドルできないコードも、エラーにする",
+    async () => {
+      const content = tempDir();
+      const lesson = join(content, "lessons/demo");
+      cpSync(lessonDir, lesson, { recursive: true });
+      copyFileSync(
+        join(contentDir, "chapters.json"),
+        join(content, "chapters.json"),
+      );
+      const index = join(lesson, "video/index.tsx");
+      const at: Mode = { kind: "at", sentence: "t1", seconds: 0 };
+
+      writeFileSync(
+        index,
+        'throw new Error("読み込めない"); export default {};\n',
+      );
+      expect(await take(at, { content })).toEqual({
+        files: [],
+        errors: [
+          'レッスン demo のシーン title のフレーム 27（at("t1", 0)、light）: 描画に失敗した: 読み込めない',
+        ],
+      });
+
+      writeFileSync(index, 'import "./missing";\nexport default {};\n');
+      const broken = await take(at, { content });
+      expect(broken.files).toEqual([]);
+      expect(broken.errors).toEqual([
+        expect.stringMatching(
+          /^レッスン demo の動画のコードをバンドルできない: .+/,
+        ),
+      ]);
+    },
+    RENDER_TIMEOUT,
+  );
 });
 
-describe("見た目の部品", () => {
+onMac("見た目の部品", () => {
   it(
     "すべての状態をライトで、最後の状態をダークでも保存する",
     async () => {
@@ -173,6 +217,34 @@ describe("見た目の部品", () => {
       expect(readFileSync(state1)).not.toEqual(readFileSync(state3));
       expect(brightness(topLeftPixel(state3))).toBeGreaterThan(600);
       expect(brightness(topLeftPixel(dark))).toBeLessThan(150);
+    },
+    RENDER_TIMEOUT,
+  );
+
+  it(
+    "寄せでステージの外が映るところも、テーマの背景の色になる",
+    async () => {
+      const result = await take(
+        { kind: "part", path: "video/parts/OffStage.tsx" },
+        { themes: ["light", "dark"] },
+      );
+      expect(result.errors).toEqual([]);
+      const [light, dark] = result.files.map(topLeftPixel).map(brightness);
+      expect(light).toBeGreaterThan(600);
+      expect(dark).toBeLessThan(150);
+    },
+    RENDER_TIMEOUT,
+  );
+
+  it(
+    "中身が見えるようになってから撮る",
+    async () => {
+      const result = await take({
+        kind: "part",
+        path: "video/parts/Visible.tsx",
+      });
+      expect(result.errors).toEqual([]);
+      expect(result.files).toHaveLength(2);
     },
     RENDER_TIMEOUT,
   );
@@ -275,7 +347,7 @@ describe("見た目の部品", () => {
   });
 });
 
-describe("npm run content:stills のコマンド", () => {
+onMac("npm run content:stills のコマンド", () => {
   it(
     "--at で 1 枚撮り、保存したパスを 1 行ずつ出力する",
     () => {

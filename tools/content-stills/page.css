@@ -1,0 +1,5 @@
+/* 撮るページ（page.tsx）の、動画の外の部分。 */
+body {
+  margin: 0;
+  overflow: hidden;
+}
