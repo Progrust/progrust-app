@@ -96,7 +96,11 @@ export default function CountView({
           </div>
           <div className="swap-over">
             <div className="callout tip" style={reveal(at("callout", 9))}>
-              読めなかった変数には、何も書き込まれません。先に初期化しておきます。
+              読めなかった変数には、
+              <br />
+              何も書き込まれません。
+              <br />
+              先に初期化しておきます。
             </div>
           </div>
         </div>

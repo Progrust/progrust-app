@@ -91,6 +91,8 @@
 * [ADR 0270](0270-highlight-c-code-in-editor-videos-and-chat.md) - エディタ・動画・質疑応答の回答で C のコードも色分けし、動画では clang の診断とメモリの検査の報告も色付けし、字句の区分と色をデザインシステムに足すことは未決事項に残す
 * [ADR 0346](0346-do-not-override-video-design-system-components-in-lesson-css.md) - レッスン専用の CSS で、動画のデザインシステムの部品の見た目（色・書体・文字の大きさ・余白・線・角丸・影）を上書きせず、配置だけを変えてよいとし、見た目が足りないときはデザインシステムに部品か種類を足す
 * [ADR 0351](0351-word-timing-from-pause-edges-and-reading-length.md) - ナレーションの言葉の位置を、音声を作るときに実測した句読点の無音の端と声の出始め・出終わりの間を、読みの長さ（漢字 1 字 1.75）の割合で按分して求め、`timing.json` に記録し、`at` にそのまま書ける秒に換算して出す
+* [ADR 0387](0387-allow-writing-other-chapter-numbers-in-video-code.md) - 動画のコードに章とレッスンの番号や名前を書き写さない決まりを、そのレッスン自身の番号と名前だけに当て、ほかの章やレッスンを指す番号と名前は、動画のコードに書いてよいことにする
+* [ADR 0388](0388-lesson-title-takes-enter-progress.md) - 表紙のレッスン名に、デザインシステムが定める現れる動きを付け、`LessonTitle` は自由な `style` ではなく進み具合 `progress` だけを受け取り、作成済みの 19 本の表紙にも同じ動きを付ける
 
 # カリキュラム
 
@@ -145,6 +147,7 @@
 * [ADR 0384](0384-skip-unchanged-lessons-in-content-check.md) - 教材チェックツールの判定と描画を、バンドラーが記録した読んだファイルなど、結果を決めるものが前に通ったときから何も変わっていないレッスンでは省き、いまの教材の検査を時間の上限のある自動テストから `npm run check` の 1 つの手順に移し、描画を並べて行う
 * [ADR 0385](0385-take-video-stills-with-webkit.md) - 教材の動画の静止画を、画面なしの Chrome ではなく、アプリと同じ macOS の WebKit（`WKWebView`）で、アプリと同じ書体と Vite のまとめ方を使って撮り、教材チェックツールの「描画」は Chrome のままにする
 * [ADR 0386](0386-read-operators-by-symbol-when-pointing-at-code.md) - ナレーションで、比較と論理の演算子を含むコードの記号を、字句を指すときは記号の読み、働きを説明するときは意味の言い方で読み分け、C の演算子・キャスト・配列・ポインタ型とレッスンの番号の読みを、作成済みの C のレッスンの読みにそろえる
+* [ADR 0389](0389-break-callouts-with-br-at-phrases.md) - 動画の callout が 2 行以上になるときは、文節で折り返す CSS（`word-break: auto-phrase`）に頼らず、文節の切れ目に `<br />` を入れる
 
 # コード実行・判定
 

@@ -67,7 +67,8 @@ export default function DeclareView({
           className="callout info"
           style={reveal(pv(p, "callout", state >= 9 ? 1 : 0))}
         >
-          Python や JavaScript と違い、C では変数の型を必ず書きます。
+          Python や JavaScript と違い、
+          <br />C では変数の型を必ず書きます。
         </div>
       </div>
     </Stage>

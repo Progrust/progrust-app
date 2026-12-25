@@ -1,4 +1,4 @@
-文中の `code`（インラインコード）で、灰の地（`video-inline-code-bg`）・等幅・周りの 0.88 倍の大きさで表示する。
+文中の `code`（インラインコード）で、灰の地（`video-inline-code-bg`）・等幅・周りの 0.88 倍の大きさで表示する。ただし、18px（`video-min-text`）を下回らない（表のセルと `figcaption` の中では 18px になる）。
 
 ## 使い方
 
