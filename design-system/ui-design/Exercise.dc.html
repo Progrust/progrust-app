@@ -234,9 +234,9 @@
 <span class="pgx-muted">ビルドに失敗したため、実行していません。</span></pre>
               </sc-if>
               <label class="{{stdinClass}}">
-                <span class="{{stdinMarkClass}}">{{stdinMark}}</span>
+                <span aria-hidden="true">&gt;</span>
                 <input aria-label="標準入力" value="{{stdinValue}}" disabled="{{stdinOff}}" placeholder="{{stdinPh}}">
-                <button class="pg-btn pg-btn--sm" disabled="{{stdinOff}}" title="入力終了（Ctrl D）">入力終了</button>
+                <button class="pg-btn {{stopCls}} pg-btn--sm" disabled="{{stdinOff}}" title="入力終了（Ctrl D）">入力終了</button>
               </label>
             </div>
           </section>
@@ -446,8 +446,8 @@ class Component extends DCLogic {
       exPad: solved ? 'padding-bottom: 0;' : '',
       runOff: running, submitOff: running || solved, stopOff: !running,
       stopCls: running ? 'pg-btn--outline' : '',
-      stdinOff: !running, stdinValue: '', stdinPh: running ? 'ここに入力して、Enter で送信' : '実行中だけ入力できます',
-      stdinClass: running ? 'pg-stdin pg-stdin--ready' : 'pg-stdin', stdinMarkClass: running ? 'pg-stdin-label' : '', stdinMark: running ? '入力できます' : '>',
+      stdinOff: !running, stdinValue: '', stdinPh: running ? '' : '実行中だけ入力できます',
+      stdinClass: running ? 'pg-stdin pg-stdin--ready' : 'pg-stdin',
       ln7: ln(7), ln12: ln(12), ln18: ln(18)
     };
   }
