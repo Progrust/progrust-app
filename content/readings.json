@@ -214,5 +214,14 @@
   "set_fare": "セットフェア",
   "Intel": "インテル",
   "CPU": "シーピーユー",
-  "Infinity": "インフィニティ"
+  "Infinity": "インフィニティ",
+  "white": "ホワイト",
+  "red": "レッド",
+  "tag": "タグ",
+  "hana": "ハナ",
+  "role": "ロール",
+  "guest": "ゲスト",
+  "staff": "スタッフ",
+  "SIGABRT": "シグアボート",
+  "stack-buffer-overflow": "スタックバッファオーバーフロー"
 }

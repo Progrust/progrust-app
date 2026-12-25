@@ -1,0 +1,21 @@
+{
+  "id": "c03-02",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "範囲外アクセス",
+  "summary": "配列や確保した領域の外に書き込むと何が起きるかと、数え違えやバッファオーバーフローを防ぐ書き方を学ぶ",
+  "tags": ["バッファオーバーフロー", "添字", "要素数", "strcpy", "scanf", "buffer overflow", "out of bounds"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
