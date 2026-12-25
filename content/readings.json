@@ -208,5 +208,11 @@
   "prev": "プレブ",
   "target": "ターゲット",
   "free_list": "フリーリスト",
-  "remove_next": "リムーブネクスト"
+  "remove_next": "リムーブネクスト",
+  "age": "エイジ",
+  "fare": "フェア",
+  "set_fare": "セットフェア",
+  "Intel": "インテル",
+  "CPU": "シーピーユー",
+  "Infinity": "インフィニティ"
 }
