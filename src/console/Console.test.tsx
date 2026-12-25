@@ -1,6 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { Console, TRUNCATED_NOTICE, type ConsoleStdin } from "./Console";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  Console,
+  STDIN_FOCUS_DELAY,
+  TRUNCATED_NOTICE,
+  type ConsoleStdin,
+} from "./Console";
 import {
   CONSOLE_TAIL_LIMIT,
   EMPTY_CONSOLE_LOG,
@@ -220,11 +225,6 @@ describe("標準入力の入力欄", () => {
       <Console log={EMPTY_CONSOLE_LOG} stdin={props} />,
     );
     fireEvent.change(field(), { target: { value: "書きかけ" } });
-    expect(field()).toHaveAttribute(
-      "placeholder",
-      "ここに入力して、Enter で送信",
-    );
-    expect(screen.getByText("入力できます")).toBeVisible();
     rerender(
       <Console log={EMPTY_CONSOLE_LOG} stdin={{ ...props, enabled: false }} />,
     );
@@ -232,6 +232,115 @@ describe("標準入力の入力欄", () => {
     rerender(<Console log={EMPTY_CONSOLE_LOG} stdin={props} />);
     expect(field()).toBeEnabled();
     expect(field()).toHaveValue("");
+  });
+
+  it("入力できる間は、枠と面の色を付け、案内の文字を出さない", () => {
+    const props = stdin();
+    const { rerender } = render(
+      <Console log={EMPTY_CONSOLE_LOG} stdin={props} />,
+    );
+    expect(field().closest(".pg-stdin")).toHaveClass("pg-stdin--ready");
+    expect(field()).not.toHaveAttribute("placeholder");
+    expect(screen.queryByText(/入力できます/)).toBeNull();
+    rerender(
+      <Console log={EMPTY_CONSOLE_LOG} stdin={{ ...props, enabled: false }} />,
+    );
+    expect(field().closest(".pg-stdin")).not.toHaveClass("pg-stdin--ready");
+  });
+
+  describe("フォーカス", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const passDelay = () =>
+      act(() => vi.advanceTimersByTime(STDIN_FOCUS_DELAY));
+    // コンソールの外に、エディタ（textarea）、検索窓（input）、モーダルの中のボタンを置く。
+    const view = (enabled: boolean) => (
+      <>
+        <textarea aria-label="エディタ" />
+        <input aria-label="検索" />
+        <div aria-modal="true">
+          <button type="button">閉じる</button>
+        </div>
+        <Console log={EMPTY_CONSOLE_LOG} stdin={stdin(enabled)} />
+      </>
+    );
+    const editor = () => screen.getByRole("textbox", { name: "エディタ" });
+    const search = () => screen.getByRole("textbox", { name: "検索" });
+
+    it("入力できるようになったら欄に移し、できなくなったら元の要素に戻す", () => {
+      const { rerender } = render(view(false));
+      act(() => editor().focus());
+      rerender(view(true));
+      expect(editor()).toHaveFocus();
+      passDelay();
+      expect(field()).toHaveFocus();
+      rerender(view(false));
+      expect(editor()).toHaveFocus();
+
+      // 次の実行でも同じに動く。
+      rerender(view(true));
+      passDelay();
+      expect(field()).toHaveFocus();
+    });
+
+    it("すぐに終わったときは移さない", () => {
+      const { rerender } = render(view(false));
+      act(() => editor().focus());
+      rerender(view(true));
+      act(() => vi.advanceTimersByTime(STDIN_FOCUS_DELAY - 1));
+      rerender(view(false));
+      passDelay();
+      expect(editor()).toHaveFocus();
+    });
+
+    it("元の要素が無いときは、終わった後に無効な欄にフォーカスを残さない", () => {
+      const { rerender } = render(view(false));
+      rerender(view(true));
+      passDelay();
+      expect(field()).toHaveFocus();
+      // jsdom は、無効な要素の blur() を無視してフォーカスを残すので、呼んだことを確かめる。
+      const blur = vi.spyOn(field(), "blur");
+      rerender(view(false));
+      expect(blur).toHaveBeenCalledTimes(1);
+    });
+
+    it("動いている間に学習者がほかの場所に移したら、終わっても動かさない", () => {
+      const { rerender } = render(view(false));
+      act(() => editor().focus());
+      rerender(view(true));
+      passDelay();
+      act(() => search().focus());
+      rerender(view(false));
+      expect(search()).toHaveFocus();
+    });
+
+    it("ほかの入力欄やモーダルの中にフォーカスがあるときは移さない", () => {
+      const { rerender } = render(view(false));
+      act(() => search().focus());
+      rerender(view(true));
+      passDelay();
+      expect(search()).toHaveFocus();
+
+      rerender(view(false));
+      const button = screen.getByRole("button", { name: "閉じる" });
+      act(() => button.focus());
+      rerender(view(true));
+      passDelay();
+      expect(button).toHaveFocus();
+    });
+
+    it("「入力終了」を押しても、欄からフォーカスを外さない", () => {
+      render(view(true));
+      const notCanceled = fireEvent.mouseDown(
+        screen.getByRole("button", { name: "入力終了" }),
+      );
+      expect(notCanceled).toBe(false);
+    });
   });
 
   it("入力欄を表示しない指定（テスト実行）では、入力欄を出さない", () => {

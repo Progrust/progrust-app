@@ -242,13 +242,10 @@ a:hover { color: var(--link-hover); }
 .pg-stdin span { color: var(--muted); }
 .pg-stdin input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); min-width: 0; }
 .pg-stdin input:disabled { color: var(--disabled-ink); }
-/* プログラムが動いていて入力できる間。すぐ終わるプログラムでちらつかないように、少し待ってから見せる */
-.pg-stdin--ready { background: var(--accent-soft); border-top-color: var(--accent); animation: pg-stdin-ready 160ms 200ms ease-out backwards; }
-.pg-stdin .pg-stdin-label { flex-shrink: 0; padding: 0 var(--space-10); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-family: var(--font-sans); font-size: 12px; font-weight: 700; line-height: 22px; animation: pg-stdin-label 160ms 200ms ease-out backwards; }
-.pg-stdin--ready input::placeholder { color: var(--ink-3); opacity: 1; }
-@keyframes pg-stdin-ready { from { background: transparent; border-top-color: var(--line-faint); } }
-@keyframes pg-stdin-label { from { opacity: 0; } }
-.pg-stdin:focus-within { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 0 0 var(--radius-inset) var(--radius-inset); }
+/* プログラムが動いていて入力できる間。枠は内側に描き、欄の高さを変えない。すぐ終わるプログラムでちらつかないように、少し待ってから見せる */
+.pg-stdin--ready { border-top-color: transparent; border-radius: var(--radius-inset); background: var(--accent-soft); box-shadow: inset 0 0 0 3px var(--accent); animation: pg-stdin-ready 160ms 200ms ease-out backwards; }
+.pg-stdin--ready span { color: var(--accent-ink); font-weight: 700; }
+@keyframes pg-stdin-ready { from { background: transparent; border-top-color: var(--line-faint); box-shadow: inset 0 0 0 3px transparent; } }
 
 /* 判定結果: 問題文の列の上に置くカード。不正解は danger-soft、ビルドの失敗は warning-soft の面 */
 .pg-judge { border-radius: var(--radius-inset); background: var(--danger-soft); display: flex; flex-direction: column; overflow: auto; }

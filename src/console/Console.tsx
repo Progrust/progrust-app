@@ -124,9 +124,56 @@ export function Console({ log, stdin, actions, banner }: ConsoleProps) {
   );
 }
 
+// 入力できるようになってから、フォーカスを移すまでの時間（ms）。すぐに終わるプログラムで、フォーカスを動かさない。
+// 枠と面の色が出るまでの時間（bundle.css の .pg-stdin--ready）と合わせる。
+export const STDIN_FOCUS_DELAY = 200;
+
+// フォーカスを標準入力の欄に移してよいか。モーダルの中と、検索窓などのほかの入力欄に
+// 文字を入力しているときは移さない。エディタ（Monaco Editor）は input 要素を使わないので、エディタからは移す。
+function canTakeFocus(active: Element | null): boolean {
+  return !(
+    active instanceof HTMLInputElement ||
+    active?.closest('[aria-modal="true"]') != null
+  );
+}
+
 function StdinField({ stdin }: { stdin: ConsoleStdin }) {
   const { enabled, onSend, onClose } = stdin;
   const [value, setValue] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // 自動でフォーカスを移す前に、フォーカスがあった要素。
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  // 入力できるようになったら欄にフォーカスを移し、できなくなったら元の要素に戻す（ADR 0390）。
+  // 無効にした欄からブラウザがフォーカスを外す前に見るので、useLayoutEffect で行う。
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (input === null) {
+      return;
+    }
+    if (enabled) {
+      const timer = setTimeout(() => {
+        const active = document.activeElement;
+        if (canTakeFocus(active)) {
+          returnFocusRef.current =
+            active instanceof HTMLElement ? active : null;
+          input.focus({ preventScroll: true });
+        }
+      }, STDIN_FOCUS_DELAY);
+      return () => clearTimeout(timer);
+    }
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    // 学習者がほかの場所にフォーカスを移していたら、動かさない。
+    if (document.activeElement === input) {
+      // 戻す要素が無いときに、無効な欄にフォーカスを残さない。
+      input.blur();
+      if (target?.isConnected === true) {
+        target.focus({ preventScroll: true });
+      }
+    }
+  }, [enabled]);
+
   // 入力できなくなったら、書きかけの文字を消す（次の実行に持ち越さない）。
   const [wasEnabled, setWasEnabled] = useState(enabled);
   if (enabled !== wasEnabled) {
@@ -170,21 +217,15 @@ function StdinField({ stdin }: { stdin: ConsoleStdin }) {
 
   return (
     <label className={enabled ? "pg-stdin pg-stdin--ready" : "pg-stdin"}>
-      {/* プログラムが読み取りを待っているかどうかは、アプリからは分からないので、「入力できます」と書く（ADR 0377）。 */}
-      {enabled ? (
-        <span className="pg-stdin-label">入力できます</span>
-      ) : (
-        <span>&gt;</span>
-      )}
+      <span aria-hidden="true">&gt;</span>
       <input
+        ref={inputRef}
         aria-label="標準入力"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
         disabled={!enabled}
-        placeholder={
-          enabled ? "ここに入力して、Enter で送信" : "実行中だけ入力できます"
-        }
+        placeholder={enabled ? undefined : "実行中だけ入力できます"}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -192,9 +233,13 @@ function StdinField({ stdin }: { stdin: ConsoleStdin }) {
       />
       <button
         type="button"
-        className="pg-btn pg-btn--sm"
+        className={
+          enabled ? "pg-btn pg-btn--outline pg-btn--sm" : "pg-btn pg-btn--sm"
+        }
         disabled={!enabled}
         title="入力終了（Ctrl D）"
+        // 押しても欄からフォーカスを外さない。閉じた後に、元の要素にフォーカスを戻すためである。
+        onMouseDown={(event) => event.preventDefault()}
         onClick={onClose}
       >
         入力終了

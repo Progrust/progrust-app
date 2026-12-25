@@ -202,7 +202,8 @@
 * [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
 * [ADR 0339](0339-remove-old-target-when-rustc-changes.md) - 初回準備を始めるときの prepared.json の rustc の版が今の rustc と異なれば、手順の初めに target/ を消す。target-std/・target-std-validate/ は消さず、初回準備を始める直前の状態が ready のときも消さない
 * [ADR 0375](0375-show-malloc-error-messages-on-c-run.md) - C の演習の実行で、macOS の malloc が出す誤りのメッセージを、環境変数 MallocDebugReport=stderr を付けてコンソールに表示し、SIGABRT の意味の文に free の誤りと配列の範囲外への書き込みを加える
-* [ADR 0377](0377-show-stdin-field-ready-while-running.md) - 標準入力の欄は、プログラムが動いている間、色と「入力できます」の印で入力できることを示し、プログラムが入力を待っているかどうかは見分けない
+* [ADR 0377](0377-show-stdin-field-ready-while-running.md) - 標準入力の欄は、プログラムが動いている間、色と「入力できます」の印で入力できることを示し、プログラムが入力を待っているかどうかは見分けない（ADR 0390 で「入力できます」の印と入力のしかたの表示をやめ、フォーカスを自動で移すように変えた）
+* [ADR 0390](0390-focus-stdin-field-automatically.md) - 標準入力の欄は、プログラムが動いている間、章カラーの太い枠と淡い面だけで入力できることを示し、フォーカスを自動で移して、終わったら元の場所に戻す
 
 # レッスン進行・進捗管理
 
