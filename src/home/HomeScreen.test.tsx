@@ -522,6 +522,12 @@ it("ok のとき、総評を Markdown で表示し、気をつけたい要素と
   );
   const summary = screen.getByRole("region", { name: "総評" });
   expect(within(summary).getByText("安定").tagName).toBe("STRONG");
+  // スクロールするのは本文だけで、見出しは残る。
+  const body = summary.querySelector(".pgx-summary-body");
+  expect(body).toContainElement(within(summary).getByText("安定"));
+  expect(body).not.toContainElement(
+    within(summary).getByRole("heading", { name: "総評" }),
+  );
   const panel = screen.getByRole("region", { name: "気をつけたい要素" });
   const rows = within(panel).getAllByRole("listitem");
   expect(rows.map((row) => row.textContent)).toEqual([

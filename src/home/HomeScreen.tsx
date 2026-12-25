@@ -173,13 +173,15 @@ export function Home({
           <ClaudeBanner claude={environment.claude} />
         </div>
       )}
-      <div className="pgx-home-row">
+      <div className="pgx-home-row pgx-home-top">
         {hero}
-        <section className="pg-panel" aria-label="総評">
+        <section className="pg-panel pgx-summary" aria-label="総評">
           <h2>総評</h2>
           {hasAnalysis ? (
             dashboard.analysis.summary_md !== null && (
-              <Markdown source={dashboard.analysis.summary_md} />
+              <div className="pgx-summary-body">
+                <Markdown source={dashboard.analysis.summary_md} />
+              </div>
             )
           ) : (
             <div className="pg-panel-empty">

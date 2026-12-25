@@ -75,6 +75,25 @@ export function toHexColor(value: string): string | null {
   return null;
 }
 
+// 不透明な地 background の上に塗ると color と同じに見える、いちばん薄い半透明の色を求める。どちらも不透明の
+// `#RRGGBB`。同じ色なら、完全に透明な色になる。
+export function translucentOver(color: string, background: string): string {
+  const channels = (hex: string) =>
+    [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  const over = channels(background);
+  const pairs = channels(color).map((c, i) => [c, over[i]] as const);
+  // 色の成分が 0〜255 に収まる、いちばん小さい不透明度。
+  const needed = pairs.map(([c, b]) =>
+    c === b ? 0 : c > b ? (c - b) / (255 - b) : (b - c) / b,
+  );
+  const alpha = Math.ceil(Math.max(...needed) * 255);
+  if (alpha === 0) {
+    return `${color}00`;
+  }
+  const solved = pairs.map(([c, b]) => byte(b + ((c - b) * 255) / alpha));
+  return `#${solved.join("")}${byte(alpha)}`.toUpperCase();
+}
+
 // 字句の区分と、色の CSS 変数。字句の名前は src/editor/rustLanguage.ts・src/editor/cLanguage.ts と、Monaco の定義のもの。
 // 区分の無い字句（数値、演算子、名前など）は、文字の色（--ink）。
 const TOKEN_RULES: readonly (readonly [string, ThemeVariable])[] = [
@@ -99,11 +118,7 @@ const EDITOR_COLORS: readonly (readonly [string, ThemeVariable])[] = [
   ["editor.lineHighlightBorder", "--panel"],
   ["editor.selectionBackground", "--code-selection"],
   ["editor.inactiveSelectionBackground", "--code-selection-inactive"],
-  ["editor.selectionHighlightBackground", "--field"],
-  ["editor.wordHighlightBackground", "--field"],
-  ["editor.wordHighlightStrongBackground", "--field"],
   ["editor.findMatchBackground", "--mark"],
-  ["editor.findMatchHighlightBackground", "--mark"],
   ["editorBracketMatch.background", "--field"],
   ["editorBracketMatch.border", "--control-line"],
   ["editorIndentGuide.background1", "--line-faint"],
@@ -123,6 +138,16 @@ const EDITOR_COLORS: readonly (readonly [string, ThemeVariable])[] = [
   ["input.border", "--control-line"],
   ["focusBorder", "--link"],
   ["link.foreground", "--link"],
+];
+
+// 選択した範囲の上に重ねて塗られる色。不透明だと、語の一部だけを選択したときに選択が隠れるので、地（--bg）の上で
+// CSS 変数の値と同じに見える半透明の色にする（design-system/progrust/README.md「コード」）。
+const OVERLAY_COLORS: readonly (readonly [string, ThemeVariable])[] = [
+  ["editor.selectionHighlightBackground", "--field"],
+  ["editor.wordHighlightBackground", "--field"],
+  ["editor.wordHighlightStrongBackground", "--field"],
+  ["editor.wordHighlightTextBackground", "--field"],
+  ["editor.findMatchHighlightBackground", "--mark"],
 ];
 
 // CSS 変数の値から、Monaco のテーマを作る。読めない値の色は、Monaco の既定の色のままにする。
@@ -154,6 +179,16 @@ export function buildEditorTheme(
     const value = color(name);
     if (value !== null) {
       colors[key] = value;
+    }
+  }
+  const under = color("--bg");
+  for (const [key, name] of OVERLAY_COLORS) {
+    const value = color(name);
+    // 半透明の値は、そのまま重ねられる。
+    if (value !== null && value.length > 7) {
+      colors[key] = value;
+    } else if (value !== null && under !== null && under.length === 7) {
+      colors[key] = translucentOver(value, under);
     }
   }
 

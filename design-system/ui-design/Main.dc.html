@@ -34,7 +34,7 @@
       </div>
     </sc-if>
 
-    <div class="pgx-home-row">
+    <div class="pgx-home-row pgx-home-top">
       <sc-if value="{{isNormal}}" hint-placeholder-val="{{true}}">
         <section class="pg-hero" data-chapter="4" aria-label="次のレッスン">
           <div class="pg-emblem"><small>第4章</small><b>4-6</b></div>
@@ -82,10 +82,10 @@
         </section>
       </sc-if>
 
-      <section class="pg-panel" aria-label="総評">
+      <section class="pg-panel pgx-summary" aria-label="総評">
         <h2>総評</h2>
         <sc-if value="{{hasAnalysis}}" hint-placeholder-val="{{true}}">
-          <p>基本の型、関数と制御フローは安定しています。所有権では、ムーブした値をそのあと使う書き方が直近 3 回のうち 2 回ありました。参照と借用に進む前に、ムーブとコピーの違いを確かめておくと効果的です。</p>
+          <div class="pgx-summary-body"><div class="pg-prose"><p>基本の型、関数と制御フローは安定しています。所有権では、ムーブした値をそのあと使う書き方が直近 3 回のうち 2 回ありました。参照と借用に進む前に、ムーブとコピーの違いを確かめておくと効果的です。</p></div></div>
         </sc-if>
         <sc-if value="{{isFirst}}" hint-placeholder-val="{{false}}">
           <div class="pg-panel-empty">

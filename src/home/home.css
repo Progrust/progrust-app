@@ -27,6 +27,26 @@
   grid-column: span 2;
 }
 
+/* 上の段。高さは 200px で、次のレッスンの欄がそれより高いときだけ伸びる。 */
+.pgx-home-top {
+  grid-auto-rows: minmax(200px, auto);
+}
+
+/* 総評の長さで段の高さが変わらないように、中身の大きさを段の高さに数えない（ADR 0382）。長い分は中でスクロールする。 */
+.pgx-summary {
+  contain: size;
+}
+
+.pgx-summary-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+
+  /* スクロールバーを、文章に重ねず、欄の右端の余白に置く。 */
+  margin-right: calc(-1 * var(--space-14));
+  padding-right: var(--space-14);
+}
+
 .pgx-home-fill {
   flex: 1;
   min-height: 0;
@@ -88,6 +108,7 @@
 }
 
 .pgx-panel-head h2 {
+  margin: 0;
   font-size: 14px;
   font-weight: 800;
   line-height: 1.5;
