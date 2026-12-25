@@ -1,0 +1,32 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "1 vega 40\n1 rigel 25\n2 1 vega\n2 2 vega\n2 3 rigel\n3 1\n1 spica 30\n5\n",
+    "expected_stdout": "観測終了: vega (40 分)\n望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: rigel (25 分)\n"
+  },
+  {
+    "name": "観測を取りやめる",
+    "stdin": "1 vega 40\n1 rigel 25\n1 deneb 60\n2 1 rigel\n2 2 deneb\n2 3 rigel\n4 rigel\n5\n1 altair 15\n5\n2 3 altair\n5\n",
+    "expected_stdout": "望遠鏡 1: 待機中\n望遠鏡 2: deneb (60 分)\n望遠鏡 3: 待機中\n望遠鏡 1: 待機中\n望遠鏡 2: deneb (60 分)\n望遠鏡 3: 待機中\n望遠鏡 1: 待機中\n望遠鏡 2: deneb (60 分)\n望遠鏡 3: altair (15 分)\n"
+  },
+  {
+    "name": "待機中の望遠鏡で観測を終える",
+    "stdin": "3 2\n1 vega 40\n2 1 vega\n2 3 vega\n3 3\n3 1\n1 deneb 60\n2 2 deneb\n4 deneb\n3 2\n5\n",
+    "expected_stdout": "望遠鏡 2 は待機中です\n観測終了: vega (40 分)\n望遠鏡 1 は待機中です\n望遠鏡 2 は待機中です\n望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n"
+  },
+  {
+    "name": "同じ名前の天体を加え直す",
+    "stdin": "1 vega 40\n2 1 vega\n2 2 vega\n4 vega\n1 vega 90\n5\n2 2 vega\n5\n3 2\n5\n",
+    "expected_stdout": "望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n望遠鏡 1: 待機中\n望遠鏡 2: vega (90 分)\n望遠鏡 3: 待機中\n観測終了: vega (90 分)\n望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n"
+  },
+  {
+    "name": "別の天体に向け直す",
+    "stdin": "1 vega 40\n1 rigel 25\n1 zubenelgenubi_a 5\n2 1 vega\n2 2 vega\n2 1 zubenelgenubi_a\n4 vega\n5\n3 1\n2 3 rigel\n3 3\n5\n",
+    "expected_stdout": "望遠鏡 1: zubenelgenubi_a (5 分)\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n観測終了: zubenelgenubi_a (5 分)\n観測終了: rigel (25 分)\n望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n"
+  },
+  {
+    "name": "天体が 1 つもない",
+    "stdin": "5\n3 2\n5\n",
+    "expected_stdout": "望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n望遠鏡 2 は待機中です\n望遠鏡 1: 待機中\n望遠鏡 2: 待機中\n望遠鏡 3: 待機中\n"
+  }
+]
