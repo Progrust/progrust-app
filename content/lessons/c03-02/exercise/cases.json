@@ -1,0 +1,32 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "sora 88\nhimawari 95\nkaede 72\n",
+    "expected_stdout": "1 位: himawari 95 点 [*********]\n2 位: sora 88 点 [********]\n3 位: kaede 72 点 [*******]\n出場: 3 組\n"
+  },
+  {
+    "name": "7 組が出場する",
+    "stdin": "momiji 64\nsora 88\ntsubaki 91\nkaede 72\nhimawari 95\nayame 79\nsuzuran 40\n",
+    "expected_stdout": "1 位: himawari 95 点 [*********]\n2 位: tsubaki 91 点 [*********]\n3 位: sora 88 点 [********]\n4 位: ayame 79 点 [*******]\n5 位: kaede 72 点 [*******]\n出場: 7 組\n"
+  },
+  {
+    "name": "100 点の組がいる",
+    "stdin": "sora 100\nkaede 99\nmomiji 9\nayame 10\n",
+    "expected_stdout": "1 位: sora 100 点 [**********]\n2 位: kaede 99 点 [*********]\n3 位: ayame 10 点 [*]\n4 位: momiji 9 点 []\n出場: 4 組\n"
+  },
+  {
+    "name": "12 文字の名前",
+    "stdin": "kaede 72\nkintaro_band 86\nsora 88\n",
+    "expected_stdout": "1 位: sora 88 点 [********]\n2 位: kintaro_band 86 点 [********]\n3 位: kaede 72 点 [*******]\n出場: 3 組\n"
+  },
+  {
+    "name": "同じ点数と 0 点",
+    "stdin": "sora 80\nkaede 80\nmomiji 0\nayame 80\nsuzuran 0\ntsubaki 0\nhimawari 80\n",
+    "expected_stdout": "1 位: sora 80 点 [********]\n2 位: kaede 80 点 [********]\n3 位: ayame 80 点 [********]\n4 位: himawari 80 点 [********]\n5 位: momiji 0 点 []\n出場: 7 組\n"
+  },
+  {
+    "name": "誰も出場しない",
+    "stdin": "",
+    "expected_stdout": "出場: 0 組\n"
+  }
+]

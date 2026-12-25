@@ -1,0 +1,39 @@
+/* c03-02 のレッスン専用の CSS。部品の位置・幅・高さ・並びだけを決める（見た目はデザインシステムのまま）。 */
+
+/* 位置と幅を決めて置く枠（位置と幅は、部品が style で渡す）。内容の上端は 149（見出し 1 行）。
+   後から出るものがあっても、ほかが動かないように、位置を決めて置く。 */
+.place {
+  position: absolute;
+}
+
+/* callout と表は、置いた枠の幅いっぱいにする */
+.video-stage .place .callout {
+  width: 100%;
+}
+
+.video-stage .place table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+/* 同じ位置で入れ替えるもの。1 つ目が場所を取り、後のもの（swap-over）はその上に重ねる。 */
+.swap {
+  position: relative;
+}
+
+.swap > .swap-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* guard: 表の下に 24 空けて callout を置く */
+.below-table {
+  margin-top: var(--video-space-24);
+}
+
+/* summary: 項目の幅を内容に合わせて狭める（寄せたときに左右の余白をそろえるため） */
+.summary-list {
+  align-self: flex-start;
+}
