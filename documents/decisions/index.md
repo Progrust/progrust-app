@@ -144,6 +144,7 @@
 * [ADR 0372](0372-run-private-copy-of-cargo-built-tools.md) - 教材チェックツールの判定のプログラム `progrust-judge` と、教材のコードを動かすプログラム `progrust-run` を、`cargo run` でなく、`cargo build` でビルドした実行ファイルを自分だけの一時ディレクトリに写して起動し、並べて動かしたときに macOS に SIGKILL で止められないようにする
 * [ADR 0384](0384-skip-unchanged-lessons-in-content-check.md) - 教材チェックツールの判定と描画を、バンドラーが記録した読んだファイルなど、結果を決めるものが前に通ったときから何も変わっていないレッスンでは省き、いまの教材の検査を時間の上限のある自動テストから `npm run check` の 1 つの手順に移し、描画を並べて行う
 * [ADR 0385](0385-take-video-stills-with-webkit.md) - 教材の動画の静止画を、画面なしの Chrome ではなく、アプリと同じ macOS の WebKit（`WKWebView`）で、アプリと同じ書体と Vite のまとめ方を使って撮り、教材チェックツールの「描画」は Chrome のままにする
+* [ADR 0386](0386-read-operators-by-symbol-when-pointing-at-code.md) - ナレーションで、比較と論理の演算子を含むコードの記号を、字句を指すときは記号の読み、働きを説明するときは意味の言い方で読み分け、C の演算子・キャスト・配列・ポインタ型とレッスンの番号の読みを、作成済みの C のレッスンの読みにそろえる
 
 # コード実行・判定
 
