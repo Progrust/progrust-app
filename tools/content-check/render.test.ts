@@ -6,6 +6,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -126,6 +127,65 @@ describe("表紙", () => {
       }),
     ]);
   });
+});
+
+describe("検査の記録", () => {
+  it(
+    "通ったレッスンだけを、共通部品を含む読んだファイルとともに記録し、次は描画しない",
+    async () => {
+      const resultsDir = mkdtempSync(
+        join(tmpdir(), "progrust-render-results-"),
+      );
+      try {
+        const run = async (recheck = false) => {
+          const messages: string[] = [];
+          const found = await checkRender({
+            contentDir,
+            curriculumDir,
+            resultsDir,
+            recheck,
+            onProgress: (message) => messages.push(message),
+          });
+          return {
+            found,
+            drawn: messages
+              .flatMap((m) => /^描画: ([\w-]+)（/.exec(m)?.[1] ?? [])
+              .sort(),
+          };
+        };
+        const all = ["broken", "no-title", "ok", "two-titles"];
+        const first = await run();
+        expect(first.drawn).toEqual(all);
+        expect(first.found).toEqual(findings);
+        expect(readdirSync(join(resultsDir, "render"))).toEqual(["ok.json"]);
+        const record = JSON.parse(
+          readFileSync(join(resultsDir, "render/ok.json"), "utf8"),
+        );
+        // どれか 1 つでも中身が変わると、記録は使われない（results.test.ts）。
+        expect(Object.keys(record.files)).toEqual(
+          expect.arrayContaining([
+            "tools/fixtures/render-check/content/lessons/ok/video/index.tsx",
+            "tools/content-check/render-entry.tsx",
+            "src/video/index.ts",
+            "src/video/timeline.ts",
+            "design-system/progrust/tokens.css",
+            "design-system/progrust-video/components/bundle.css",
+          ]),
+        );
+
+        // エラーのあるレッスンは、次も描画して、同じエラーを報告する。
+        const second = await run();
+        expect(second.drawn).toEqual(all.filter((id) => id !== "ok"));
+        expect(second.found).toEqual(first.found);
+
+        // 記録があっても、recheck（--all）なら、すべて描画する。
+        expect((await run(true)).drawn).toEqual(all);
+      } finally {
+        rmSync(resultsDir, { recursive: true, force: true });
+      }
+    },
+    RENDER_TIMEOUT,
+  );
 });
 
 describe("描画しないレッスン", () => {

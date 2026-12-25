@@ -29,11 +29,12 @@ function steps(script: string): string[] {
 }
 
 describe("npm run check", () => {
-  it("lint、format:check、test を順に実行する", () => {
+  it("lint、format:check、test、教材チェックツールを順に実行する", () => {
     expect(steps(scripts.check)).toEqual([
       "npm run lint",
       "npm run format:check",
       "npm test",
+      "npm run content:check",
     ]);
   });
 });
@@ -69,7 +70,6 @@ describe("npm run test:light", () => {
     const slow = [
       "tools/content-check/judge.test.ts",
       "tools/content-check/render.test.ts",
-      "tools/content-check/repository-content.test.ts",
       "tools/content-stills/stills.test.ts",
     ];
     const light = files(args);

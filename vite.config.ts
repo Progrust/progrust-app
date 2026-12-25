@@ -7,7 +7,6 @@ import { lessonVideos } from "./tools/lesson-videos.ts";
 const slowTests = [
   "tools/content-check/judge.test.ts",
   "tools/content-check/render.test.ts",
-  "tools/content-check/repository-content.test.ts",
   "tools/content-stills/stills.test.ts",
 ];
 

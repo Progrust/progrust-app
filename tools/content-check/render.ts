@@ -7,11 +7,14 @@
 // - シーンごとに、最初のフレーム、各文の開始位置のフレーム、最後のフレームを描画する。音声は鳴らさない。
 // - 描画で起きたエラー（例外と、ブラウザの console のエラー）を、レッスン・シーン・フレームとともに報告する。
 // - 最初のシーンで表示している LessonTitle の数を数え、1 つでないと「表紙」のエラーにする。
+// - 前に通ったときから、描画の結果を決めるものが何も変わっていないレッスンは、描画を省く（results.ts）。
+//   読んだファイルは、バンドラーが記録したものを使うので、共通部品を変えると、それを使うレッスンはすべて描画し直す。
+// - 複数のレッスンとフレームを、並べて描画する。1 本終わるごとに記録するので、途中で止めても、続きから進む。
 //
 // 台本・音声の長さ・lesson.json・index.tsx のどれかが無いか読めないレッスンは、描画しない
 // （「構成」「定義」「台本」「音声」が報告する）。
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HeadlessBrowser } from "@remotion/renderer";
@@ -29,7 +32,21 @@ import {
   type Timeline,
 } from "../../src/video/timeline.ts";
 import { isFile, readLessonJson, type LessonEntry } from "./lesson-files.ts";
-import { bundleLesson, firstLine, openRenderBrowser } from "./render-setup.ts";
+import {
+  bundleLesson,
+  firstLine,
+  openRenderBrowser,
+  ROOT,
+} from "./render-setup.ts";
+import {
+  fileInputs,
+  hash,
+  isUnchanged,
+  modulesKey,
+  programKey,
+  saveResult,
+  type Inputs,
+} from "./results.ts";
 import type { CheckOptions, Finding } from "./types.ts";
 import {
   isRecord,
@@ -43,6 +60,14 @@ export const RENDER_CHECK = "描画";
 export const COVER_CHECK = "表紙";
 
 const ENTRY = fileURLToPath(new URL("./render-entry.tsx", import.meta.url));
+// バンドラーが動かすので、バンドラーの記録にも、このファイルからの import にも出てこないもの。
+const CSS_LOADER = fileURLToPath(
+  new URL("./render-css-loader.ts", import.meta.url),
+);
+// 同時に描くフレームの数。測ると、4 より増やしても速くならなかった。
+const FRAMES = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
+// 同時に進めるレッスンの数。1 本を描いている間に、次の 1 本をバンドルする。
+const LESSONS = 2;
 // 入口が読み込む、レッスンの video/index.tsx の名前（render-lesson.d.ts）。
 export const LESSON_MODULE = "progrust-render-check-lesson";
 // 入口が console に出す、表示している LessonTitle の数の印（render-entry.tsx）。
@@ -186,35 +211,104 @@ function frameList(frames: [number, string[]][]): string {
     .join("、");
 }
 
+// 同時に動く数を limit までにして、task を動かす関数を作る。
+function limiter(limit: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (running >= limit) {
+      // 場所は、終わった task から引き継ぐので、running は変わらない。
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      running += 1;
+    }
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
+
+interface RenderContext {
+  browser: HeadlessBrowser;
+  // バンドルは 1 つずつ行う。Remotion のバンドラーが、終わるまで作業ディレクトリを変えるため。
+  bundling: ReturnType<typeof limiter>;
+  drawing: ReturnType<typeof limiter>;
+}
+
+// 1 つのフレームを描いた結果。error は描画できなかったとき。
+interface Drawn {
+  error?: string;
+  logs: { type: string; text: string }[];
+}
+
+interface Rendered {
+  findings: Finding[];
+  // 読んだファイル。検査の間に変わったものがあるときと、バンドルできなかったときは null。
+  files: Pick<Inputs, "files" | "missing"> | null;
+}
+
 async function renderLesson(
   target: Target,
-  browser: HeadlessBrowser,
-): Promise<Finding[]> {
+  { browser, bundling, drawing }: RenderContext,
+): Promise<Rendered> {
   const { renderStill, selectComposition } = await import("@remotion/renderer");
   const { entry, props, timeline } = target;
   const findings: Finding[] = [];
+  let files: Rendered["files"] = null;
   const work = mkdtempSync(join(tmpdir(), "progrust-render-check-"));
   try {
     let serveUrl: string;
     try {
       const videoDir = realpathSync(videoPath(entry, ""));
-      serveUrl = await bundleLesson({
-        entryPoint: ENTRY,
-        videoDir,
-        lessonId: entry.id,
-        aliases: { [LESSON_MODULE]: join(videoDir, "index.tsx") },
-        workDir: work,
+      serveUrl = await bundling(() => {
+        const startedAt = Date.now();
+        return bundleLesson({
+          entryPoint: ENTRY,
+          videoDir,
+          lessonId: entry.id,
+          aliases: { [LESSON_MODULE]: join(videoDir, "index.tsx") },
+          workDir: work,
+          onFiles: (read, notFound) => {
+            files = fileInputs(read, notFound, startedAt);
+          },
+        });
       });
     } catch (e) {
-      return [
-        error(
-          RENDER_CHECK,
-          entry,
-          "index.tsx",
-          `動画のコードをバンドルできない: ${firstLine(e)}`,
-        ),
-      ];
+      const message = `動画のコードをバンドルできない: ${firstLine(e)}`;
+      return {
+        findings: [error(RENDER_CHECK, entry, "index.tsx", message)],
+        files: null,
+      };
     }
+
+    const draw = (
+      composition: Awaited<ReturnType<typeof selectComposition>>,
+      inputProps: RenderProps,
+      frame: number,
+    ) =>
+      drawing(async (): Promise<Drawn> => {
+        const logs: Drawn["logs"] = [];
+        try {
+          await renderStill({
+            composition,
+            serveUrl,
+            frame,
+            output: null,
+            inputProps,
+            puppeteerInstance: browser,
+            logLevel: "error",
+            onBrowserLog: (log) =>
+              logs.push({ type: log.type, text: log.text }),
+          });
+          return { logs };
+        } catch (e) {
+          return { error: firstLine(e), logs };
+        }
+      });
 
     const coverCounts: number[] = [];
     for (const [index, scene] of timeline.scenes.entries()) {
@@ -224,7 +318,7 @@ async function renderLesson(
       const fail = (message: string, frame: [number, string[]]) => {
         failures.set(message, [...(failures.get(message) ?? []), frame]);
       };
-      let composition;
+      let composition: Awaited<ReturnType<typeof selectComposition>>;
       try {
         composition = await selectComposition({
           serveUrl,
@@ -244,22 +338,15 @@ async function renderLesson(
         );
         continue;
       }
-      for (const frame of framesOf(scene)) {
-        const logs: { type: string; text: string }[] = [];
-        try {
-          await renderStill({
-            composition,
-            serveUrl,
-            frame: frame[0],
-            output: null,
-            inputProps,
-            puppeteerInstance: browser,
-            logLevel: "error",
-            onBrowserLog: (log) =>
-              logs.push({ type: log.type, text: log.text }),
-          });
-        } catch (e) {
-          fail(firstLine(e), frame);
+      const drawn = await Promise.all(
+        [...framesOf(scene)].map(async (frame) => ({
+          frame,
+          ...(await draw(composition, inputProps, frame[0])),
+        })),
+      );
+      for (const { frame, error: message, logs } of drawn) {
+        if (message !== undefined) {
+          fail(message, frame);
           continue;
         }
         for (const log of logs) {
@@ -313,16 +400,47 @@ async function renderLesson(
         );
       }
     }
-    return findings;
+    return { findings, files };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
+// 描画の結果を決めるもののうち、バンドラーが読むファイルのほかのもの。
+function commonKey(): string {
+  return hash(
+    programKey([fileURLToPath(import.meta.url), CSS_LOADER]),
+    modulesKey(),
+    // Remotion のバンドラーが TypeScript を変換するときに読むが、読んだファイルとして記録しない。
+    readFileSync(join(ROOT, "tsconfig.json")),
+    `${process.platform} ${process.arch} ${process.version}`,
+  );
+}
+
 export async function checkRender({
   contentDir,
+  resultsDir,
+  recheck,
+  onProgress,
 }: CheckOptions): Promise<Finding[]> {
-  const { targets, findings } = readTargets(contentDir);
+  const { targets: all, findings } = readTargets(contentDir);
+  if (all.length === 0) return findings;
+
+  const common = resultsDir === undefined ? "" : commonKey();
+  // 動画に渡す値（台本、音声の長さ、合図の参照、lesson.json、章の並び）は、読んだ値から決める。
+  const keyOf = ({ entry, props }: Target) =>
+    hash(common, entry.id, JSON.stringify(props));
+  const targets = all.filter(
+    (target) =>
+      resultsDir === undefined ||
+      recheck ||
+      !isUnchanged(resultsDir, "render", target.entry.id, keyOf(target)),
+  );
+  if (targets.length < all.length) {
+    onProgress?.(
+      `描画: 前に通ったときから変わっていない ${all.length - targets.length} 本を省いた`,
+    );
+  }
   if (targets.length === 0) return findings;
 
   let browser: HeadlessBrowser;
@@ -343,9 +461,35 @@ export async function checkRender({
     ];
   }
   try {
-    for (const target of targets) {
-      findings.push(...(await renderLesson(target, browser)));
-    }
+    const context: RenderContext = {
+      browser,
+      bundling: limiter(1),
+      drawing: limiter(FRAMES),
+    };
+    const lessons = limiter(LESSONS);
+    let done = 0;
+    const rendered = await Promise.all(
+      targets.map((target) =>
+        lessons(async () => {
+          const { entry } = target;
+          const result = await renderLesson(target, context);
+          if (
+            resultsDir !== undefined &&
+            result.findings.length === 0 &&
+            result.files !== null
+          ) {
+            saveResult(resultsDir, "render", entry.id, {
+              key: keyOf(target),
+              ...result.files,
+            });
+          }
+          done += 1;
+          onProgress?.(`描画: ${entry.id}（${done}/${targets.length}）`);
+          return result.findings;
+        }),
+      ),
+    );
+    findings.push(...rendered.flat());
   } finally {
     await browser.close({ silent: true });
   }

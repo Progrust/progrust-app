@@ -34,6 +34,8 @@ export interface LessonBundleOptions {
   aliases: { [name: string]: string };
   // バンドルの作業領域（空のディレクトリ）。
   workDir: string;
+  // バンドルのために読んだファイルと、探したが無かったファイル（絶対パス。ディレクトリも混ざる）を受け取る。
+  onFiles?: (read: Iterable<string>, notFound: Iterable<string>) => void;
 }
 
 // webpack の設定に、入口が読み込む名前と、CSS の変換を足す。
@@ -44,6 +46,28 @@ interface WebpackConfig {
     modules?: string[];
   };
   module?: { rules?: unknown[] };
+  plugins?: unknown[];
+}
+
+// webpack が記録した、読んだファイルと、探したが無かったファイルを渡すプラグイン。
+function filesPlugin(onFiles: NonNullable<LessonBundleOptions["onFiles"]>) {
+  interface Stats {
+    compilation: {
+      fileDependencies: Iterable<string>;
+      missingDependencies: Iterable<string>;
+    };
+  }
+  interface Compiler {
+    hooks: {
+      done: { tap: (name: string, done: (stats: Stats) => void) => void };
+    };
+  }
+  return {
+    apply: (compiler: Compiler) =>
+      compiler.hooks.done.tap("progrust-files", ({ compilation }) =>
+        onFiles(compilation.fileDependencies, compilation.missingDependencies),
+      ),
+  };
 }
 
 function overrideWebpack<T extends WebpackConfig>(
@@ -87,6 +111,10 @@ function overrideWebpack<T extends WebpackConfig>(
         ...(config.module?.rules ?? []),
       ],
     },
+    plugins: [
+      ...(config.plugins ?? []),
+      ...(options.onFiles ? [filesPlugin(options.onFiles)] : []),
+    ],
   };
 }
 

@@ -62,7 +62,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 | 人が操作して確かめる | 上のどれでも確かめられない条件（下の一覧） |
 
 - 各受け入れ条件をどの区分で確かめるかは、その機能を実装するときに決める。
-- 教材チェックツールのチェック項目は、エラーになる教材とならない教材を用意した、開発用ツールの自動テストで確かめる。
+- 教材チェックツールのチェック項目は、エラーになる教材とならない教材を用意した、開発用ツールの自動テストで確かめる。`content/` のいまの教材は、自動テスト（Vitest）では検査せず、教材チェックツールをそのまま実行して検査する。テストの時間の上限が、教材の数に左右されないようにするためである。
 - 音声を作るツールの条件（[教材データ形式の受け入れ条件](../content-format/acceptance.md) の、音声の作り直しについての条件）は、作者が、作者の環境の VOICEPEAK と ffmpeg を使ってツールを実行し、確かめる。ツールのうち VOICEPEAK を使わない処理（作り直す文の選び方、`durations.json` の更新など）は、開発用ツールの自動テストで確かめてよい。
 
 人が操作して確かめるもの:
@@ -80,7 +80,7 @@ description: "テストの種類と道具（`cargo test`、Vitest、秘密の情
 
 ## 実行するとき
 
-- コミットする前に、`npm run check`（[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」）を実行し、通ることを確かめる。AI エージェントがコミットするときも同じにする。
+- コミットする前に、`npm run check`（[開発環境と依存の版](../architecture/development-environment.md)「開発で使うコマンド」。教材チェックツールを含む）を実行し、通ることを確かめる。AI エージェントがコミットするときも同じにする。
 - push する前に、`npm run secrets:check`（[開発環境と依存の版](../architecture/development-environment.md)「秘密の情報の検査」）を実行し、通ることを確かめる。AI エージェントが push するときも同じにする。
 - `tools/check-secrets.py`・`.gitleaks.toml`・gitleaks の版を変えたときは、`python3 -I tools/tests/test_check_secrets.py` を実行する。
 - `tools/check-documents.py` を変えたときは、`python3 -I tools/tests/test_check_documents.py` を実行する（[ドキュメントの検査](../../conventions/checks.md)「テスト」）。

@@ -101,7 +101,7 @@ function body(state: RunState): string {
   return `\`npm run content:make\` で、レッスン ${state.lesson} を作りました。
 
 - レビューの指摘: ${count} 件（計画 ${state.planReview.findings.length} 件、できたレッスン ${state.findings.length} 件）
-- 確かめたこと: \`npm run check\`、\`npm run content:check\`、\`npm run secrets:check\`
+- 確かめたこと: \`npm run check\`（教材チェックツールを含む）、\`npm run secrets:check\`
 - 確かめていないこと: アプリでの受講（音声の読みと間、動きの滑らかさ、音声と絵のずれ）
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
@@ -149,10 +149,9 @@ export async function publish(
   // 1. チェックとコミット
   await stage(lesson, worktree, run);
   if (state.pullRequest === undefined || (await hasStaged(worktree, run))) {
-    for (const script of ["check", "content:check"]) {
-      log(`npm run ${script} を実行します`);
-      await must(run, "npm", ["run", script], worktree);
-    }
+    // 教材チェックツール（content:check）も、この中で動く。
+    log("npm run check を実行します");
+    await must(run, "npm", ["run", "check"], worktree);
     // チェックが書いたファイルがあれば、ここで見つける。
     await stage(lesson, worktree, run);
   }
