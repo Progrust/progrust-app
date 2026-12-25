@@ -21,7 +21,7 @@
     "format:check": "prettier --check \"{src,tools}/**/*.{ts,tsx,css}\" \"*.config.ts\" && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "test": "vitest run && cargo test --manifest-path src-tauri/Cargo.toml --locked --features content-check",
     "test:light": "vitest run --project app --project tools",
-    "check": "npm run lint && npm run format:check && npm test",
+    "check": "npm run lint && npm run format:check && npm test && npm run content:check",
     "secrets:check": "python3 -I tools/check-secrets.py",
     "content:check": "node tools/content-check/main.ts",
     "content:voice": "node tools/content-voice/main.ts",

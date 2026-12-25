@@ -24,6 +24,13 @@ export interface CheckOptions {
   judgeWorkspaceDir?: string;
   // 許可クレートの一覧のファイル（既定は `runner/allowed-crates.toml`）。テストで差し替える。
   allowedCratesFile?: string;
+  // 時間のかかる検査（判定と描画）の記録を置くディレクトリ（results.ts）。省略したときは、記録を使わずに、
+  // すべてのレッスンを検査する。
+  resultsDir?: string;
+  // 記録があっても、すべてのレッスンを検査し直す（記録は書き直す）。
+  recheck?: boolean;
+  // 時間のかかる検査の進みを知らせる。
+  onProgress?: (message: string) => void;
 }
 
 // 検査の項目。項目を足すときは、この形の関数を checks に並べる。

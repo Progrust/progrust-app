@@ -17,7 +17,10 @@
 //   memory_error のテストケースの kind と location を入れる。
 // - macOS でないとき（process.platform が darwin でないとき。CI の ubuntu-latest など）は、C のレッスンを判定せず、
 //   プログラムも起動しない。判定しなかったレッスンを、警告「C の判定」に出す（ADR 0276）。
+// - 前に通ったときから、判定の結果を決めるものが何も変わっていないレッスンは、判定を省く（results.ts）。
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { release } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -32,6 +35,13 @@ import {
   readLessonJson,
   type LessonEntry,
 } from "./lesson-files.ts";
+import {
+  directoryKey,
+  hash,
+  isUnchanged,
+  programKey,
+  saveResult,
+} from "./results.ts";
 import type { CheckOptions, Finding } from "./types.ts";
 
 export const SOLUTION_CHECK = "模範解答";
@@ -184,6 +194,38 @@ function summary(judgement: Judgement): string {
   return parts.join("。");
 }
 
+// 道具の版の表示。動かせないときは空（判定もできないので、記録は残らない）。
+function version(command: string, args: string[]): string {
+  return spawnSync(command, args, { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
+}
+
+// 判定の結果を決めるもののうち、レッスンによらないもの。判定だけを行うプログラムのソース、許可クレート（runner/）、
+// Rust と C のコンパイラ、OS、この検査のプログラム。
+function judgeKey(): string {
+  const crate = join(ROOT, "src-tauri");
+  return hash(
+    programKey([fileURLToPath(import.meta.url)]),
+    ...["Cargo.toml", "Cargo.lock", "build.rs"].map((f) =>
+      readFileSync(join(crate, f)),
+    ),
+    directoryKey(join(crate, "src")),
+    directoryKey(join(ROOT, "runner")),
+    version("rustc", ["-vV"]),
+    version("clang", ["--version"]),
+    `${process.platform} ${process.arch} ${release()}`,
+  );
+}
+
+function lessonKey(entry: LessonEntry, common: string): string {
+  return hash(
+    common,
+    entry.id,
+    entry.chapter,
+    readFileSync(join(entry.dir, "lesson.json")),
+    directoryKey(join(entry.dir, "exercise")),
+  );
+}
+
 export function checkJudge(
   options: CheckOptions,
   environment?: JudgeEnvironment,
@@ -201,7 +243,10 @@ function judgeLessons(
   options: CheckOptions,
   environment: JudgeEnvironment,
 ): Finding[] {
+  const { resultsDir, recheck, onProgress } = options;
+  const common = resultsDir === undefined ? "" : judgeKey();
   const findings: Finding[] = [];
+  let skipped = 0;
   for (const entry of readLessonEntries(options.contentDir)) {
     const dir = exerciseDir(entry);
     if (dir === null) continue;
@@ -220,6 +265,17 @@ function judgeLessons(
       });
       continue;
     }
+    const key = resultsDir === undefined ? "" : lessonKey(entry, common);
+    if (
+      resultsDir !== undefined &&
+      !recheck &&
+      isUnchanged(resultsDir, "judge", entry.id, key)
+    ) {
+      skipped += 1;
+      continue;
+    }
+    onProgress?.(`判定: ${entry.id}`);
+    const before = findings.length;
     for (const files of targets) {
       const check = files === "solution" ? SOLUTION_CHECK : STARTER_CHECK;
       const error = (message: string) =>
@@ -245,6 +301,23 @@ function judgeLessons(
         error(`初期コードが判定で正解になる（${summary(judgement)}）`);
       }
     }
+    // 判定の間に演習が変わったときは、どちらを判定したか分からないので、記録しない。
+    if (
+      resultsDir !== undefined &&
+      findings.length === before &&
+      lessonKey(entry, common) === key
+    ) {
+      saveResult(resultsDir, "judge", entry.id, {
+        key,
+        files: {},
+        missing: [],
+      });
+    }
+  }
+  if (skipped > 0) {
+    onProgress?.(
+      `判定: 前に通ったときから変わっていない ${skipped} 本を省いた`,
+    );
   }
   return findings;
 }

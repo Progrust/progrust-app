@@ -2,6 +2,7 @@
 // 起動した作業ツリー（main など）には触れずに作るので、スクリプトの動作中も、そこで別の作業ができる。
 import { constants, cpSync, existsSync, mkdirSync, rmdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { RESULTS_DIR } from "../content-check/results.ts";
 import { must, type Run } from "./command.ts";
 
 const REMOTION_SKILL = ".claude/skills/remotion-best-practices";
@@ -117,6 +118,9 @@ export async function createWorktree(
     if (existsSync(join(main, browser))) {
       copy(join(main, browser), join(worktree, browser));
     }
+    // 教材チェックツールの記録。無いと、もとの教材をすべて検査し直すので、レッスンが増えるほど時間がかかる。
+    const results = join(main, RESULTS_DIR);
+    if (existsSync(results)) copy(results, join(worktree, RESULTS_DIR));
     const skill = join(main, REMOTION_SKILL);
     if (existsSync(skill)) {
       copy(skill, join(worktree, REMOTION_SKILL), true);
@@ -181,6 +185,9 @@ export async function removeWorktree(
   }
   const plan = join(worktree, PLAN_DIR, lesson);
   if (existsSync(plan)) copy(plan, join(main, PLAN_DIR, lesson));
+  // 作ったレッスンの記録も戻す。次のレッスンの worktree で、検査し直さずに済む。
+  const results = join(worktree, RESULTS_DIR);
+  if (existsSync(results)) copy(results, join(main, RESULTS_DIR));
   await must(run, "git", ["worktree", "remove", worktree], main);
   // squash でマージするので、git からはマージ済みに見えない。上でマージを確かめたので、-D で消す。
   await must(run, "git", ["branch", "-D", branch], main);

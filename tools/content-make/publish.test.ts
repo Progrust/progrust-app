@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RESULTS_DIR } from "../content-check/results.ts";
 import { childEnv, must, run as realRun, type Run } from "./command.ts";
 import type { RunState } from "./make.ts";
 import { heldFindings, publish } from "./publish.ts";
@@ -177,7 +178,15 @@ describe("createWorktree", () => {
 
 describe("publish と removeWorktree", () => {
   it("チェックしてコミットし、自動マージを待ち、記録を写してから worktree とブランチを消す", async () => {
+    write(main, `${RESULTS_DIR}/render/c01-01.json`, "前\n");
     const places = await prepared();
+    expect(
+      readFileSync(
+        join(places.worktree, RESULTS_DIR, "render/c01-01.json"),
+        "utf8",
+      ),
+    ).toBe("前\n");
+    write(places.worktree, `${RESULTS_DIR}/render/${LESSON}.json`, "新\n");
     write(places.worktree, "content/terms.json", "[1]\n");
     write(places.worktree, `${PLAN}/plan.md`, "計画\n");
     const state = newState();
@@ -185,7 +194,6 @@ describe("publish と removeWorktree", () => {
 
     expect(commands.map((c) => c.split(" ").slice(0, 3).join(" "))).toEqual([
       "npm run check",
-      "npm run content:check",
       "npm run secrets:check",
       "gh pr list",
       "gh pr create",
@@ -209,6 +217,9 @@ describe("publish と removeWorktree", () => {
     expect(existsSync(join(dir, "app-worktrees"))).toBe(false);
     expect(await git(main, "branch", "--list", "content/*")).toBe("");
     expect(readFileSync(join(main, PLAN, "plan.md"), "utf8")).toBe("計画\n");
+    expect(
+      readFileSync(join(main, RESULTS_DIR, `render/${LESSON}.json`), "utf8"),
+    ).toBe("新\n");
   });
 
   it("レッスンの外のファイルが変わっていたら、コミットしない", async () => {
@@ -223,7 +234,7 @@ describe("publish と removeWorktree", () => {
     expect(commands).toEqual([]);
   });
 
-  it.each(["npm run check", "npm run content:check", "npm run secrets:check"])(
+  it.each(["npm run check", "npm run secrets:check"])(
     "%s が通らなければ、push しない",
     async (command) => {
       const places = await prepared();
