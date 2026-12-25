@@ -199,11 +199,12 @@
 * [ADR 0272](0272-read-kind-and-location-from-sanitizer-reports.md) - C の演習の提出で、誤りの行がある報告のファイルだけを memory_error にし、メモリの検査の報告の UndefinedBehaviorSanitizer の文と AddressSanitizer の SUMMARY の種類から kind を、最初のスタックの main.c のフレームから location を決め、report を SUMMARY の行までにし、kind に stack_overflow を足し、ASAN_OPTIONS に allocator_may_return_null=1 と external_symbolizer_path=/usr/bin/atos を足す（ADR 0288 で report の同じフレームの繰り返しをまとめるように変えた）
 * [ADR 0273](0273-build-leak-check-library-from-embedded-source.md) - C の演習の提出のメモリリークの検査のライブラリを、バックエンドに埋め込んだ C のソースから提出のたびに学習者の clang でビルドし、学習者の実行ファイルのコードから呼ばれた malloc・calloc・realloc・strdup を数え、検査の起動がふつうに終わらなかったテストケースを runtime_error にする
 * [ADR 0288](0288-collapse-repeated-frames-in-sanitizer-report.md) - C の演習の提出の memory_error の report で、` in ` から後ろが同じフレームの行が 3 行以上続くところを、最初の行と、残りの回数を伝える 1 行にまとめる
-* [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
+* [ADR 0289](0289-retry-first-launch-of-new-c-executables-on-timeout.md) - C の演習の提出で、ビルドしたばかりの実行ファイルの最初の起動（最初のテストケースの検査つきの起動と、その提出で最初のメモリリークの検査の起動）が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す（ADR 0391 で Rust の演習の `stdout` 方式の判定にも当てるように変えた）
 * [ADR 0339](0339-remove-old-target-when-rustc-changes.md) - 初回準備を始めるときの prepared.json の rustc の版が今の rustc と異なれば、手順の初めに target/ を消す。target-std/・target-std-validate/ は消さず、初回準備を始める直前の状態が ready のときも消さない
 * [ADR 0375](0375-show-malloc-error-messages-on-c-run.md) - C の演習の実行で、macOS の malloc が出す誤りのメッセージを、環境変数 MallocDebugReport=stderr を付けてコンソールに表示し、SIGABRT の意味の文に free の誤りと配列の範囲外への書き込みを加える
 * [ADR 0377](0377-show-stdin-field-ready-while-running.md) - 標準入力の欄は、プログラムが動いている間、色と「入力できます」の印で入力できることを示し、プログラムが入力を待っているかどうかは見分けない（ADR 0390 で「入力できます」の印と入力のしかたの表示をやめ、フォーカスを自動で移すように変えた）
 * [ADR 0390](0390-focus-stdin-field-automatically.md) - 標準入力の欄は、プログラムが動いている間、章カラーの太い枠と淡い面だけで入力できることを示し、フォーカスを自動で移して、終わったら元の場所に戻す
+* [ADR 0391](0391-retry-first-launch-of-stdout-judge-for-rust.md) - Rust の演習の `stdout` 方式の判定でも、最初のテストケースの起動が 1 テストケースの実行時間の制限で止まったときは、1 回だけやり直す
 
 # レッスン進行・進捗管理
 

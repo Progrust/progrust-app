@@ -40,15 +40,15 @@ use super::c_project::{assemble_c_project, leakcheck_library};
 use super::c_run::signal_message;
 use super::judge::{
     CaseDetail, CaseLimits, CaseResult, CaseStatus, JudgeProgress, JudgeResult, JudgeStatus,
-    StdoutCase, normalize,
+    StdoutCase, collect_retrying_first_launch, normalize,
 };
 use super::leak_check::{
     INSERT_LIBRARIES_ENV, LEAK_REPORT_ENV, LeakReport, leak_report_path, read_leak_report,
     remove_leak_report, start_leak_check_build,
 };
 use super::process::{
-    CollectStdout, Collected, CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode,
-    Stopper, Termination, TimeoutOutput,
+    CollectStdout, CollectedOutput, Limits, OutputLimit, ProcessSpec, StdinMode, Stopper,
+    Termination, TimeoutOutput,
 };
 use super::run::app_failure;
 use super::sanitizer_report::{
@@ -339,28 +339,6 @@ where
         });
     }
     Ok(JudgeResult::from_cases(results))
-}
-
-/// `process` のプロセスを起動して、終わるまで待つ。`first_launch` が真（ビルドしたばかりの実行ファイルの最初の
-/// 起動）で、1 テストケースの実行時間の制限で止めたときは、`clear` で前の起動の報告を消してから、1 回だけ起動し直し、
-/// その結果を返す（c-submit.md「手順」の、5 の後の項目。ADR 0289）。
-///
-/// macOS は、ビルドしたばかりの実行ファイルを最初に起動するとき、動き出す前に待たせる。止めても待ちは裏で進むので、
-/// 起動し直すと、待ちの残りだけを待つ（documents/verification/issue-352-relaunch-after-first-launch-wait.md）。
-fn collect_retrying_first_launch(
-    stop: &Stopper,
-    first_launch: bool,
-    stdout: CollectStdout,
-    process: impl Fn() -> ProcessSpec,
-    clear: impl FnOnce() -> io::Result<()>,
-) -> io::Result<Collected> {
-    let collected = stop.collect(process(), stdout)?;
-    if !first_launch || collected.output.termination != Termination::TimedOut {
-        return Ok(collected);
-    }
-    clear()?;
-    // 止める指示が先に来ていたときは、起動せずに止めた結果が返る。
-    stop.collect(process(), stdout)
 }
 
 /// 検査つきの実行ファイルで、テストケース 1 件を動かすプロセス（c-submit.md「手順」の 2）。
