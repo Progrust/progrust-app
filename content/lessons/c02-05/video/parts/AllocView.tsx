@@ -138,9 +138,11 @@ export default function AllocView({
       </div>
       <div className="pos-right top-433" style={reveal(at("callout", 12))}>
         <div className="callout tip">
-          領域を使う前に、<code>NULL</code>
+          領域を使う前に、
           <br />
-          でないことを確かめます。
+          <code>NULL</code> でないことを
+          <br />
+          確かめます。
         </div>
       </div>
     </Stage>

@@ -114,8 +114,8 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .video-stage li ul { list-style-type: "– "; }
 .video-stage li ul > li::marker { color: var(--video-muted); }
 
-/* インラインコード */
-.video-stage :not(pre) > code { font-family: var(--font-mono); font-size: .88em; font-weight: 500; padding: .06em .32em; border-radius: var(--video-radius-inline); background: var(--video-inline-code-bg); color: var(--video-heading); white-space: nowrap; }
+/* インラインコード。周りの 0.88 倍。表のセル（20px）や figcaption（18px）の中でも、文字の最小サイズを下回らない */
+.video-stage :not(pre) > code { font-family: var(--font-mono); font-size: max(.88em, var(--video-min-text)); font-weight: 500; padding: .06em .32em; border-radius: var(--video-radius-inline); background: var(--video-inline-code-bg); color: var(--video-heading); white-space: nowrap; }
 
 /* マーカー（蛍光ペン）: 文字の下 42% に帯 */
 .video-stage .mark { background: linear-gradient(transparent 58%, var(--video-mark) 58%); padding: 0 .1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -325,7 +325,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
    行の右端から 96px〜28px をぼかす。マスクの黒は、映す・隠すの指定で、画面の色ではない */
 .video-stage .fade-right pre .line { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 96px), rgb(0 0 0 / calc(1 - var(--fade-right, 1))) calc(100% - 28px)); mask-image: linear-gradient(to right, #000 calc(100% - 96px), rgb(0 0 0 / calc(1 - var(--fade-right, 1))) calc(100% - 28px)); }
 
-/* callout の折り返しを、語の途中で 1〜2 字だけ次の行に送らないようにそろえる */
+/* callout の行の長さをそろえ、1〜2 字だけを次の行に送らないようにする。語の途中での折り返しは防げないので、文節の切れ目に br を入れる（Callout） */
 .video-stage .callout { text-wrap: balance; }
 
 /* 表紙の飾りを動かすときは、要素として描く: .video-stage に deco-as-elements を付けて ::after の飾りを消し、

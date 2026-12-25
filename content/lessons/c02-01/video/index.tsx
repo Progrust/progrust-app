@@ -154,6 +154,8 @@ function TitleScene() {
           bar0: progress(frame, 18, 12, easeOut),
           bar1: progress(frame, 22, 12, easeOut),
           bar2: progress(frame, 26, 12, easeOut),
+          title: progress(frame, 10, 20, easeOut),
+          sub: progress(frame, 18, 20, easeOut),
           drift: frame / durationInFrames,
         }}
       />

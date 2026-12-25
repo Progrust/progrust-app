@@ -125,7 +125,11 @@ export default function NocopyView({
         style={inOut(at("calloutA", 6), at("calloutAOut", 8))}
       >
         <div className="callout warn">
-          アドレスを渡すと、呼び出し元を書き換えることもできます。
+          アドレスを渡すと、
+          <br />
+          呼び出し元を書き換える
+          <br />
+          こともできます。
         </div>
       </div>
       <div className="pos-right top-433" style={reveal(at("calloutB", 8))}>

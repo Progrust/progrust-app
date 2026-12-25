@@ -326,7 +326,7 @@
 .video-code { font-family: var(--font-mono); font-size: 20px; line-height: 1.6; font-weight: 400; }
 .video-output { font-family: var(--font-mono); font-size: 18px; line-height: 1.55; font-weight: 400; }
 .video-code-number { font-family: var(--font-mono); font-size: 18px; line-height: 32px; font-weight: 400; }
-.video-code-inline { font-family: var(--font-mono); font-size: 0.88em; line-height: 1; font-weight: 500; }
+.video-code-inline { font-family: var(--font-mono); font-size: max(0.88em, var(--video-min-text)); line-height: 1; font-weight: 500; }
 .video-fig-label { font-family: var(--font-sans); font-size: 20px; line-height: 1.3; font-weight: 700; }
 .video-fig-note { font-family: var(--font-sans); font-size: 18px; line-height: 1.3; font-weight: 500; }
 .video-fig-code { font-family: var(--font-mono); font-size: 20px; line-height: 1.3; font-weight: 600; }

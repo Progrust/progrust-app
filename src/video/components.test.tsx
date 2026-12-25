@@ -1,6 +1,7 @@
 import { Player } from "@remotion/player";
 import { clearMocks, mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { useCurrentFrame } from "remotion";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Chapter, Script } from "../commands/content";
@@ -71,12 +72,16 @@ function Cover() {
   );
 }
 
-function renderAt(frame: number, title = "所有権のムーブ") {
+function renderAt(
+  frame: number,
+  title = "所有権のムーブ",
+  scene: () => ReactNode = Cover,
+) {
   const props: LessonVideoProps = {
     script,
     durations,
     cueReference: {},
-    scenes: { title: Cover },
+    scenes: { title: scene },
     voiceDir: "/voice",
     chapters,
     lesson: {
@@ -110,6 +115,31 @@ it("LessonTitle は、lesson.json の title を、h1 として表示する", () 
     screen.getByRole("heading", { level: 1, name: "借用と参照" }),
   ).toBeInTheDocument();
 });
+
+it("LessonTitle は、進み具合を省くと、動き終わった画面になる", () => {
+  renderAt(0);
+  expect(screen.getByRole("heading", { level: 1 })).not.toHaveAttribute(
+    "style",
+  );
+});
+
+it.each([
+  [0, "0", "translateY(28px)"],
+  [0.5, "0.5", "translateY(14px)"],
+  [1, "", ""],
+])(
+  "LessonTitle は、進み具合 %s を、不透明度と上がる距離にして表示する",
+  (progress, opacity, transform) => {
+    renderAt(0, "所有権のムーブ", () => <LessonTitle progress={progress} />);
+    // 進み具合が 0 でも、見えないだけで描いたままにする。
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "所有権のムーブ",
+    });
+    expect(heading.style.opacity).toBe(opacity);
+    expect(heading.style.transform).toBe(transform);
+  },
+);
 
 it("Camera は、映す範囲を .video-camera の CSS 変数で渡す", () => {
   const { container } = render(

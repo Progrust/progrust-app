@@ -12,7 +12,8 @@
 // 動きの指示（c02-03 の表紙と同じ）:
 //   章カラーの板は、上から 26 フレームで下りてくる。淡い板は 4 フレーム遅れて、下から 120px 上がりながら
 //   26 フレームで現れる。板の中の 3 本の棒は、18 フレーム目から 4 フレームずつずらして、12 フレームで左から伸びる
-//   （--bar-p）。表示のあいだ、2 つの板をごくゆっくり（シーン全体で 10px）上下に動かす。サブタイトルは現れる。
+//   （--bar-p）。レッスン名は 10 フレーム目から 20 フレームで、下から 28px 上がりながら現れる。
+//   表示のあいだ、2 つの板をごくゆっくり（シーン全体で 10px）上下に動かす。サブタイトルは現れる。
 import type { CSSProperties } from "react";
 import { LessonTitle, NO_ZOOM, type CameraView } from "../../../../../src/video";
 import { pv, reveal, Stage, type Prog } from "../components/Stage";
@@ -25,7 +26,7 @@ const DECO_FROM = -496;
 const SOFT_FROM = 120;
 const DRIFT = 10;
 
-// p（省ける）: 動きの進み具合。キーは deco・soft・bar0〜bar2・drift（0〜1）と、subtitle。
+// p（省ける）: 動きの進み具合。キーは deco・soft・bar0〜bar2・title（レッスン名）・drift（0〜1）と、subtitle。
 export default function TitleView({
   state,
   p,
@@ -59,7 +60,7 @@ export default function TitleView({
           />
         ))}
       </div>
-      <LessonTitle />
+      <LessonTitle progress={pv(p, "title", 1)} />
       <p style={reveal(pv(p, "subtitle", state >= 2 ? 1 : 0))}>
         関数を呼び出すと、変数はどこに置かれるか
       </p>

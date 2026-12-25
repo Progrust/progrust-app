@@ -244,9 +244,9 @@ export default function CopyView({
         <div className="callout warn">
           <code>copy = name</code> では、
           <br />
-          アドレスがコピーされる
+          アドレスが
           <br />
-          だけです。
+          コピーされるだけです。
         </div>
       </div>
       <div className="pos-right top-433" style={reveal(at("output", 11))}>

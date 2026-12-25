@@ -73,7 +73,7 @@ Progrust Video は、Progrust のレッスンの動画（仕様書 `content-form
 
 - 画面に表示される文字の大きさは、**基準の文字サイズ × 寄せの倍率 × 表示倍率**で決まる。
 - **基準の文字サイズ**は 18px（`video-min-text`）未満を使わない。図の中の文字、画像の中の文字も同じ。
-- **寄せたあと**（基準の文字サイズ × 寄せの倍率）で、読み上げに合わせて読ませる文字（コード、出力、本文、callout、箇条書き、表、図のラベルと補足）は 20px（`video-min-text-zoomed`）以上にする。18px の文字（出力、図の補足、表の見出し）は、1.12 倍以上に寄せた画面で読ませる。行番号・柱・コードのラベル・figcaption は、18px のままでよい。
+- **寄せたあと**（基準の文字サイズ × 寄せの倍率）で、読み上げに合わせて読ませる文字（コード、出力、本文、callout、箇条書き、表、図のラベルと補足）は 20px（`video-min-text-zoomed`）以上にする。18px の文字（出力、図の補足、表の見出しと、表の中のインラインコード）は、1.12 倍以上に寄せた画面で読ませる。行番号・柱・コードのラベル・figcaption は、18px のままでよい。
 - **表示倍率**は、アプリが動画を表示領域に収めるときの倍率である（動画画面の配置は仕様の `screens/video-screen.md`）。
 
 | ウィンドウ | チャットパネル | 表示倍率 | 決まり方 |
@@ -370,7 +370,7 @@ Progrust Video は、Progrust のレッスンの動画（仕様書 `content-form
 | `video-fig-note` | 18 / 1.3 / 500 | 図の補足の `text` |
 | `video-caption` | 18 / 1.6 / 400 | figcaption、コードのラベル（700） |
 | `video-eyebrow` | 18 / 1.4 / 700 | 柱 |
-| `video-code-inline` | 周りの 0.88 倍 / — / 500 | 文中の `code` |
+| `video-code-inline` | 周りの 0.88 倍（18px を下回らない） / — / 500 | 文中の `code` |
 
 - `em` は斜体にせず、章カラーの傍点（﹅）を付ける。和文の斜体は読みにくいため。
 - `strong` は墨色（`video-heading`）の太さ 700。
@@ -447,7 +447,7 @@ Progrust Video は、Progrust のレッスンの動画（仕様書 `content-form
    - 淡くする（`dim`）: `span.line` に `style="--line-dim:1"` を渡す。
 8. **出力**（`language` が `text`）: `pre > code.language-text`。1 行ずつ `span.line` に入れる。rustc の出力は行を解析して `out-*` の `span` で囲む（CompilerOutput）。行の動き（7）は同じ。長い行がブロックに入りきらないときは、コードブロックを包む要素にクラス `fade-right` を付けると、行の右端（右から 96px〜28px）をぼかして消せる（`--fade-right` が 0 で消さない、1 で消す。既定は 1。CompilerOutput）。
 9. **柱**: `.video-stage` に `data-lesson-label`（例「4-4 所有権のムーブ」）を付けると、左上に柱が出る。表紙（`title`）では `data-chapter-label`（例「第4章 所有権」）を付けると、レッスン名の上に章名が出る。値は `useLesson()` から得る（動画のコードに書き写さない。仕様の `content-format/video/scenes.md`「共通部品」）。
-10. **表紙**: `LessonTitle` は、表紙のステージの `h1` としてレッスン名を出力する。章カラーの飾りは、CSS が `::after` で描く。飾りを動かすときは、ステージに `deco-as-elements` を付けて `::after` を消し、`div.title-deco-soft` と `div.title-deco`（中に `span.title-deco-bar` を 3 つ）を置く（LayoutTitle）。
+10. **表紙**: `LessonTitle` は、表紙のステージの `h1` としてレッスン名を出力する。現れる動きは、進み具合 `progress`（0〜1。省くと 1）で渡す。不透明度と上がる距離は `LessonTitle` が決める。章カラーの飾りは、CSS が `::after` で描く。飾りを動かすときは、ステージに `deco-as-elements` を付けて `::after` を消し、`div.title-deco-soft` と `div.title-deco`（中に `span.title-deco-bar` を 3 つ）を置く（LayoutTitle）。
 11. **CSS の注意**: `accent` に依存する `video-*`（`video-primary` など）は `.video-stage` の上で宣言し直している。CSS のカスタムプロパティは宣言した要素で解決されるので、`:root` だけで宣言すると `[data-chapter]` の差し替えが届かない。
 12. **書体**: `bundle.css` は書体を読み込まない。Murecho と Red Hat Mono は、アプリに同梱したファイルから読む（仕様の `screens/appearance.md`「書体のファイル」）。CSS には、外部から読み込む指定を書かない（仕様の `screens/appearance.md`「デザインシステムの CSS とアイコン」）。動画のコードから外部の URL は参照できない（仕様の `content-format/video/prohibited-code.md`）。
 

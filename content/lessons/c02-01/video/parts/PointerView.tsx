@@ -113,7 +113,9 @@ export default function PointerView({
       </div>
       <div className="pos-right top-313" style={reveal(at("callout", 4))}>
         <div className="callout info">
-          <code>int *</code> は、int の変数のアドレスを入れる型です。
+          <code>int *</code> は、int の変数の
+          <br />
+          アドレスを入れる型です。
         </div>
       </div>
     </Stage>

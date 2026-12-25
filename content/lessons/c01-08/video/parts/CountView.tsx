@@ -58,16 +58,16 @@ export const MARKS: readonly StateMark[] = [
   { key: "mCount", line: 6, text: "count", from: 8 },
 ];
 
-// 図の寸法。
+// 図の寸法。上の文字（中心 y=12・20px）と全体の線の間を空ける。
 const W = 314;
-const H = 148;
+const H = 156;
 const CELL_X = 2;
-const CELL_Y = 36;
+const CELL_Y = 44;
 const CELL_W = 62;
 const CELL_H = 48;
 const CELL_END = CELL_X + CELL_W * 5;
-const TOTAL_Y = 25;
-const ONE_Y = 116;
+const TOTAL_Y = 33;
+const ONE_Y = 124;
 
 // p（省ける）: 動きの進み具合。キーは code・output（現れる）、MARKS の key（マーカー）、headOut・headIn（見出し）。
 // 図: fig（名前・箱・値・添字）・total（全体の線とラベル）・box0（主役の輪郭）・one（1 つの線とラベル）・

@@ -157,7 +157,11 @@ export default function RemoveView({
         className="pos-right top-443"
         style={inOut(at("warn", 8), at("warnOut", 9))}
       >
-        <div className="callout warn">つなぎ直してから、解放します。</div>
+        <div className="callout warn">
+          つなぎ直してから、
+          <br />
+          解放します。
+        </div>
       </div>
       <div
         className="pos-right top-443"
