@@ -1,0 +1,21 @@
+{
+  "id": "c03-01",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "未定義動作",
+  "summary": "C の規格が結果を定めていないコードがあることと、正しく動いたように見える誤りを、警告とメモリの検査がどこまで見つけるかを学ぶ",
+  "tags": ["初期化", "0 での除算", "メモリの検査", "undefined behavior", "UB", "uninitialized"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
