@@ -1,0 +1,32 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "1 curry 3 10 5 20\n1 soup 2 15 5\n4\n2 curry 2 30 15\n1 soup 1 8\n3 soup\n4\n",
+    "expected_stdout": "soup: 20 分 ##\ncurry: 35 分 ####\nsoup は登録済みです\ncurry: 45 分 #####\n"
+  },
+  {
+    "name": "レシピが無い",
+    "stdin": "4\n",
+    "expected_stdout": "レシピはありません\n"
+  },
+  {
+    "name": "登録済みの名前と、無い名前",
+    "stdin": "1 pasta 2 10 8\n1 pasta 3 1 2 3\n2 salad 1 5\n3 salad\n1 pasta 1 90\n4\n",
+    "expected_stdout": "pasta は登録済みです\nsalad は見つかりません\nsalad は見つかりません\npasta は登録済みです\npasta: 18 分 ##\n"
+  },
+  {
+    "name": "何度も書き直す",
+    "stdin": "1 stew 2 20 70\n1 rice 1 40\n2 stew 5 10 10 10 10 10\n4\n2 stew 1 1\n2 rice 2 45 6\n4\n2 stew 3 25 30 5\n4\n4\n",
+    "expected_stdout": "rice: 40 分 ####\nstew: 50 分 #####\nrice: 51 分 ######\nstew: 1 分 #\nrice: 51 分 ######\nstew: 60 分 ######\nrice: 51 分 ######\nstew: 60 分 ######\n"
+  },
+  {
+    "name": "すべて取り除く",
+    "stdin": "1 bread 4 15 60 40 30\n1 omelet 1 7\n1 roast_chicken_a 3 20 25 5\n3 omelet\n4\n3 roast_chicken_a\n3 bread\n3 bread\n1 omelet 2 3 4\n3 omelet\n4\n",
+    "expected_stdout": "roast_chicken_a: 50 分 #####\nbread: 145 分 ###############\nbread は見つかりません\nレシピはありません\n"
+  },
+  {
+    "name": "途中で終わる",
+    "stdin": "1 udon 2 5 12\n1 tempura 3 10 10 10\n3 soba\n0\n4\n3 udon\n",
+    "expected_stdout": "soba は見つかりません\n"
+  }
+]

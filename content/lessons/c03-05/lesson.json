@@ -1,0 +1,21 @@
+{
+  "id": "c03-05",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "メモリリーク",
+  "summary": "解放し忘れた領域が残る誤りと、上書きや早い return で解放が漏れる形を学ぶ",
+  "tags": ["free", "メモリの解放", "malloc", "解放漏れ", "realloc", "memory leak"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
