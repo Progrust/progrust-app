@@ -227,5 +227,11 @@
   "heap-use-after-free": "ヒープユーズアフターフリー",
   "WRITE": "ライト",
   "spring": "スプリング",
-  "summer": "サマー"
+  "summer": "サマー",
+  "mio": "ミオ",
+  "sora": "ソラ",
+  "winner": "ウィナー",
+  "scores": "スコアズ",
+  "double-free": "ダブルフリー",
+  "bad-free": "バッドフリー"
 }
