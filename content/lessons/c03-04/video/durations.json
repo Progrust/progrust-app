@@ -1,0 +1,962 @@
+{
+  "t1": {
+    "seconds": 5.784375,
+    "say": "このレッスンでは、同じ領域を二回フリーしてしまう誤り、二重解放を学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 5.399625,
+    "say": "フリーに渡してよいポインタと、渡してはいけないポインタも、見分けられるようにします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 9.299938,
+    "say": "これは、ボウリングの得点をさんゲーム分入れる領域を確保し、いちゲーム目のひゃくにじゅうはってんを出力してから解放する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 8.157333,
+    "say": "領域を指すポインタは、ミオです。じゅういちぎょうめで解放したのに、十二行目で、もう一度フリーに渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 10.414375,
+    "say": "フリーしても、ミオには、解放した領域のアドレスが残ります。そのため、同じアドレスを、また渡せてしまいます。警告も出ません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 8.766396,
+    "say": "このように、解放した領域をもう一度解放することを、二重解放と呼びます。二重解放は、未定義動作です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 4.288292,
+    "say": "実行すると、シグナル、シグアボートで異常終了しました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 5.524458,
+    "say": "二回目のフリーが、解放できる領域ではないことに気づいて、プログラムを止めました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a8": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a9": {
+    "seconds": 6.896146,
+    "say": "ダブルフリーは、二重解放のことです。十二行目のフリーが、二回目だったと分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a10": {
+    "seconds": 9.390625,
+    "say": "報告のつづきには、一回目に解放したじゅういちぎょうめも出ます。ふたつのぎょうを見くらべて、どちらのフリーが要らないのかを決めましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b1": {
+    "seconds": 10.862646,
+    "say": "二回目のフリーが、いつも誤りに気づくとは限りません。次は、ふたつのフリーのあいだで、ソラの得点を入れる領域を確保する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b2": {
+    "seconds": 7.671021,
+    "say": "じゅういちぎょうめでミオの領域を解放すると、この環境では、十二行目のマロックが、同じ場所を使いまわしました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b3": {
+    "seconds": 4.207938,
+    "say": "十六行目で、ソラのいちゲーム目のひゃくごじゅういってんを入れます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b4": {
+    "seconds": 8.688833,
+    "say": "そして、じゅうななぎょうめで、ミオをもう一度フリーに渡します。ミオに残ったアドレスにあるのは、いまはソラの領域です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b5": {
+    "seconds": 11.039979,
+    "say": "まだ使っているソラの領域が、解放されてしまいました。十八行目でソラの得点を出力すると、ひゃくごじゅういちではなく、よんが出力されました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b6": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b7": {
+    "seconds": 7.239313,
+    "say": "異常終了もしないので、ソラの得点がおかしくなった原因が、ミオのフリーにあるとは、なかなか気づけません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b8": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "b9": {
+    "seconds": 6.953354,
+    "say": "メモリの検査は、解放した領域をすぐには使いまわさないので、じゅうななぎょうめが二重解放だと分かります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n1": {
+    "seconds": 6.315917,
+    "say": "前のレッスンで学んだ、解放したらヌルを入れる習慣は、二重解放を防ぐのにも役立ちます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n2": {
+    "seconds": 7.589354,
+    "say": "これは、最初のコードのふたつのフリーのあいだに、十二行目の、ミオにヌルを入れる処理を足した、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n3": {
+    "seconds": 9.415958,
+    "say": "シーの規格では、フリーにヌルを渡すと、なにもしないと決まっています。そのため、十三行目のフリーは、なにも解放しません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n4": {
+    "seconds": 9.240646,
+    "say": "実行すると、ひゃくにじゅうはちを出力して、正常に終わりました。提出しても、メモリの検査は、誤りを報告しません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "n5": {
+    "seconds": 6.195354,
+    "say": "ヌルを渡しても安全なので、フリーの前に、ヌルかどうかをイフで確かめなくてもかまいません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 7.661375,
+    "say": "ただし、ヌルを入れるだけでは防げない場合があります。ふたつのポインタが、同じ領域を指しているときです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 8.820083,
+    "say": "これは、ミオとソラのうち、いちゲーム目の得点が高いほうを、ポインタのウィナーで指して、その得点を出力する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 7.066896,
+    "say": "ミオはひゃくごじゅういってん、ソラはひゃくにじゅうはってんなので、十六行目で、ウィナーにミオのアドレスが入ります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 10.019313,
+    "say": "ポインタはみっつになりましたが、領域はふたつのままです。それなのに、じゅうきゅうぎょうめからにじゅういちぎょうめでは、みっつともフリーに渡しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 4.288292,
+    "say": "実行すると、シグナル、シグアボートで異常終了しました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c6": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c7": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c8": {
+    "seconds": 6.8165,
+    "say": "にじゅういちぎょうめのウィナーのフリーが、じゅうきゅうぎょうめで解放したミオの領域を、もう一度解放したのです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c9": {
+    "seconds": 6.180063,
+    "say": "じゅうきゅうぎょうめのあとでミオにヌルを入れても、ウィナーは変わらないので、二重解放は防げません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c10": {
+    "seconds": 8.350188,
+    "say": "数えるのは、ポインタではなく、領域です。マロックで確保した領域ひとつにつき、フリーは一回だけにします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c11": {
+    "seconds": 4.952604,
+    "say": "ここでは、領域はふたつなので、にじゅういちぎょうめのウィナーのフリーを消します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m1": {
+    "seconds": 9.184479,
+    "say": "フリーに渡すアドレスにも、決まりがあります。ヌルのほかに渡してよいのは、マロックなどが返した、領域の先頭のアドレスだけです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m2": {
+    "seconds": 8.382833,
+    "say": "これは、さんゲーム分の得点のうち、練習だったいちゲーム目を飛ばして、にゲーム目の得点を出力する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3": {
+    "seconds": 9.933083,
+    "say": "十二行目のミオプラスプラスで、ミオは、にゲーム目の場所へ進みます。じゅうよんぎょうめのフリーに渡しているのは、領域の途中のアドレスです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m4": {
+    "seconds": 4.288292,
+    "say": "実行すると、シグナル、シグアボートで異常終了しました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m6": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m7": {
+    "seconds": 5.960917,
+    "say": "バッドフリーは、マロックなどが返したものではないアドレスを、フリーに渡した、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m8": {
+    "seconds": 7.629979,
+    "say": "ポインタを進めながら読むときは、別のポインタを進めて、先頭を指すポインタを、解放するときまで残しておきます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l1": {
+    "seconds": 8.585104,
+    "say": "最後は、得点を、マロックで確保した領域ではなく、配列のスコアズに入れて、いちゲーム目を出力する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l2": {
+    "seconds": 8.42175,
+    "say": "六行目で、ミオに配列のアドレスを入れています。配列はスタックにあり、ヒープには、なにも確保していません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l3": {
+    "seconds": 9.589167,
+    "say": "スタックの配列は、関数から戻るときに消えるので、解放は要りません。八行目のようにフリーに渡すと、これも未定義動作です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l4": {
+    "seconds": 4.288292,
+    "say": "実行すると、シグナル、シグアボートで異常終了しました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l5": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l6": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l7": {
+    "seconds": 3.565083,
+    "say": "領域の途中を渡したときと同じ、バッドフリーです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l8": {
+    "seconds": 10.190083,
+    "say": "ヒープを指していても、配列を指していても、ポインタのかたは同じです。フリーする前に、どこで確保した領域なのかを、たどって確かめましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "l9": {
+    "seconds": 4.3155,
+    "say": "二重解放をラストがどう防ぐかは、所有権の章で学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.400979,
+    "say": "同じ領域を二回解放する二重解放は、未定義動作です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 4.943729,
+    "say": "異常終了することも、別のデータの領域を解放してしまうこともあります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 5.619604,
+    "say": "同じ領域を指すポインタがいくつあっても、フリーは、領域ひとつにつき一回です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 5.197479,
+    "say": "フリーに渡してよいのは、マロックなどが返した先頭のアドレスと、ヌルだけです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 3.126958,
+    "say": "ヌルを渡したときは、フリーはなにもしません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}

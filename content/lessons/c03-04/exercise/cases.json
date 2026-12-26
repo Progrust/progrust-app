@@ -1,0 +1,32 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "1 1 2\n2 1 *morning_news\n1 4 1\n4\n3 4\n4\n",
+    "expected_stdout": "1: morning_news (生放送)\n2: morning_news (生放送)\n3: 空き\n4: 未定\n5: 空き\n6: 空き\n1: morning_news (生放送)\n2: morning_news (生放送)\n3: 空き\n4: 空き\n5: 空き\n6: 空き\n"
+  },
+  {
+    "name": "番組の途中の枠を指定する",
+    "stdin": "1 2 3\n2 3 jazz_time\n4\n3 4\n4\n1 3 1\n2 3 quiz\n4\n",
+    "expected_stdout": "1: 空き\n2: jazz_time\n3: jazz_time\n4: jazz_time\n5: 空き\n6: 空き\n1: 空き\n2: 空き\n3: 空き\n4: 空き\n5: 空き\n6: 空き\n1: 空き\n2: 空き\n3: quiz\n4: 空き\n5: 空き\n6: 空き\n"
+  },
+  {
+    "name": "未定の番組が並ぶ",
+    "stdin": "1 1 2\n1 3 2\n1 5 2\n2 4 weather\n4\n3 1\n4\n",
+    "expected_stdout": "1: 未定\n2: 未定\n3: weather\n4: weather\n5: 未定\n6: 未定\n1: 空き\n2: 空き\n3: weather\n4: weather\n5: 未定\n6: 未定\n"
+  },
+  {
+    "name": "同じ題名の番組が並ぶ",
+    "stdin": "1 1 2\n2 1 music\n1 3 2\n2 3 music\n4\n2 2 *music\n4\n3 4\n4\n",
+    "expected_stdout": "1: music\n2: music\n3: music\n4: music\n5: 空き\n6: 空き\n1: music (生放送)\n2: music (生放送)\n3: music\n4: music\n5: 空き\n6: 空き\n1: music (生放送)\n2: music (生放送)\n3: 空き\n4: 空き\n5: 空き\n6: 空き\n"
+  },
+  {
+    "name": "6 つの枠を使う番組の題名を変える",
+    "stdin": "1 1 6\n2 6 *a\n4\n2 1 midnight_story_\n4\n2 3 *evening_sports_\n4\n",
+    "expected_stdout": "1: a (生放送)\n2: a (生放送)\n3: a (生放送)\n4: a (生放送)\n5: a (生放送)\n6: a (生放送)\n1: midnight_story_\n2: midnight_story_\n3: midnight_story_\n4: midnight_story_\n5: midnight_story_\n6: midnight_story_\n1: evening_sports_ (生放送)\n2: evening_sports_ (生放送)\n3: evening_sports_ (生放送)\n4: evening_sports_ (生放送)\n5: evening_sports_ (生放送)\n6: evening_sports_ (生放送)\n"
+  },
+  {
+    "name": "番組が入っていない枠",
+    "stdin": "3 2\n4\n1 6 1\n3 5\n3 6\n3 6\n4\n",
+    "expected_stdout": "1: 空き\n2: 空き\n3: 空き\n4: 空き\n5: 空き\n6: 空き\n1: 空き\n2: 空き\n3: 空き\n4: 空き\n5: 空き\n6: 空き\n"
+  }
+]
