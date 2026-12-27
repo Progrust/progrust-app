@@ -1,0 +1,37 @@
+[
+  {
+    "name": "例: 複製して、まとめて、取りやめる",
+    "stdin": "1 kansai\n2 kyoto 2\n2 nara 1\n4 spring\n1 tokai\n2 nagoya 1\n5 kansai\n7\n6 spring\n7\n",
+    "expected_stdout": "spring 3 泊: kyoto(2) nara(1)\ntokai 4 泊: nagoya(1) kyoto(2) nara(1)\n開いている計画: tokai\nspring (3 泊) を取りやめました\ntokai 4 泊: nagoya(1) kyoto(2) nara(1)\n開いている計画: tokai\n"
+  },
+  {
+    "name": "複製した計画を別々に変える",
+    "stdin": "1 north\n2 sapporo 2\n2 otaru 1\n2 hakodate 1\n4 winter\n2 furano 3\n4 summer\n2 biei 1\n7\n3 winter\n2 noboribetsu 2\n4 family\n2 niseko 4\n7\n",
+    "expected_stdout": "north 8 泊: sapporo(2) otaru(1) hakodate(1) furano(3) biei(1)\nwinter 4 泊: sapporo(2) otaru(1) hakodate(1)\nsummer 7 泊: sapporo(2) otaru(1) hakodate(1) furano(3)\n開いている計画: north\nnorth 8 泊: sapporo(2) otaru(1) hakodate(1) furano(3) biei(1)\nwinter 10 泊: sapporo(2) otaru(1) hakodate(1) noboribetsu(2) niseko(4)\nsummer 7 泊: sapporo(2) otaru(1) hakodate(1) furano(3)\nfamily 6 泊: sapporo(2) otaru(1) hakodate(1) noboribetsu(2)\n開いている計画: winter\n"
+  },
+  {
+    "name": "同じ名前の計画",
+    "stdin": "1 setouchi\n2 onomichi 1\n2 naoshima 2\n1 setouchi\n2 imabari 1\n4 setouchi\n1 sanin\n4 setouchi\n2 matsue 2\n7\n",
+    "expected_stdout": "setouchi はもうあります\nsetouchi はもうあります\nsetouchi はもうあります\nsetouchi 4 泊: onomichi(1) naoshima(2) imabari(1)\nsanin 2 泊: matsue(2)\n開いている計画: sanin\n"
+  },
+  {
+    "name": "先頭・最後・開いている計画を取りやめる",
+    "stdin": "1 a\n2 aomori 1\n1 b\n2 beppu 2\n1 c\n2 chiba 3\n1 d\n2 date 4\n3 c\n6 a\n7\n2 choshi 1\n6 d\n7\n6 c\n7\n1 a\n2 akita 5\n6 b\n7\n",
+    "expected_stdout": "a (1 泊) を取りやめました\nb 2 泊: beppu(2)\nc 3 泊: chiba(3)\nd 4 泊: date(4)\n開いている計画: c\nd (4 泊) を取りやめました\nb 2 泊: beppu(2)\nc 4 泊: chiba(3) choshi(1)\n開いている計画: c\nc (4 泊) を取りやめました\nb 2 泊: beppu(2)\n開いている計画: なし\nb (2 泊) を取りやめました\na 5 泊: akita(5)\n開いている計画: a\n"
+  },
+  {
+    "name": "計画が無いときと、行き先の無い計画",
+    "stdin": "7\n1 empty\n4 blank\n7\n1 kyushu\n1 empty\n2 fukuoka 2\n5 empty\n7\n3 blank\n5 kyushu\n7\n4 kyushu\n6 blank\n7\n6 kyushu\n7\n",
+    "expected_stdout": "開いている計画: なし\nempty 0 泊:\nblank 0 泊:\n開いている計画: empty\nempty はもうあります\nblank 0 泊:\nkyushu 2 泊: fukuoka(2)\n開いている計画: kyushu\nblank 2 泊: fukuoka(2)\n開いている計画: blank\nblank (2 泊) を取りやめました\nkyushu 2 泊: fukuoka(2)\n開いている計画: なし\nkyushu (2 泊) を取りやめました\n開いている計画: なし\n"
+  },
+  {
+    "name": "前の計画と後ろの計画をまとめる",
+    "stdin": "1 west\n2 osaka 1\n2 kobe 1\n2 himeji 1\n1 east\n2 tokyo 2\n1 island\n2 sado 3\n2 awaji 1\n3 east\n5 west\n2 nikko 1\n7\n5 island\n4 grand\n7\n2 atami 1\n3 grand\n5 east\n1 west\n5 grand\n7\n",
+    "expected_stdout": "east 6 泊: tokyo(2) osaka(1) kobe(1) himeji(1) nikko(1)\nisland 4 泊: sado(3) awaji(1)\n開いている計画: east\neast 10 泊: tokyo(2) osaka(1) kobe(1) himeji(1) nikko(1) sado(3) awaji(1)\ngrand 10 泊: tokyo(2) osaka(1) kobe(1) himeji(1) nikko(1) sado(3) awaji(1)\n開いている計画: east\nwest 21 泊: tokyo(2) osaka(1) kobe(1) himeji(1) nikko(1) sado(3) awaji(1) tokyo(2) osaka(1) kobe(1) himeji(1) nikko(1) sado(3) awaji(1) atami(1)\n開いている計画: west\n"
+  },
+  {
+    "name": "名前の長さと泊数の端",
+    "stdin": "1 abcdefghijklmnopqrst\n2 tsrqponmlkjihgfedcba 30\n1 abcdefghijklmnopqrs\n2 a 1\n2 a 30\n4 abcdefghijklmnopqrst\n5 abcdefghijklmnopqrst\n4 abcdefghijklmnopqrst\n7\n6 abcdefghijklmnopqrs\n7\n",
+    "expected_stdout": "abcdefghijklmnopqrst はもうあります\nabcdefghijklmnopqrs 61 泊: a(1) a(30) tsrqponmlkjihgfedcba(30)\nabcdefghijklmnopqrst 61 泊: a(1) a(30) tsrqponmlkjihgfedcba(30)\n開いている計画: abcdefghijklmnopqrs\nabcdefghijklmnopqrs (61 泊) を取りやめました\nabcdefghijklmnopqrst 61 泊: a(1) a(30) tsrqponmlkjihgfedcba(30)\n開いている計画: なし\n"
+  }
+]
