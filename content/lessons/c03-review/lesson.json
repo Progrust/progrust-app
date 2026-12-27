@@ -1,0 +1,20 @@
+{
+  "id": "c03-review",
+  "chapter": "c03",
+  "kind": "chapter_review",
+  "title": "C 第3章の復習",
+  "summary": "演習だけのレッスン。第3章で学んだメモリの誤りが混ざった、旅行の計画のプログラムを直し、足りない操作を書いて完成させる",
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 75,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
