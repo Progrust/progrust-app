@@ -248,5 +248,15 @@
   "holiday": "ホリデイ",
   "copy_table": "コピーテーブル",
   "from": "フロム",
-  "to": "トゥー"
+  "to": "トゥー",
+  "temps": "テンプス",
+  "read_temps": "リードテンプス",
+  "highest": "ハイエスト",
+  "find_highest": "ファインドハイエスト",
+  "print_temps": "プリントテンプス",
+  "keep_temps": "キープテンプス",
+  "tank": "タンク",
+  "Tank": "タンク",
+  "new_tank": "ニュータンク",
+  "free_tank": "フリータンク"
 }
