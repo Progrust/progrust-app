@@ -1,0 +1,27 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "1 home\n1 news\n1 mail\n5\n3 3\n2\n1 draft\n4\n5\n4\n",
+    "expected_stdout": "1: home (元: なし, 開いた数: 2)\n2: news (元: home, 開いた数: 0)\n3: mail (元: home, 開いた数: 0)\n表示中: home (開いた数: 2)\n1: home (元: なし, 開いた数: 2)\n2: news (元: home, 開いた数: 0)\n3: mail (元: home, 開いた数: 2)\n4: mail (元: mail, 開いた数: 0)\n5: draft (元: mail, 開いた数: 0)\n表示中: home (開いた数: 2)\n開いた元のタブはありません\n"
+  },
+  {
+    "name": "複製したときに広がる",
+    "stdin": "1 map\n2\n2\n5\n3 3\n2\n2\n2\n5\n",
+    "expected_stdout": "1: map (元: なし, 開いた数: 2)\n2: map (元: map, 開いた数: 0)\n3: map (元: map, 開いた数: 0)\n表示中: map (開いた数: 2)\n1: map (元: なし, 開いた数: 2)\n2: map (元: map, 開いた数: 0)\n3: map (元: map, 開いた数: 3)\n4: map (元: map, 開いた数: 0)\n5: map (元: map, 開いた数: 0)\n6: map (元: map, 開いた数: 0)\n表示中: map (開いた数: 3)\n"
+  },
+  {
+    "name": "開いた元へ順に戻る",
+    "stdin": "1 a\n1 b\n3 2\n1 c\n3 3\n1 d\n3 4\n1 e\n3 5\n1 f\n5\n4\n4\n5\n4\n4\n4\n4\n5\n",
+    "expected_stdout": "1: a (元: なし, 開いた数: 1)\n2: b (元: a, 開いた数: 1)\n3: c (元: b, 開いた数: 1)\n4: d (元: c, 開いた数: 1)\n5: e (元: d, 開いた数: 1)\n6: f (元: e, 開いた数: 0)\n表示中: e (開いた数: 1)\n1: a (元: なし, 開いた数: 1)\n2: b (元: a, 開いた数: 1)\n3: c (元: b, 開いた数: 1)\n4: d (元: c, 開いた数: 1)\n5: e (元: d, 開いた数: 1)\n6: f (元: e, 開いた数: 0)\n表示中: c (開いた数: 1)\n開いた元のタブはありません\n開いた元のタブはありません\n1: a (元: なし, 開いた数: 1)\n2: b (元: a, 開いた数: 1)\n3: c (元: b, 開いた数: 1)\n4: d (元: c, 開いた数: 1)\n5: e (元: d, 開いた数: 1)\n6: f (元: e, 開いた数: 0)\n表示中: a (開いた数: 1)\n"
+  },
+  {
+    "name": "広がらないとき",
+    "stdin": "5\n1 home\n5\n4\n2\n5\n",
+    "expected_stdout": "タブはありません\n1: home (元: なし, 開いた数: 0)\n表示中: home (開いた数: 0)\n開いた元のタブはありません\n1: home (元: なし, 開いた数: 1)\n2: home (元: home, 開いた数: 0)\n表示中: home (開いた数: 1)\n"
+  },
+  {
+    "name": "多くのタブ",
+    "stdin": "1 abcdefghijklmno\n2\n3 2\n1 shop\n1 cart\n1 shop\n3 3\n2\n1 pay\n1 help\n3 1\n1 last\n3 9\n5\n4\n5\n",
+    "expected_stdout": "1: abcdefghijklmno (元: なし, 開いた数: 2)\n2: abcdefghijklmno (元: abcdefghijklmno, 開いた数: 3)\n3: shop (元: abcdefghijklmno, 開いた数: 3)\n4: cart (元: abcdefghijklmno, 開いた数: 0)\n5: shop (元: abcdefghijklmno, 開いた数: 0)\n6: shop (元: shop, 開いた数: 0)\n7: pay (元: shop, 開いた数: 0)\n8: help (元: shop, 開いた数: 0)\n9: last (元: abcdefghijklmno, 開いた数: 0)\n表示中: last (開いた数: 0)\n1: abcdefghijklmno (元: なし, 開いた数: 2)\n2: abcdefghijklmno (元: abcdefghijklmno, 開いた数: 3)\n3: shop (元: abcdefghijklmno, 開いた数: 3)\n4: cart (元: abcdefghijklmno, 開いた数: 0)\n5: shop (元: abcdefghijklmno, 開いた数: 0)\n6: shop (元: shop, 開いた数: 0)\n7: pay (元: shop, 開いた数: 0)\n8: help (元: shop, 開いた数: 0)\n9: last (元: abcdefghijklmno, 開いた数: 0)\n表示中: abcdefghijklmno (開いた数: 2)\n"
+  }
+]

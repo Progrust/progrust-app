@@ -1,0 +1,21 @@
+{
+  "id": "c03-06",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "無効になるポインタ",
+  "summary": "realloc で広げると前のポインタが無効になる誤りと、添字で覚える直し方を学ぶ",
+  "tags": ["realloc", "ダングリングポインタ", "伸びる配列", "動的配列", "解放後の使用", "添字", "dangling pointer"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
