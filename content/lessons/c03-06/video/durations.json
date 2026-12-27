@@ -1,0 +1,770 @@
+{
+  "t1": {
+    "seconds": 6.448375,
+    "say": "このレッスンでは、リアロックで領域を広げた後に、前のポインタを使ってしまう誤りを学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "t2": {
+    "seconds": 7.270667,
+    "say": "伸びる配列で起きやすい形と、その直し方を見てから、これまでの誤りとの、共通の形をまとめます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m1": {
+    "seconds": 7.604979,
+    "say": "これは、袋に入れたりんごの重さの領域を広げてから、いちばん重いりんごの重さを出力する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m2": {
+    "seconds": 10.455583,
+    "say": "この前の行で、ヒープに二個分の領域を確保して、三百十グラムと三百四十二グラムを入れました。バッグが、その領域を指しています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m3": {
+    "seconds": 5.432479,
+    "say": "じゅういちぎょうめのヘビーは、いちばん重い、二個目の三百四十二を指すポインタです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m4": {
+    "seconds": 10.228688,
+    "say": "十二行目のリアロックで、百個分に広げます。この環境では、別の場所に新しい領域が確保され、元の領域は解放されました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m5": {
+    "seconds": 9.852438,
+    "say": "じゅうななぎょうめで、バッグには新しいアドレスを入れますが、ヘビーは前のままです。解放された領域を指す、ダングリングポインタになりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m6": {
+    "seconds": 6.572354,
+    "say": "十八行目でヘビーの指す先を出力すると、三百四十二ではなく、ゼロが出力されました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m7": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m8": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m9": {
+    "seconds": 3.925083,
+    "say": "十八行目で、かいほうごの使用が起きた、という意味です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "m10": {
+    "seconds": 10.532792,
+    "say": "報告のつづきには、領域を解放した場所として、十二行目が出ます。フリーを書いていなくても、リアロックが、元の領域を解放したからです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k1": {
+    "seconds": 6.405021,
+    "say": "次は、同じコードの十二行目で、広げる大きさを、百個分からよんこぶんに変えたものです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k2": {
+    "seconds": 9.083167,
+    "say": "この環境では、領域は移らず、元の場所のまま広がりました。ヘビーが指す場所にも、三百四十二が残っています。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k3": {
+    "seconds": 6.280854,
+    "say": "実行すると、三百四十二が出力されました。正しく動いているように見えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k4": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k5": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k6": {
+    "seconds": 10.257188,
+    "say": "今度も、十八行目のかいほうごの使用です。メモリの検査のリアロックは、いつも領域を別の場所に移すので、この誤りを見つけられます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k7": {
+    "seconds": 8.851354,
+    "say": "シーの規格では、リアロックが成功すると、場所が同じでも、前のポインタは無効になります。使うと、未定義動作です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "k8": {
+    "seconds": 6.156396,
+    "say": "だから、移ったかどうかに関係なく、広げた後は、リアロックが返したアドレスを使います。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a1": {
+    "seconds": 7.734313,
+    "say": "次は、伸びる配列のバッグに、りんごをいっこ加えてから、いちばん重いりんごの重さを出力する、メインの一部です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a2": {
+    "seconds": 9.245583,
+    "say": "構造体のバッグは、領域を指すウェイツと、長さと、容量を持ちます。いまは長さも容量もよんで、空きがありません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a3": {
+    "seconds": 9.065188,
+    "say": "三十八行目で、二個目の三百四十二を指すポインタをヘビーに入れ、さんじゅうきゅうぎょうめで、三百二十七グラムのりんごを加えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a4": {
+    "seconds": 9.646188,
+    "say": "空きが無いので、関数アッドアップルは、中でリアロックを呼び出して、領域を広げます。この環境では、ここで領域が移りました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a5": {
+    "seconds": 8.451896,
+    "say": "アッドアップルが新しくするのは、バッグのなかみだけです。メインのヘビーは、解放された元の領域を指したままです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a6": {
+    "seconds": 6.750208,
+    "say": "四十三行目でヘビーの指す先を出力すると、三百四十二ではなく、ゼロが出力されました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a7": {
+    "seconds": 3.231042,
+    "say": "これは、ある環境での、一回の結果です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a8": {
+    "seconds": 4.556708,
+    "say": "演習で提出すると、メモリの検査が、下のように報告します。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a9": {
+    "seconds": 10.513521,
+    "say": "四十三行目で、かいほうごの使用が起きた、という意味です。メインにはリアロックが見えないので、さんじゅうきゅうぎょうめが原因だと気づきにくくなります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "a10": {
+    "seconds": 8.362458,
+    "say": "しかも、空きがあるときは、リアロックを呼び出さないので、正しく動きます。空きが無いときも、試す必要があります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "x1": {
+    "seconds": 8.7025,
+    "say": "直すには、アドレスではなく、何番目かを覚えます。これは、ヘビーを、二個目を表すそえじのいちに変えたものです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "x2": {
+    "seconds": 8.94825,
+    "say": "さんじゅうきゅうぎょうめで領域が移っても、りんごの並ぶ順は変わりません。二個目のそえじは、新しい領域でもいちです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "x3": {
+    "seconds": 7.254208,
+    "say": "四十三行目では、加えた後のウェイツと、そえじのヘビーで、新しい領域の三百四十二を読みます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "x4": {
+    "seconds": 8.779771,
+    "say": "実行すると、三百四十二が出力されました。演習で提出しても、メモリの検査は、誤りを報告しません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "x5": {
+    "seconds": 5.1485,
+    "say": "ポインタを使いたいときは、要素を加え終わった後で、アドレスを得るようにします。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c1": {
+    "seconds": 7.820167,
+    "say": "ダングリングポインタになる形は、これで三つ目です。指す先と、それが無くなるときを、ひょうに並べます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c2": {
+    "seconds": 8.301333,
+    "say": "シーにのよんでは、ローカル変数を指していました。関数から戻ると、変数は、スタックフレームごと消えました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c3": {
+    "seconds": 8.287354,
+    "say": "シーさんのさんでは、ヒープの領域を指していました。フリーで解放すると、領域は、もう使えなくなりました。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c4": {
+    "seconds": 8.401938,
+    "say": "このレッスンでは、広げる前の領域を指していました。リアロックが成功すると、その領域は、もう使えません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c5": {
+    "seconds": 9.540938,
+    "say": "どれも、指す先が先に無くなり、ポインタだけが残っています。ポインタが、指す先より長く生きている、という共通の形です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c6": {
+    "seconds": 6.474125,
+    "say": "ポインタを使う前に、アドレスを得てから今までに、指す先を無くす処理が無かったかを確かめましょう。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "c7": {
+    "seconds": 4.802813,
+    "say": "この誤りをラストがどう防ぐかは、「参照と借用」の章で学びます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s1": {
+    "seconds": 1.714667,
+    "say": "このレッスンのまとめです。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s2": {
+    "seconds": 4.860833,
+    "say": "リアロックが成功すると、前の領域を指すポインタは、無効になります。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s3": {
+    "seconds": 4.031167,
+    "say": "領域が移らず、正しく動いて見えるときも、無効です。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s4": {
+    "seconds": 5.082,
+    "say": "伸びる配列に要素を加える前に得たアドレスは、加えた後に使いません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s5": {
+    "seconds": 3.240063,
+    "say": "加えた後も使う要素は、そえじで覚えます。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  },
+  "s6": {
+    "seconds": 3.482854,
+    "say": "指す先より長く生きているポインタは、使いません。",
+    "voice": {
+      "narrator": "Natsuki Karin",
+      "speed": 120,
+      "pause": 0.2,
+      "emotion": {
+        "hightension": 20,
+        "buchigire": 5,
+        "nageki": 0,
+        "sagesumi": 20,
+        "sasayaki": 80
+      }
+    }
+  }
+}
