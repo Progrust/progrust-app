@@ -1,0 +1,21 @@
+{
+  "id": "c03-08",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "誰が解放するのか",
+  "summary": "領域を解放する責任（所有）を関数の間で取り決め、作る関数と壊す関数を対にする書き方を学ぶ",
+  "tags": ["所有者", "ownership", "取り決め", "ポインタを返す関数", "ポインタを受け取る関数", "作る関数と壊す関数"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}
