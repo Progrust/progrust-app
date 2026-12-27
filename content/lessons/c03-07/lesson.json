@@ -1,0 +1,21 @@
+{
+  "id": "c03-07",
+  "chapter": "c03",
+  "kind": "lesson",
+  "title": "浅いコピーと深いコピー",
+  "summary": "ポインタを持つ構造体のコピーで領域を共有する誤りと、指す先まで複製する関数を学ぶ",
+  "tags": ["shallow copy", "deep copy", "ポインタのメンバー", "構造体の代入", "二重解放", "解放後の使用"],
+  "primary_elements": [],
+  "secondary_elements": [],
+  "estimated_minutes": 40,
+  "exercise": {
+    "layout": "single",
+    "judge": {
+      "mode": "stdout",
+      "target": "main.c"
+    },
+    "dependencies": [],
+    "readonly_files": [],
+    "case_labels": {}
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "基本の例",
+    "stdin": "1 milk\n1 bread\n3 1\n5\n2 1 water\n3 2\n7\n6\n7\n4 1\n2 3 juice\n7\n",
+    "expected_stdout": "1: water (星 1)\n2: bread (星 1)\n1: milk (星 1)\n2: bread (星 0)\n1: milk (星 1)\n2: bread (星 0)\n3: juice (星 1)\n"
+  },
+  {
+    "name": "複製した付箋を書き直す",
+    "stdin": "1 call\n3 1\n3 1\n4 1\n3 2\n7\n2 1 mail\n7\n4 2\n4 1\n4 4\n2 2 visit\n7\n",
+    "expected_stdout": "1: call (星 2)\n2: call (星 3)\n1: mail (星 2)\n2: call (星 3)\n1: mail (星 2)\n2: visit (星 3)\n3: call (星 3)\n4: mail (星 2)\n5: mail (星 2)\n"
+  },
+  {
+    "name": "控えに何度も戻る",
+    "stdin": "1 plan\n1 draft\n5\n3 1\n3 1\n2 2 final\n7\n6\n7\n2 1 goal\n3 2\n1 extra\n7\n6\n7\n",
+    "expected_stdout": "1: plan (星 2)\n2: final (星 0)\n1: plan (星 0)\n2: draft (星 0)\n1: goal (星 0)\n2: draft (星 1)\n3: extra (星 0)\n1: plan (星 0)\n2: draft (星 0)\n"
+  },
+  {
+    "name": "控えを取り直す",
+    "stdin": "1 one\n5\n2 1 two\n1 three\n5\n2 2 four\n3 1\n6\n7\n5\n5\n6\n6\n7\n",
+    "expected_stdout": "1: two (星 0)\n2: three (星 0)\n1: two (星 0)\n2: three (星 0)\n"
+  },
+  {
+    "name": "戻してから付箋を増やす",
+    "stdin": "1 a\n1 b\n1 c\n1 d\n1 e\n3 5\n5\n6\n1 f\n4 5\n1 abcdefghijklmnopqrst\n1 h\n1 i\n7\n6\n7\n",
+    "expected_stdout": "1: a (星 0)\n2: b (星 0)\n3: c (星 0)\n4: d (星 0)\n5: e (星 1)\n6: f (星 0)\n7: e (星 1)\n8: abcdefghijklmnopqrst (星 0)\n9: h (星 0)\n10: i (星 0)\n1: a (星 0)\n2: b (星 0)\n3: c (星 0)\n4: d (星 0)\n5: e (星 1)\n"
+  },
+  {
+    "name": "空のボード",
+    "stdin": "7\n5\n1 test\n7\n6\n7\n1 again\n6\n7\n",
+    "expected_stdout": "付箋はありません\n1: test (星 0)\n付箋はありません\n付箋はありません\n"
+  }
+]
