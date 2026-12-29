@@ -934,6 +934,57 @@ mod macos {
         assert_eq!(finished.system_chunks().len(), 1);
     }
 
+    /// `fflush` が無くても、標準出力は、改行のたびと、標準入力を待つ前に届く（ターミナルで動かしたときと同じ）。
+    /// 「入力終了」を押す（標準入力を閉じる）までプログラムが終わらなくても、途中の出力が見える。
+    #[test]
+    fn stdout_arrives_by_line_and_before_waiting_for_stdin_without_fflush() {
+        let fx = fixture();
+        let code = "#include <stdio.h>\n\
+             int main(void) {\n\
+                 int n;\n\
+                 printf(\"start\\n\");\n\
+                 printf(\"n? \");\n\
+                 while (scanf(\"%d\", &n) == 1) {\n\
+                     printf(\"got %d\\n\", n);\n\
+                     printf(\"next? \");\n\
+                 }\n\
+                 printf(\"end\\n\");\n\
+                 return 0;\n\
+             }\n";
+        fx.run_code("r1", "main", &[("main.c", code)]).unwrap();
+        let send = |text: &str| {
+            fx.invoke("send_stdin", json!({ "request_id": "r1", "text": text }))
+                .unwrap();
+        };
+
+        // それぞれの出力が届いてから、次の行を送る。
+        let mut outputs = wait_stdout(&fx, "start\nn? ");
+        send("3\n");
+        outputs.extend(wait_stdout(&fx, "got 3\nnext? "));
+        send("4\n");
+        outputs.extend(wait_stdout(&fx, "got 4\nnext? "));
+        fx.invoke("close_stdin", json!({ "request_id": "r1" }))
+            .unwrap();
+
+        let finished = fx.wait_finished_after("r1", outputs);
+        assert_eq!(finished.status(), "success");
+        assert_eq!(
+            finished.text("stdout"),
+            "start\nn? got 3\nnext? got 4\nnext? end\n"
+        );
+    }
+
+    /// 異常終了したときも、その前に改行まで書いた出力は、`fflush` が無くても画面に出る。
+    #[test]
+    fn stdout_lines_before_a_crash_are_shown_without_fflush() {
+        let fx = fixture();
+        let code = "#include <signal.h>\n#include <stdio.h>\nint main(void) {\n    printf(\"before\\n\");\n    return raise(SIGSEGV);\n}\n";
+        fx.run_code("r1", "main", &[("main.c", code)]).unwrap();
+        let finished = fx.wait_finished("r1");
+        assert_eq!(finished.status(), "runtime_error");
+        assert_eq!(finished.text("stdout"), "before\n");
+    }
+
     /// 実行ではメモリの検査をしない。解放後の使用と範囲外アクセスがあっても、メモリの誤りとして扱わない。
     #[test]
     fn memory_errors_are_not_checked_in_a_run() {

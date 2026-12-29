@@ -69,7 +69,7 @@ pub(super) fn run_steps(
     );
     spec.stdin = StdinMode::Interactive;
     spec.on_timeout = TimeoutOutput::Discard;
-    // アプリが受け取った環境変数に、malloc の誤りの文を出させるものだけを足す（`claude` のように絞らない）。
+    // アプリが受け取った環境変数に、出力の出方をターミナルとそろえるものだけを足す（`claude` のように絞らない）。
     spec.envs = program_envs();
 
     // ビルドが終わってからプログラムを起動するまでに止める指示が来ていたら、起動しない。
@@ -94,12 +94,21 @@ pub(super) fn run_steps(
     })
 }
 
-/// 検査なしで動かす学習者のプログラムに足す環境変数（c-run.md「手順」、ADR 0375）。
+/// 検査なしで動かす学習者のプログラムに足す環境変数（c-run.md「手順」、ADR 0375・0392）。出力の出方を、ターミナルで
+/// 動かしたときとそろえる。アプリはパイプで受け渡しするので、付けないと、macOS の標準ライブラリが違う動きをする。
 ///
-/// macOS の `malloc`・`free` は、誤り（二重の `free` など）を見つけると、文を標準エラー出力に書いてから SIGABRT で
-/// 終わる。ただし、標準エラー出力がターミナルでないと書かない。アプリはパイプで受け取るので、書くように頼む。
+/// - `MallocDebugReport`: `malloc`・`free` は、誤り（二重の `free` など）を見つけると、文を標準エラー出力に書いてから
+///   SIGABRT で終わる。ただし、標準エラー出力がターミナルでないと書かないので、書くように頼む。
+/// - `STDBUF1`: 標準出力を行単位のバッファにする。付けないと、`printf` の出力は、バッファがいっぱいになるか、
+///   プログラムが終わるまで届かない。
+/// - `STDBUF0`: 標準入力を行単位のバッファにする。こうすると、標準入力を待つ前に、標準出力にたまっている出力
+///   （改行で終わらないプロンプトなど）が書き出される。
 pub(super) fn program_envs() -> Vec<(OsString, OsString)> {
-    vec![("MallocDebugReport".into(), "stderr".into())]
+    vec![
+        ("MallocDebugReport".into(), "stderr".into()),
+        ("STDBUF0".into(), "L".into()),
+        ("STDBUF1".into(), "L".into()),
+    ]
 }
 
 /// プログラムを起動していない結果。
