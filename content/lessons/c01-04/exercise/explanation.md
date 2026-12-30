@@ -11,16 +11,16 @@
 初期コードを実行すると、clang は次のように出力します。
 
 ```
-main.c:25:56: warning: format specifies type 'int' but the argument has type 'long' [-Wformat]
-   25 |     printf("荷物の重さの合計: %d グラム\n", weight);
+main.c:26:56: warning: format specifies type 'int' but the argument has type 'long' [-Wformat]
+   26 |     printf("荷物の重さの合計: %d グラム\n", weight);
       |                               ~~            ^~~~~~
       |                               %ld
 1 warning generated.
 ```
 
-`format specifies type 'int' but the argument has type 'long'` は、書式は `int` の値を出すものなのに、渡した値の型は `long` だ、という意味です。25 行目の `%d` を、下の `%ld` の案のとおりに直します。
+`format specifies type 'int' but the argument has type 'long'` は、書式は `int` の値を出すものなのに、渡した値の型は `long` だ、という意味です。26 行目の `%d` を、下の `%ld` の案のとおりに直します。
 
-直すと警告は消えますが、4 行目の出力は合わないままです。`weight` を求める計算（20 行目）にも誤りがあります。
+直すと警告は消えますが、4 行目の出力は合わないままです。`weight` を求める計算（21 行目）にも誤りがあります。
 
 ### 2. 出力を比べる
 
@@ -36,21 +36,21 @@ main.c:25:56: warning: format specifies type 'int' but the argument has type 'lo
 
 2〜5 行目が、問題の出力と違います。
 
-- **2 行目（18 行目の誤り）**: 積み残した荷物の数が、満載のトラックの台数と同じ 1333 になっています。18 行目が、17 行目と同じ除算 `/` になっているからです。積みきれずに残る数は、除算の余りなので、`packages % per_truck` にします。
-- **3 行目（19 行目の誤り）**: `delivered / packages` は、`int` 同士の除算です。250000 / 400000 の 0.625 は小数が切り捨てられて 0 になり、100 を掛けても 0 のままです。`rate` が `double` でも、入れるのは計算の結果の 0 なので、`0.000000` になります。除算の前に、`(double)delivered` でキャストします。
-- **4 行目（20 行目と 25 行目の誤り）**: `packages * grams` は、`int` 同士の乗算です。結果の 3200000000 は、この環境の `int` の最大の値 2147483647 を超えるので、あふれます。`weight` が `long` でも、あふれるのは `weight` に入れる前の計算です。乗算の前に、`(long)packages` でキャストします。書式は、「1」で見たとおり `%ld` にします。
-- **5 行目（26 行目の誤り）**: `char` の `category` を `%d` で出しているので、文字ではなく、`B` を表す番号の 66 が出ています。文字を出す書式は `%c` です。
+- **2 行目（19 行目の誤り）**: 積み残した荷物の数が、満載のトラックの台数と同じ 1333 になっています。19 行目が、18 行目と同じ除算 `/` になっているからです。積みきれずに残る数は、除算の余りなので、`packages % per_truck` にします。
+- **3 行目（20 行目の誤り）**: `delivered / packages` は、`int` 同士の除算です。250000 / 400000 の 0.625 は小数が切り捨てられて 0 になり、100 を掛けても 0 のままです。`rate` が `double` でも、入れるのは計算の結果の 0 なので、`0.000000` になります。除算の前に、`(double)delivered` でキャストします。
+- **4 行目（21 行目と 26 行目の誤り）**: `packages * grams` は、`int` 同士の乗算です。結果の 3200000000 は、この環境の `int` の最大の値 2147483647 を超えるので、あふれます。`weight` が `long` でも、あふれるのは `weight` に入れる前の計算です。乗算の前に、`(long)packages` でキャストします。書式は、「1」で見たとおり `%ld` にします。
+- **5 行目（27 行目の誤り）**: `char` の `category` を `%d` で出しているので、文字ではなく、`B` を表す番号の 66 が出ています。文字を出す書式は `%c` です。
 
 ### 3. 提出のメモリの検査を読む
 
-初期コードを提出すると、結果は「未定義動作（main.c:20）」になり、次の報告が出ます。
+初期コードを提出すると、結果は「未定義動作（main.c:21）」になり、次の報告が出ます。
 
 ```
-main.c:20:28: runtime error: signed integer overflow: 400000 * 8000 cannot be represented in type 'int'
-SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior main.c:20:28
+main.c:21:28: runtime error: signed integer overflow: 400000 * 8000 cannot be represented in type 'int'
+SUMMARY: UndefinedBehaviorSanitizer: undefined-behavior main.c:21:28
 ```
 
-`signed integer overflow` は、符号付き整数のあふれのことです。20 行目の `400000 * 8000` の結果は、`int` では表せない、と知らせています。20 行目は、clang の警告が出ず、「実行」も終了コード 0 で終わりますが、提出のメモリの検査で誤りだと分かります。
+`signed integer overflow` は、符号付き整数のあふれのことです。21 行目の `400000 * 8000` の結果は、`int` では表せない、と知らせています。21 行目は、clang の警告が出ず、「実行」も終了コード 0 で終わりますが、提出のメモリの検査で誤りだと分かります。
 
 ## 模範解答
 
@@ -85,10 +85,10 @@ int main(void) {
 ## ポイント
 
 - **整数の除算と剰余**: `400000 / 300` は、小数を切り捨てて 1333 です。`400000 % 300` は、その余りの 100 です。1333 台に 300 個ずつ積むと 399900 個になり、残りが 100 個です。
-- **計算の型は、計算する値の型で決まる**: 結果を入れる変数の型では決まりません。`rate` が `double` でも `delivered / packages` は `int` のまま計算され、`weight` が `long` でも `packages * grams` は `int` のまま計算されます。19 行目と 20 行目は、同じ理由の誤りです。
+- **計算の型は、計算する値の型で決まる**: 結果を入れる変数の型では決まりません。`rate` が `double` でも `delivered / packages` は `int` のまま計算され、`weight` が `long` でも `packages * grams` は `int` のまま計算されます。20 行目と 21 行目は、同じ理由の誤りです。
 - **キャストと暗黙の型変換**: `(double)delivered / packages * 100` は、左から順に計算します。先に `delivered` が `double` になるので、`packages` も暗黙の型変換で `double` に変わり、0.625 に 100 を掛けて 62.5 になります。`(long)packages * grams` も同じで、`grams` が `long` に変わってから乗算されます。
 - **ほかの直し方**: キャストを書かずに、宣言の型を `long packages = 400000;` と `double delivered = 250000;` に変えても、正しく計算できます。計算する値の型が変わるからです。割合の式は、`100.0 * delivered / packages` と、小数の `100.0` を先に掛ける形でも正しくなります。
-- **書式は、値の型に合わせる**: `long` の値は `%ld`、文字は `%c` で出します。`char` の値は `%d` でも番号として出せるので、26 行目が `%d` のままでも、警告は出ません。
+- **書式は、値の型に合わせる**: `long` の値は `%ld`、文字は `%c` で出します。`char` の値は `%d` でも番号として出せるので、27 行目が `%d` のままでも、警告は出ません。
 
 `-1094967296` のような、あふれた計算や型の合わない書式で出る値は、ある環境での 1 回の結果で、いつも同じとは限りません（詳しくは C3-1「未定義動作」で学びます）。
 
@@ -113,7 +113,7 @@ int main(void) {
 提出すると、次の報告が出ます（`SUMMARY:` の行は省いています）。
 
 ```
-main.c:20:35: runtime error: signed integer overflow: 400000 * 8000 cannot be represented in type 'int'
+main.c:21:35: runtime error: signed integer overflow: 400000 * 8000 cannot be represented in type 'int'
 ```
 
 キャストは、計算する値に付けます。
@@ -134,17 +134,17 @@ main.c:20:35: runtime error: signed integer overflow: 400000 * 8000 cannot be re
 
 ### `weight` の書式だけを `%ld` に直す
 
-25 行目を `%ld` にして、20 行目を `long weight = packages * grams;` のままにすると、警告は消えます。しかし、4 行目は合いません。
+26 行目を `%ld` にして、21 行目を `long weight = packages * grams;` のままにすると、警告は消えます。しかし、4 行目は合いません。
 
 ```
 荷物の重さの合計: -1094967296 グラム
 ```
 
-書式を直しても、あふれた計算は直りません。提出すると、「未定義動作（main.c:20）」になります。
+書式を直しても、あふれた計算は直りません。提出すると、「未定義動作（main.c:21）」になります。
 
 ### `weight` の書式を `%d` のままにする
 
-20 行目を `(long)packages * grams` に直しても、25 行目が `%d` のままだと、「考え方」の 1 と同じ警告が出て、4 行目は合いません。
+21 行目を `(long)packages * grams` に直しても、26 行目が `%d` のままだと、「考え方」の 1 と同じ警告が出て、4 行目は合いません。
 
 ```
 荷物の重さの合計: -1094967296 グラム

@@ -500,9 +500,10 @@ fn a_video_question_streams_the_answer_and_is_recorded() {
     // 再生中だった文と質問が、動画の再生中の指示文で渡る。演習の模範解答は渡らない。
     let stdin = fixture.stdin(1);
     assert!(
-        stdin.contains("[m2] SENTENCE_M2_MARKER の文です。"),
+        stdin.contains("（再生中）SENTENCE_M2_MARKER の文です。"),
         "{stdin}"
     );
+    assert!(!stdin.contains("[m2]"), "{stdin}");
     assert!(stdin.contains("所有者とは？"));
     assert!(!stdin.contains("SOLUTION_MARKER"));
 }

@@ -11,6 +11,7 @@
 
 // 付箋 1 枚分
 typedef struct {
+    // 変更不可: text は、1 枚ごとにヒープの領域に入れる（char の配列に変えない）
     char *text; // 書いてある文（ヒープの領域）
     int stars;  // 星の数
 } Note;

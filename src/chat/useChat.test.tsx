@@ -181,6 +181,36 @@ describe("useChat", () => {
     ]);
   });
 
+  it("停止を押しても、回答が終わるまではリセットできず、終わった後にリセットすると history が空になる", async () => {
+    const { calls, result } = setup();
+    act(() => {
+      result.current.send("質問 1");
+    });
+    await settle();
+    act(() => {
+      result.current.stop();
+    });
+    await settle();
+    // ボタンを押せるかどうか（answering）と、リセットできるかどうかがそろっている。
+    expect(result.current.answering).toBe(true);
+    act(() => {
+      expect(result.current.reset()).toBe(false);
+    });
+    expect(result.current.exchanges).toHaveLength(1);
+
+    await finished(lastRequestId(calls), "cancelled");
+    expect(result.current.answering).toBe(false);
+    act(() => {
+      expect(result.current.reset()).toBe(true);
+    });
+    expect(result.current.exchanges).toEqual([]);
+    act(() => {
+      result.current.send("質問 2");
+    });
+    await settle();
+    expect(commands(calls, "send_chat")[1].history).toEqual([]);
+  });
+
   it("止めるまでに回答が無くても、止めた往復は空の回答で history に入る", () => {
     const history: ChatTurn[] = chatHistory([
       {

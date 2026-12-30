@@ -7,12 +7,14 @@
 #include <string.h>
 
 // 予約 1 件分のノード
+// 変更不可: この構造体のメンバーは変えない。予約は、連結リストのまま入れる（配列に入れ替えない）
 typedef struct Booking {
     int hour;             // 始まる時刻（時）
     char *name;           // 予約した人の名前（ヒープの領域）
     struct Booking *next; // 次の予約
 } Booking;
 
+// 変更不可: 次の 6 つの関数の、引数と戻り値の型は変えない
 Booking *make_booking(int hour, const char *name);
 Booking *insert_booking(Booking *head, Booking *booking);
 Booking *cancel_bookings(Booking *head, const char *name);

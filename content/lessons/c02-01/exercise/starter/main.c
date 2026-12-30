@@ -13,6 +13,7 @@ int main(void) {
     int guitar = 45; // ギターの音量
     int drums = 50;  // ドラムの音量
 
+    // 変更不可: target と model は、ポインタのまま使う（int などに変えない）
     int *target = NULL; // 調整するトラックの音量を指す。選ばれていなければ NULL
     int *model = NULL;  // 手本のトラックの音量を指す。決まっていなければ NULL
     int button = 0;     // 押されたボタンの番号

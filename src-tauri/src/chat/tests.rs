@@ -255,8 +255,8 @@ fn video_input_has_lesson_script_and_note() {
         "タイトル: レッスンch02-04\n言語: Rust\n\n## 主要素\n\n- 要素b4: 要素b4の説明"
     );
     assert!(section(&input, "動画の台本").ends_with(
-        "## 表紙\n\n- [t1] 所有権のムーブを学びます。\n\n## ムーブの図解\n\n\
-         - [m1] 2 行目で、s1 に値を入れました。\n- [m2] s1 が所有者です。"
+        "## 表紙\n\n- 所有権のムーブを学びます。\n\n## ムーブの図解\n\n\
+         - （再生中）2 行目で、s1 に値を入れました。\n- s1 が所有者です。"
     ));
     assert_eq!(
         section(&input, "補足（学習者には見えない）"),
@@ -266,13 +266,30 @@ fn video_input_has_lesson_script_and_note() {
 }
 
 #[test]
-fn video_input_has_current_sentence_id_and_text() {
+fn video_input_has_current_sentence_and_marks_it_in_the_script() {
     let fixture = fixture();
     let input = video_input(&fixture, "ch02-04", "m2");
     assert_eq!(
         section(&input, "質問を送信したときに再生中だった文"),
-        "[m2] s1 が所有者です。"
+        "s1 が所有者です。"
     );
+    assert!(
+        section(&input, "動画の台本")
+            .ends_with("- 2 行目で、s1 に値を入れました。\n- （再生中）s1 が所有者です。")
+    );
+}
+
+/// 文の ID は、学習者に分からない表記なので、入力のどこにも入れない（spec/qa-chat/ai-input.md「動画の再生中」）。
+#[test]
+fn video_input_has_no_sentence_ids() {
+    let fixture = fixture();
+    let input = video_input(&fixture, "ch02-04", "m1");
+    for id in ["t1", "m1", "m2"] {
+        assert!(
+            !input.contains(&format!("[{id}]")),
+            "{id} が入っている:\n{input}"
+        );
+    }
 }
 
 #[test]
@@ -1025,11 +1042,13 @@ fn prompts_have_policies_for_each_language_and_terms() {
         }
     }
     let video_policy = section(&video, "回答の方針");
+    assert!(video_policy.contains("学習者には見えないもの"));
     assert!(video_policy.contains("「学習者が C の章で学んだ内容」と対比して説明してよい"));
     assert!(video_policy.contains("「既習の C のレッスン」"));
     let explanation_policy = section(&explanation, "回答の方針");
     assert!(explanation_policy.contains("C で学んだ内容と対比して説明してよい"));
     assert!(explanation_policy.contains("メモリの誤り"));
+    assert!(explanation_policy.contains("このコードはもう変更できない"));
     assert!(explanation_policy.contains("より Rust らしい書き方について自由に答えてよい"));
 }
 

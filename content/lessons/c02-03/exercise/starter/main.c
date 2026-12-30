@@ -8,6 +8,7 @@
 #include <string.h>
 
 int sum_of(const int *points);
+// 変更不可: score_of の、引数と戻り値の型は変えない
 int score_of(const char *key, const char *answer, const int *points, int count);
 
 int main(void) {

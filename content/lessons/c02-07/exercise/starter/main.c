@@ -10,12 +10,14 @@
 #include <stdlib.h>
 
 // 振り付け。動きごとの拍数を、順に並べたもの
+// 変更不可: この構造体のメンバーは変えない
 typedef struct {
     int *beats;   // 拍数の並び
     int length;   // いま入っている動きの数
     int capacity; // 領域に入る動きの数（容量）
 } Dance;
 
+// 変更不可: reserve の、引数と戻り値の型は変えない
 bool reserve(Dance *dance, int needed);
 bool add_moves(Dance *dance, int count);
 bool repeat_moves(Dance *dance, int count);

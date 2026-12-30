@@ -11,15 +11,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+// 変更不可: ここから main の前までの、宣言の前のコメントにある取り決めは変えない
+
 // 行き先 1 か所分
 typedef struct {
+    // 変更不可: place は、ヒープの領域に入れる（char の配列に変えない）
     char *place; // 場所の名前（ヒープの領域）
     int nights;  // 泊数
 } Stop;
 
 // 旅行の計画 1 つ分。行き先は、加えた順に、伸びる配列に入れる
 typedef struct {
+    // 変更不可: name は、ヒープの領域に入れる（char の配列に変えない）
     char *name;   // 計画の名前（ヒープの領域）
+    // 変更不可: 行き先の並びは、伸びる配列に入れたままにする
     Stop *stops;  // 行き先の並び（ヒープの領域）
     int length;   // いま入っている行き先の数
     int capacity; // 領域に入る行き先の数（容量）
@@ -27,6 +32,7 @@ typedef struct {
 
 // 計画の一覧。計画は、加えた順に、伸びる配列に入れる。入っている計画は、一覧が所有する
 typedef struct {
+    // 変更不可: 計画の並びは、伸びる配列に入れたままにする
     Trip *trips;  // 計画の並び（ヒープの領域）
     int length;   // いま入っている計画の数
     int capacity; // 領域に入る計画の数（容量）

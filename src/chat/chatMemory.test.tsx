@@ -110,6 +110,35 @@ describe("会話を残す範囲", () => {
     await settle();
   });
 
+  it("リセットすると、前の会話を引き継がずに送れ、演習画面へ移って戻っても戻らない", async () => {
+    memory.enter({ name: "video", lessonId: LESSON });
+    const first = openChat("video");
+    act(() => void first.result.current.send("前の質問"));
+    await settle();
+    // 回答中は、リセットできない。
+    let accepted = true;
+    act(() => {
+      accepted = first.result.current.reset();
+    });
+    expect(accepted).toBe(false);
+    expect(first.result.current.exchanges).toHaveLength(1);
+    await answer("前の回答");
+    act(() => {
+      accepted = first.result.current.reset();
+    });
+    expect(accepted).toBe(true);
+    expect(first.result.current.exchanges).toEqual([]);
+
+    memory.enter({ name: "exercise", lessonId: LESSON });
+    first.unmount();
+    memory.enter({ name: "video", lessonId: LESSON });
+    const second = openChat("video");
+    expect(second.result.current.exchanges).toEqual([]);
+    act(() => void second.result.current.send("新しい質問"));
+    await settle();
+    expect(sent[1].history).toEqual([]);
+  });
+
   it.each([
     ["レッスン一覧", { name: "lessons" } as const],
     ["別のレッスン", { name: "video", lessonId: "ch04-05" } as const],

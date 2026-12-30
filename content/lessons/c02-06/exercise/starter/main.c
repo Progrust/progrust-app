@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 // 観察地点 1 つ分の記録
+// 変更不可: この構造体のメンバーは変えない
 typedef struct {
     int kinds;   // 数える鳥の種類の数
     int reports; // 報告の回数

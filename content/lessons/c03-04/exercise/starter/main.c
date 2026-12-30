@@ -11,6 +11,7 @@
 #include <string.h>
 
 // 番組表の枠 1 つ分
+// 変更不可: この構造体のメンバーは変えない
 typedef struct {
     char *title; // 番組の題名。同じ番組の枠は、同じ領域を指す。空いている枠なら NULL
     bool live;   // 生放送の番組なら true

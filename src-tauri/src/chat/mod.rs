@@ -181,14 +181,13 @@ pub fn build_video_input(
     let elements = content.elements()?;
 
     let lesson_text = render_lesson(&lesson, language, &elements, false);
-    let script_text = render_script(&script);
+    let script_text = render_script(&script, sentence_id);
     let ai_note = script
         .ai_note
         .as_deref()
         .filter(|note| !note.trim().is_empty())
         .unwrap_or("なし");
     let code_blocks = render_code_blocks(&script.code_blocks);
-    let current_sentence = format!("[{}] {}", sentence.id, sentence.text);
     let c_lessons = render_lesson_list(&c_lessons(content, lesson_id, language)?);
     let learned_text = match language {
         Language::Rust => {
@@ -211,7 +210,7 @@ pub fn build_video_input(
             ("script", &script_text),
             ("ai_note", ai_note),
             ("code_blocks", &code_blocks),
-            ("current_sentence", &current_sentence),
+            ("current_sentence", &sentence.text),
             ("learned", &learned_text),
             ("terms", &terms_text),
             ("history", &history_text),
@@ -559,8 +558,14 @@ fn element_line(element: &Element) -> String {
     format!("- {}: {}", element.name, element.description)
 }
 
-/// 台本の全文。シーンごとにシーンの名前を見出しにし、そのシーンの各文の ID と `text` を台本の順に並べる。
-fn render_script(script: &Script) -> String {
+/// 台本の全文の中で、質問を送信したときに再生中だった文に付ける印（指示文 `chat-video.md` で説明している）。
+const CURRENT_MARK: &str = "（再生中）";
+
+/// 台本の全文。シーンごとにシーンの名前を見出しにし、そのシーンの各文の `text` を台本の順に並べる。再生中だった文
+/// （`current_id`）の前に [`CURRENT_MARK`] を付ける。同じ文が 2 回出てくる台本があるので、文だけでは場所が決まらない。
+///
+/// 文の ID は入れない。入れると、AI が「[m1]」のような、学習者に分からない表記を回答に書くことがある。
+fn render_script(script: &Script, current_id: &str) -> String {
     script
         .scenes
         .iter()
@@ -569,7 +574,14 @@ fn render_script(script: &Script) -> String {
                 .sentences
                 .iter()
                 .filter(|sentence| sentence.scene == scene.id)
-                .map(|sentence| format!("- [{}] {}", sentence.id, sentence.text))
+                .map(|sentence| {
+                    let mark = if sentence.id == current_id {
+                        CURRENT_MARK
+                    } else {
+                        ""
+                    };
+                    format!("- {mark}{}", sentence.text)
+                })
                 .collect::<Vec<_>>()
                 .join("\n");
             format!("## {}\n\n{sentences}", scene.name)

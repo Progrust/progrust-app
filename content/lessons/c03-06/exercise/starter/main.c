@@ -20,6 +20,7 @@ typedef struct Tab {
 } Tab;
 
 // ブラウザ。タブは、開いた順に、伸びる配列に入れる
+// 変更不可: タブは、1 つの伸びる配列に入れたままにする（メンバーは変えてよい）
 typedef struct {
     Tab *tabs;    // タブの並び
     int length;   // いま開いているタブの数
@@ -66,6 +67,7 @@ int main(void) {
 }
 
 // タブの領域を広げる。広げられなければ false を返す
+// 変更不可: 容量の増やし方（2、4、8 と 2 倍ずつ）は変えない
 bool grow(Browser *browser) {
     int n = browser->capacity * 2;
     if (n == 0) {

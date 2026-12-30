@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CircleAlert,
   LoaderCircle,
+  RotateCcw,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -32,6 +33,8 @@ export type ChatPanelProps = {
   empty?: { title: string; text: string };
   // `claude` の検出の状態。読み込むまでは null（見つかっているものとして扱う）。
   claude: ClaudeStatus | null;
+  // 会話を消す「会話をリセット」を出すか。
+  resettable?: boolean;
   // 閉じるボタンを押したとき。渡さなければ、閉じるボタンを出さない。
   onClose?: () => void;
   closeLabel?: string;
@@ -43,13 +46,15 @@ export function ChatPanel({
   placeholder,
   empty,
   claude,
+  resettable = false,
   onClose,
   closeLabel = "質問パネルを閉じる",
 }: ChatPanelProps) {
-  const { exchanges, answering, send, stop, retry } = chat;
+  const { exchanges, answering, send, stop, retry, reset } = chat;
   const unavailable = claude !== null && claude.status === "not_found";
   const [draft, setDraft] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // 新しい断片が届いたら、会話の末尾が見えるようにする。
   useEffect(() => {
@@ -98,6 +103,27 @@ export function ChatPanel({
     <aside className="pg-chat" aria-label={title}>
       <div className="pg-chat-head">
         <h2>{title}</h2>
+        {resettable ? (
+          <button
+            type="button"
+            className="pg-btn pg-btn--sm pg-btn--text"
+            disabled={showEmpty || answering}
+            onClick={() => {
+              if (reset()) {
+                // 押したボタンは無効になるので、続けて質問を書けるように、入力欄に移る。
+                inputRef.current?.focus();
+              }
+            }}
+          >
+            <RotateCcw
+              className="pg-icon"
+              aria-hidden="true"
+              size={13}
+              strokeWidth={2.4}
+            />
+            会話をリセット
+          </button>
+        ) : null}
         {onClose === undefined ? null : (
           <button
             type="button"
@@ -191,6 +217,7 @@ export function ChatPanel({
         >
           <div className="pg-inbox">
             <textarea
+              ref={inputRef}
               className="pg-textarea"
               rows={2}
               maxLength={CHAT_INPUT_MAX_LENGTH}

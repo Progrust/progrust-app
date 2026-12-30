@@ -148,6 +148,8 @@
 * [ADR 0385](0385-take-video-stills-with-webkit.md) - 教材の動画の静止画を、画面なしの Chrome ではなく、アプリと同じ macOS の WebKit（`WKWebView`）で、アプリと同じ書体と Vite のまとめ方を使って撮り、教材チェックツールの「描画」は Chrome のままにする
 * [ADR 0386](0386-read-operators-by-symbol-when-pointing-at-code.md) - ナレーションで、比較と論理の演算子を含むコードの記号を、字句を指すときは記号の読み、働きを説明するときは意味の言い方で読み分け、C の演算子・キャスト・配列・ポインタ型とレッスンの番号の読みを、作成済みの C のレッスンの読みにそろえる
 * [ADR 0389](0389-break-callouts-with-br-at-phrases.md) - 動画の callout が 2 行以上になるときは、文節で折り返す CSS（`word-break: auto-phrase`）に頼らず、文節の切れ目に `<br />` を入れる
+* [ADR 0396](0396-mark-locked-places-in-starter-code.md) - 初期コードの変えてはいけない場所のすぐ前に、`// 変更不可:` で始まるコメントを書く
+* [ADR 0397](0397-do-not-lock-redundant-code.md) - 問題を成立させるためだけに、わざと非効率・冗長な作りにして変更不可にすることを禁じ、そうなる問題は作りを変える
 
 # コード実行・判定
 
@@ -244,6 +246,9 @@
 * [ADR 0363](0363-send-chat-with-enter.md) - 質疑応答の入力欄は、Enter で送信し、Ctrl+Enter で改行する。Cmd+Enter での送信と、Shift+Enter・Option+Enter での改行も使えるようにする
 * [ADR 0380](0380-keep-chat-between-video-and-exercise.md) - 質疑応答の会話を、同じレッスンの動画画面と演習画面を行き来する間は残し、ほかの画面かレッスンに移ると消す
 * [ADR 0381](0381-resizable-chat-panel.md) - 動画画面と正解のモーダルのチャットパネルの幅を、境界のドラッグで変えられるようにし、変えた幅はアプリを終了するまで保って、設定には保存しない
+* [ADR 0393](0393-do-not-pass-sentence-ids-to-chat.md) - 動画の再生中の質疑応答で、AI に台本の文の ID を渡さず、再生中の文は印で示し、学習者に見えない記号を回答に書かせない
+* [ADR 0394](0394-reset-video-chat.md) - 動画画面の質疑応答に「会話をリセット」を置き、押すとその場で会話を消して、前の会話を引き継がずに質問できるようにする
+* [ADR 0395](0395-do-not-ask-to-change-passed-code-in-chat.md) - 解説表示中の質疑応答の指示文に、正解した後のコードは変更できないことを書き、コードを直すよう求める書き方をさせない
 
 # 学習記録・分析
 

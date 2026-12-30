@@ -11,6 +11,7 @@
 #include <string.h>
 
 // 観測する天体 1 つ分のノード
+// 変更不可: この構造体のメンバーは変えない
 typedef struct Target {
     char name[16];       // 天体の名前
     int minutes;         // 観測にかかる時間（分）
@@ -18,6 +19,7 @@ typedef struct Target {
 } Target;
 
 // 望遠鏡 1 台分
+// 変更不可: この構造体のメンバーは変えない
 typedef struct {
     Target *target; // 向けている天体。待機中なら NULL
 } Telescope;

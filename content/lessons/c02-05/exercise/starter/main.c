@@ -47,6 +47,7 @@ int *count_answers(const int *answers, int people, int choices) {
 }
 
 // いちばん多く選ばれた選択肢の番号を返す。同じ人数なら、番号の小さいほうを返す
+// 変更不可: この関数は変えない
 int most_chosen(const int *counts, int choices) {
     int most = 0;
     for (int i = 1; i < choices; i++) {

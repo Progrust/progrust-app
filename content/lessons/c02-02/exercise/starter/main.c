@@ -7,6 +7,7 @@
 // 差: 4 L
 #include <stdio.h>
 
+// 変更不可: read_capacities の、引数と戻り値の型は変えない
 void read_capacities(int *red_max, int *blue_max);
 void summarize(const int *red, const int *blue, int *total, int *diff);
 

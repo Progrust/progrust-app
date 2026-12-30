@@ -89,6 +89,7 @@ void summarize(const int *red, const int *blue, int *total, int *diff) {
   - `pour` の引数の順番を変える。
   - `pour` を `main` より前に定義して、プロトタイプ宣言を省く。
   - `read_capacities` で、`int` の変数に読んでから、`*red_max` と `*blue_max` に代入する。
+  - `summarize` の `red` と `blue` を、ポインタではなく値で受け取る（`int red, int blue` にして、`summarize(red, blue, &total, &diff);` と呼び出す）。読むだけの `int` なので、値のコピーで足ります。
 
 ## よくある間違い
 

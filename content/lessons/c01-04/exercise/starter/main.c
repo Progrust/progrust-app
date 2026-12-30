@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 int main(void) {
+    // 変更不可: 次の 5 つの変数に入れている値は変えない
     int packages = 400000;  // 1 日に届いた荷物の数
     int per_truck = 300;    // トラック 1 台に積む荷物の数
     int delivered = 250000; // 配達の済んだ荷物の数
