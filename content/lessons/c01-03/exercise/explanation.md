@@ -32,14 +32,14 @@ main.c:10:18: warning: implicit conversion from 'int' to 'char' changes value fr
 
 ### 2. コンパイルエラーを直した後の警告
 
-13 行目を消して実行すると、ビルドが成功し、clang は次のように出力します。13 行目を消したので、それより後ろの行は、行の数が 1 つずつ前にずれています（初期コードの 19 行目が 18 行目になります）。
+13 行目を消して実行すると、ビルドが成功し、clang は次のように出力します。13 行目を消したので、それより後ろの行は、行の数が 1 つずつ前にずれています（初期コードの 20 行目が 19 行目になります）。
 
 ```
 main.c:10:18: warning: implicit conversion from 'int' to 'char' changes value from 300 to 44 [-Wconstant-conversion]
    10 |     char seats = 300;
       |          ~~~~~   ^~~
-main.c:18:31: warning: variable 'floors' is uninitialized when used here [-Wuninitialized]
-   18 |     printf("階の数: %d\n", floors);
+main.c:19:31: warning: variable 'floors' is uninitialized when used here [-Wuninitialized]
+   19 |     printf("階の数: %d\n", floors);
       |                            ^~~~~~
 main.c:11:15: note: initialize the variable 'floors' to silence this warning
    11 |     int floors;
@@ -50,10 +50,10 @@ main.c:11:15: note: initialize the variable 'floors' to silence this warning
 
 初期コードのときには無かった、2 つ目の警告が出ています。この clang は、コンパイルエラーがある間は、この警告を出しませんでした。エラーを直したら、もう一度 clang の出力を読みます。
 
-- **18 行目の警告**: `variable 'floors' is uninitialized when used here` は、初期化していない変数 `floors` を、ここで使っている、という意味です。11 行目の `int floors;` は、宣言だけで、値を入れていません。初期化していない変数の値は決まっていないので、出力の 3 行目には、何が出るか分かりません。実行のたびに、また環境によって、違う値になることがあります（詳しくは C3-1「未定義動作」で学びます）。
+- **19 行目の警告**: `variable 'floors' is uninitialized when used here` は、初期化していない変数 `floors` を、ここで使っている、という意味です。11 行目の `int floors;` は、宣言だけで、値を入れていません。初期化していない変数の値は決まっていないので、出力の 3 行目には、何が出るか分かりません。実行のたびに、また環境によって、違う値になることがあります（詳しくは C3-1「未定義動作」で学びます）。
   - `note: initialize the variable 'floors' to silence this warning` は、警告を消すには変数を初期化するように、という意味です。その下の `= 0` は、clang が示した、書き足す初期値の例です。0 を入れると警告は消えますが、出力は合いません（「よくある間違い」）。入れる値は、問題の出力の 3 行目「階の数: 3」から決めます。`int floors = 3;` と、宣言と同時に 3 を入れます。
 
-`main.c:18:31` は、ファイル名・行・列です。列の数は、日本語の文字を 1 文字につき 3 と数えるので、日本語を含む行では、見た目の位置とずれます（`31` など）。誤りの場所は、行の数と、その下の `^` の位置で確かめます。
+`main.c:19:31` は、ファイル名・行・列です。列の数は、日本語の文字を 1 文字につき 3 と数えるので、日本語を含む行では、見た目の位置とずれます（`31` など）。誤りの場所は、行の数と、その下の `^` の位置で確かめます。
 
 ### 3. 出力を比べる
 
@@ -136,7 +136,7 @@ main.c:10:18: warning: implicit conversion from 'int' to 'char' changes value fr
 この環境の `long` は 8 バイトです。問題の出力は 4 バイトなので、4 バイトの型を選びます（`int` を選ぶ理由は「考え方」の 1 にあります）。また、clang は次の警告も出します（コードを示す行は省いています）。
 
 ```
-main.c:16:34: warning: format specifies type 'int' but the argument has type 'long' [-Wformat]
+main.c:17:34: warning: format specifies type 'int' but the argument has type 'long' [-Wformat]
 1 warning generated.
 ```
 

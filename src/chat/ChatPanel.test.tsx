@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClaudeStatus } from "../commands/environment";
 import { ChatPanel } from "./ChatPanel";
@@ -36,6 +36,7 @@ function makeChat(exchanges: ChatExchange[], change: Partial<UseChat> = {}) {
     send: vi.fn(() => true),
     stop: vi.fn(),
     retry: vi.fn(() => true),
+    reset: vi.fn(() => true),
     ...change,
   } satisfies UseChat;
 }
@@ -282,6 +283,39 @@ it("claude が見つからないときは入力欄を出さず、導入手順を
   expect(opened).toEqual([
     { url: "https://code.claude.com/docs/ja/setup", with: undefined },
   ]);
+});
+
+describe("会話をリセット", () => {
+  const panel = (chat: UseChat) => (
+    <ChatPanel
+      chat={chat}
+      title="質問する"
+      placeholder="この動画について質問"
+      claude={FOUND}
+      resettable
+    />
+  );
+  const button = () => screen.getByRole("button", { name: "会話をリセット" });
+
+  it("押すとリセットの操作が呼ばれ、入力欄に移る", () => {
+    const chat = makeChat([exchange({ status: "completed", answer: "答え" })]);
+    render(panel(chat));
+    fireEvent.click(button());
+    expect(chat.reset).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("回答中と、会話が空のときは押せない", () => {
+    const view = render(panel(makeChat([exchange()])));
+    expect(button()).toBeDisabled();
+    view.rerender(panel(makeChat([])));
+    expect(button()).toBeDisabled();
+  });
+
+  it("置く側が求めなければ出さない", () => {
+    renderPanel(makeChat([exchange({ status: "completed", answer: "答え" })]));
+    expect(screen.queryByRole("button", { name: "会話をリセット" })).toBeNull();
+  });
 });
 
 it("見出し・空の状態・閉じるボタンは置く側が渡す", () => {

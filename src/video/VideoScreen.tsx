@@ -451,6 +451,7 @@ function VideoScreenBody({
             title="質問する"
             placeholder="この動画について質問"
             claude={claude}
+            resettable
             onClose={() => setChatOpen(false)}
           />
         </>

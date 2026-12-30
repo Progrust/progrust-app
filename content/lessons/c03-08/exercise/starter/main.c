@@ -13,8 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+// 変更不可: ここから main の前までの、宣言の前のコメントにある取り決めは変えない
+
 // 荷物 1 つ分。name と構造体を、別々にヒープに確保する
 typedef struct {
+    // 変更不可: name は、ヒープの領域に入れる（char の配列に変えない）
     char *name; // 宛名（ヒープの領域）
     int weight; // 重さ（kg）
 } Parcel;

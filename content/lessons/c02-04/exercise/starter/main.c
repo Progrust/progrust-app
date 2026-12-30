@@ -46,6 +46,7 @@ const char *number_text(int value) {
 }
 
 // value を、上の桁から to に書き込み、書き込んだ文字数を返す
+// 変更不可: 再帰のままにする（引数と戻り値は変えてよい）
 int write_number(char *to, int value) {
     int count = write_number(to, value / 10); // 書き込んだ文字数
     to[count] = digit_char(value % 10);
@@ -54,11 +55,13 @@ int write_number(char *to, int value) {
 }
 
 // 0〜9 の整数 digit を、文字の '0'〜'9' に変えて返す
+// 変更不可: この関数は変えない
 char digit_char(int digit) {
     return '0' + digit; // '0' から '9' までの文字の値は、1 ずつ増える
 }
 
 // 先月と今月の再生回数を、右にそろえて出力する
+// 変更不可: この関数は変えない
 void print_counts(const char *last, const char *now) {
     printf("先月 ");
     for (int i = strlen(last); i < 11; i++) {

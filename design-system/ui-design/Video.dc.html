@@ -151,7 +151,7 @@
     <sc-if value="{{chatOpen}}" hint-placeholder-val="{{true}}">
       <div class="pg-split-v" role="separator" aria-orientation="vertical" aria-label="動画と質問パネルの境界" tabindex="0"></div>
       <aside class="pg-chat" aria-label="質問">
-        <div class="pg-chat-head"><h2>質問する</h2><a class="pg-icon-btn pg-icon-btn--md" href="VideoEnd.dc.html" aria-label="質問パネルを閉じる"><svg class="pg-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></a></div>
+        <div class="pg-chat-head"><h2>質問する</h2><sc-if value="{{isAnswering}}" hint-placeholder-val="{{true}}"><button class="pg-btn pg-btn--sm pg-btn--text" disabled><svg class="pg-icon" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>会話をリセット</button></sc-if><sc-if value="{{isNotAnswering}}" hint-placeholder-val="{{false}}"><button class="pg-btn pg-btn--sm pg-btn--text"><svg class="pg-icon" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>会話をリセット</button></sc-if><a class="pg-icon-btn pg-icon-btn--md" href="VideoEnd.dc.html" aria-label="質問パネルを閉じる"><svg class="pg-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></a></div>
         <div class="pg-chat-log">
           <div class="pg-bubble pg-bubble--me">s2 = s1 のとき、"hi" はコピーされないのですか？</div>
           <div class="pg-bubble pg-bubble--ai">
@@ -219,7 +219,7 @@ class Component extends DCLogic {
       captionsOn: captions, captionsBlank: !captions,
       captionsPressed: captions ? 'true' : 'false',
       chatOpen, chatClosed: !chatOpen,
-      isAnswering: cs === 'answering', isError: cs === 'error', isUnavailable: cs === 'unavailable'
+      isAnswering: cs === 'answering', isNotAnswering: cs !== 'answering', isError: cs === 'error', isUnavailable: cs === 'unavailable'
     };
   }
 }

@@ -14,6 +14,7 @@ int main(void) {
 
     // 4 行を出力する。%d の位置に整数の値が、%zu の位置に sizeof の結果が入る
     // （書式は C1-4「演算と printf の書式」で詳しく学ぶ）
+    // 変更不可: 次の printf の 4 行は変えない
     printf("座席の数: %d\n", seats);
     printf("座席の数の変数の大きさ: %zu バイト\n", sizeof(seats));
     printf("階の数: %d\n", floors);

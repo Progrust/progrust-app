@@ -65,6 +65,9 @@ export type UseChat = {
   stop: () => void;
   // エラーになった最後の往復を、同じ質問のまま送り直す。往復は足さない。送り直せないときは false を返す。
   retry: () => boolean;
+  // 会話をすべて消し、次の質問を、前の会話を引き継がずに送れるようにする。回答中は消さずに false を返す
+  // （バックエンドは、止めた回答のプロセスが終わるまで、次の質問を受け付けないため）。
+  reset: () => boolean;
 };
 
 // send_chat に渡す会話履歴。完了した往復と、止めた往復（止めるまでの回答）を古い順に入れ、
@@ -284,6 +287,14 @@ export function useChat({
     return true;
   };
 
+  const reset = (): boolean => {
+    if (activeRef.current !== null) {
+      return false;
+    }
+    commit([]);
+    return true;
+  };
+
   const cancel = (active: Active) => {
     active.cancelRequested = true;
     if (active.started) {
@@ -328,5 +339,6 @@ export function useChat({
     send,
     stop,
     retry,
+    reset,
   };
 }

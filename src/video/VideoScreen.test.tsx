@@ -735,6 +735,34 @@ describe("質問のチャットパネル", () => {
     expect(sent[1]).toMatchObject({ sentence_id: "a3" });
   });
 
+  it("「会話をリセット」で会話が消え、次の質問に前の会話を渡さない", async () => {
+    const { calls } = setup("ch04-02");
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "質問する" }));
+    const resetButton = () =>
+      screen.getByRole("button", { name: "会話をリセット" });
+    expect(resetButton()).toBeDisabled();
+    await ask("前の質問");
+    expect(resetButton()).toBeDisabled();
+    const first = commands(calls, "send_chat")[0] as { request_id: string };
+    await act(async () => {
+      await emit("chat_delta", { request_id: first.request_id, text: "答え" });
+      await emit("chat_finished", {
+        request_id: first.request_id,
+        status: "completed",
+        error: null,
+      });
+    });
+    expect(screen.getByText("前の質問")).toBeInTheDocument();
+    fireEvent.click(resetButton());
+    expect(screen.queryByText("前の質問")).not.toBeInTheDocument();
+    await ask("新しい質問");
+    expect(commands(calls, "send_chat")[1]).toMatchObject({
+      question: "新しい質問",
+      history: [],
+    });
+  });
+
   it("画面の外に会話を残す入れ物が無ければ、開き直すと会話は消えている", async () => {
     const first = setup("ch04-02");
     await ready();

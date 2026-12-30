@@ -9,11 +9,13 @@
 #include <string.h>
 
 // 味 1 種類分の注文
+// 変更不可: この構造体のメンバーは変えない
 typedef struct {
     char *flavor; // 味の名前
     int count;    // 個数
 } Scoop;
 
+// 変更不可: 次の 3 つの関数の、引数と戻り値の型は変えない
 int find_scoop(const Scoop *scoops, int kinds, const char *flavor);
 char *make_label(const Scoop *scoops, int kinds);
 void free_scoops(Scoop *scoops, int kinds);
